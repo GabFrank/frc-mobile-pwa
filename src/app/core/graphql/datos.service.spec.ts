@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { CombinedGraphQLErrors } from '@apollo/client/errors';
-import { of, throwError } from 'rxjs';
+import { firstValueFrom, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CargandoService } from '../ui/cargando.service';
@@ -317,6 +317,49 @@ describe('DatosService', () => {
       });
       expect(resultado).toBe(true);
       expect(mutate.mock.calls[0]![0]).toEqual({ id: 5 });
+    });
+  });
+  describe('consultarConRespaldo', () => {
+    /** Un rechazo del central, como llega con `errorPolicy: 'all'`. */
+    function queryRechazada(mensaje: string) {
+      return {
+        document: {} as never,
+        fetch: vi.fn(() => of({ data: null, errors: [{ message: mensaje }], loading: false })),
+      } as unknown as Query<{ data?: unknown }>;
+    }
+    const esquema = (err: unknown) => err instanceof Error && /FieldUndefined/.test(err.message);
+
+    it('con un central que no tiene la consulta nueva, usa la de antes y no avisa el rechazo', async () => {
+      const nueva = queryRechazada("Validation error of type FieldUndefined: Field 'xResumen' in type 'Query' is undefined");
+      const anterior = queryFalsa([{ id: 1 }]);
+
+      const r = await firstValueFrom(datos.consultarConRespaldo(nueva, anterior, esquema, { texto: 'AB' }));
+
+      expect(r).toEqual([{ id: 1 }]);
+      expect(anterior.fetch).toHaveBeenCalledWith({ texto: 'AB' }, undefined);
+      expect(notificacion.danger).not.toHaveBeenCalled();
+    });
+
+    it('otro rechazo no cae a la de antes: avisa y llega a quien llama', async () => {
+      const nueva = queryRechazada('Demasiados intentos de verificación');
+      const anterior = queryFalsa([{ id: 1 }]);
+
+      await expect(firstValueFrom(datos.consultarConRespaldo(nueva, anterior, esquema))).rejects.toThrow(
+        /Demasiados intentos/,
+      );
+      expect(anterior.fetch).not.toHaveBeenCalled();
+      expect(notificacion.danger).toHaveBeenCalledTimes(1);
+    });
+
+    it('un corte de red tampoco, y con notificarError en false no avisa', async () => {
+      const nueva = queryQueFalla(new Error('Http failure response: 0 Unknown Error'));
+      const anterior = queryFalsa([{ id: 1 }]);
+
+      await expect(
+        firstValueFrom(datos.consultarConRespaldo(nueva, anterior, esquema, {}, { notificarError: false })),
+      ).rejects.toBeInstanceOf(ErrorDatos);
+      expect(anterior.fetch).not.toHaveBeenCalled();
+      expect(notificacion.danger).not.toHaveBeenCalled();
     });
   });
 });

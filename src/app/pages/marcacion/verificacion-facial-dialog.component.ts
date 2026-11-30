@@ -20,6 +20,7 @@ import {
 } from 'src/app/domains/marcacion/embedding-galeria.util';
 import { GaleriaFacialGQL, UsuarioConGaleria } from 'src/app/graphql/personas/usuario/graphql/galeriaFacial';
 import { UsuarioPorEmbeddingGQL } from 'src/app/graphql/personas/usuario/graphql/usuarioPorEmbedding';
+import { esCentralSinConsultasResumen, UsuarioPorEmbeddingResumenGQL } from 'src/app/graphql/personas/consultas-resumen';
 import { CapturaFacialComponent } from './captura-facial.component';
 import { avisoDeTopeDeIntentos, RespuestaIdentificacion } from './identificacion.util';
 
@@ -125,6 +126,7 @@ export class VerificacionFacialDialogComponent {
   private readonly datos = inject(DatosService);
   private readonly galeriaGQL = inject(GaleriaFacialGQL);
   private readonly porEmbeddingGQL = inject(UsuarioPorEmbeddingGQL);
+  private readonly porEmbeddingResumenGQL = inject(UsuarioPorEmbeddingResumenGQL);
   private readonly ref =
     inject<MatDialogRef<VerificacionFacialDialogComponent, ResultadoVerificacion | null>>(
       MatDialogRef,
@@ -320,9 +322,13 @@ export class VerificacionFacialDialogComponent {
     embedding: number[],
   ): Promise<{ otraPersona: boolean; similitud?: number; margen?: number | null; tope?: string } | null> {
     try {
+      // Solo hace falta el id y las similitudes: va la consulta acotada, con la
+      // de antes para un central que no la tiene.
       const respuesta = await this.datos
-        .consultar<RespuestaIdentificacion>(
+        .consultarConRespaldo<RespuestaIdentificacion>(
+          this.porEmbeddingResumenGQL,
           this.porEmbeddingGQL,
+          esCentralSinConsultasResumen,
           { embedding, excludeIds: [] },
           { mostrarCarga: false, notificarError: false },
         )

@@ -163,8 +163,8 @@ export class AsignarChoferDialogComponent {
       {
         modo: 'paginado',
         titulo: 'Elegir chofer',
-        placeholder: 'Buscar usuario',
-        // `usuarioSearch` no pagina: devuelve la lista entera para el texto.
+        placeholder: 'Nombre o usuario (2 letras o más)',
+        // La búsqueda de usuarios no pagina: trae hasta 50 para el texto (2 letras o más).
         cargarPagina: async (texto) => ({
           items: (await firstValueFrom(this.usuarios.buscar(texto))) ?? [],
           hayMas: false,

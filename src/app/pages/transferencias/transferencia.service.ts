@@ -17,6 +17,7 @@ import {
 } from 'src/app/domains/transferencia/transferencia.model';
 import { VehiculoSearchPageGQL } from 'src/app/graphql/operaciones/gastos/activosSearchPage';
 import { PersonaSearchPageGQL } from 'src/app/graphql/personas/persona/personaSearchPage';
+import { esCentralSinConsultasResumen, PersonasResumenGQL } from 'src/app/graphql/personas/consultas-resumen';
 import {
   ConfiguracionTransferencia,
   ConfiguracionTransferenciaGQL,
@@ -92,6 +93,7 @@ export class TransferenciaService {
   private readonly verificarTransporteGQL = inject(VerificarParaTransporteGQL);
   private readonly vehiculosGQL = inject(VehiculoSearchPageGQL);
   private readonly personasGQL = inject(PersonaSearchPageGQL);
+  private readonly personasResumenGQL = inject(PersonasResumenGQL);
   private readonly stockEnOrigenGQL = inject(StockEnOrigenGQL);
   private readonly configuracionGQL = inject(ConfiguracionTransferenciaGQL);
 
@@ -236,7 +238,7 @@ export class TransferenciaService {
 
   /** Una página de personas para `frc-buscador`: los acompañantes del chofer. */
   buscarPersonas(texto: string, pagina: number) {
-    return this.pagina<Persona>(this.personasGQL, texto, pagina);
+    return this.pagina<Persona>(this.personasResumenGQL, texto, pagina, this.personasGQL);
   }
 
   /** ⚠️ `hayMas` sale de `hasNext`: de más, «Cargar más» pide páginas vacías sin fin. */
@@ -244,9 +246,14 @@ export class TransferenciaService {
     gql: Query<{ data?: PageInfo<T> }>,
     texto: string,
     pagina: number,
+    anterior?: Query<{ data?: PageInfo<T> }>,
   ): Promise<{ items: T[]; hayMas: boolean }> {
+    const variables = { texto, page: pagina, size: 20 };
+    const opciones = { mostrarCarga: false };
     const page = await firstValueFrom(
-      this.datos.consultar<PageInfo<T>>(gql, { texto, page: pagina, size: 20 }, { mostrarCarga: false }),
+      anterior
+        ? this.datos.consultarConRespaldo<PageInfo<T>>(gql, anterior, esCentralSinConsultasResumen, variables, opciones)
+        : this.datos.consultar<PageInfo<T>>(gql, variables, opciones),
     );
     return { items: page?.getContent ?? [], hayMas: page?.hasNext === true };
   }

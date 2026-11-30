@@ -60,6 +60,34 @@ export class DatosService {
     return this.ejecutar(gql.fetch(variables, opciones?.gql), opciones);
   }
 
+  /**
+   * `consultar(nueva)`, y `consultar(anterior)` con las mismas variables si
+   * `esAnterior(error)` dice que el central todavía no tiene `nueva`.
+   *
+   * ⚠️ **Cualquier otro error se trata como en `consultar`**: se avisa según
+   * `notificarError` y llega a quien llama. Un corte de red o un rechazo del
+   * central no tienen que terminar en la consulta de antes.
+   */
+  consultarConRespaldo<T>(
+    nueva: Query<{ data?: T }>,
+    anterior: Query<{ data?: T }>,
+    esAnterior: (err: unknown) => boolean,
+    variables?: Record<string, unknown>,
+    opciones?: OpcionesOperacion,
+  ): Observable<T> {
+    return this.consultar(nueva, variables, { ...opciones, notificarError: false }).pipe(
+      catchError((err: unknown) => {
+        if (esAnterior(err)) {
+          return this.consultar(anterior, variables, opciones);
+        }
+        if (opciones?.notificarError !== false) {
+          this.notificacion.danger(mensajeDeError(err));
+        }
+        return throwError(() => err);
+      }),
+    );
+  }
+
   /** Consulta por id. Manda `{ id, page, size, sucId }`. */
   porId<T>(
     gql: Query<{ data?: T }>,

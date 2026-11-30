@@ -12,6 +12,7 @@ describe('GastosService — alta de solicitud', () => {
     mutar: ReturnType<typeof vi.fn>;
     guardar: ReturnType<typeof vi.fn>;
     paginado: ReturnType<typeof vi.fn>;
+    consultarConRespaldo: (...args: unknown[]) => unknown;
   };
 
   const servicio = () => TestBed.inject(GastosService);
@@ -22,6 +23,9 @@ describe('GastosService — alta de solicitud', () => {
       mutar: vi.fn(() => of(null)),
       guardar: vi.fn(() => of({ id: 1 })),
       paginado: vi.fn(() => of([])),
+      // Personas va por la consulta acotada con respaldo: se mira como `consultar`.
+      consultarConRespaldo: (nueva: unknown, _anterior: unknown, _esAnterior: unknown, variables: unknown, opciones: unknown) =>
+        (datos.consultar as (...args: unknown[]) => unknown)(nueva, variables, opciones),
     };
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({

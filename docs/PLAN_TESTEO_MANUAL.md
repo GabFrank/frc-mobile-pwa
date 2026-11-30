@@ -9256,6 +9256,54 @@ intente de nuevo.», con *Intentar de nuevo* y *Cancelar*. No dice «No se pudo 
 
 ---
 
+## Bloque 113 — Buscadores de usuarios y personas con consultas acotadas *(probado en Chromium, 2026-11-30)*
+
+Los buscadores de usuario y de persona, y la segunda opinión de la marcación propia, piden al central solo lo de
+elegir: id, nombre y el final del documento («•••123»). Contra un central que todavía no tiene esas consultas usan
+las de antes, sin que se note. Hace falta el central con el PR de consultas acotadas para 113.1 a 113.5.
+
+En Chromium (2026-11-30, contra un central local con el PR y contra alpha sin él) se probó el buscador de
+beneficiario de caja chica por pantalla, y los buscadores de usuario y de acompañante y la segunda opinión llamando
+al método de cada pantalla (sin cámara). **Sin verificar por pantalla:** el diálogo de asignar chofer y su
+acompañante (hace falta una transferencia en preparación), el buscador de solicitante por texto (en la base de prueba
+todos los destinos tenían cajeros con caja abierta) y la marcación propia con la cámara real.
+
+### 113.1 · Asignar chofer
+1. Transferencia en preparación › Asignar chofer › buscar «ri»
+
+**Esperado:** lista de usuarios con su nombre; elegir uno lo asigna como siempre. Al abrir, sin texto, no lista a
+nadie: el campo pide 2 letras o más (antes traía a todos los usuarios).
+
+### 113.2 · Nueva transferencia: el usuario
+1. Transferencias › Nueva › buscar un usuario por nombre
+
+**Esperado:** aparece con su nombre y se elige igual que antes.
+
+### 113.3 · Acompañante: documento parcial *(el que importa)*
+1. Asignar chofer › Agregar acompañante › buscar por nombre
+2. Abrir el buscador sin escribir nada
+
+**Esperado:** cada fila muestra el documento como «•••123», nunca entero. Sin texto aparece el principio de la lista
+y **no** ofrece «Cargar más». Buscar por un pedazo del documento no encuentra a nadie; por nombre sí.
+
+### 113.4 · Caja chica: el beneficiario
+1. Caja chica › Nueva › Elegir beneficiario (persona) › guardar la solicitud
+
+**Esperado:** la persona elegida queda como beneficiaria en el detalle.
+
+### 113.5 · Marcación propia con rostro
+1. Marcación › Marcar con rostro, con una persona enrolada
+
+**Esperado:** verifica y cierra; la marcación lleva la similitud del central, igual que antes.
+
+### 113.6 · Contra un central sin las consultas nuevas
+1. Repetir 113.1, 113.3 y 113.5 contra un central sin el PR (por ejemplo alpha antes de publicarlo)
+
+**Esperado:** todo funciona igual, con el documento completo en el acompañante (la consulta de antes). Sin ningún
+aviso de error.
+
+---
+
 ## Resumen para completar
 
 | Bloque | Casos | ✅ | ⚠️ | ❌ |
@@ -9372,7 +9420,8 @@ intente de nuevo.», con *Intentar de nuevo* y *Cancelar*. No dice «No se pudo 
 | 110 · Buscador: el precio de cada presentación en su moneda | 6 | 6 | | |
 | 111 · Marcación facial: poca luz y contraluz | 6 | | | |
 | 112 · Marcación facial: el tope de intentos del central | 4 | 3 | | |
-| **Total** | **913** | | | |
+| 113 · Buscadores de usuarios y personas con consultas acotadas | 6 | | | |
+| **Total** | **919** | | | |
 
 > El total se recalcula **sumando la columna «Casos»**, no arrastrando el
 > número anterior. Al 2026-09-04 la tabla venía diciendo **494** cuando las

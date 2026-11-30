@@ -270,7 +270,7 @@ export class TransferenciaNuevaPage {
         : {
             modo: 'paginado',
             titulo: 'Elegir solicitante',
-            placeholder: 'Buscar usuario',
+            placeholder: 'Nombre o usuario (2 letras o más)',
             cargarPagina: (texto) => this.buscarUsuarios(texto),
             texto: (u) => this.nombreDe_(u),
             id: (u) => u.id,
@@ -296,7 +296,7 @@ export class TransferenciaNuevaPage {
   }
 
   /**
-   * ⚠️ **`hayMas` siempre en `false`.** `usuarioSearch` no pagina: devuelve la
+   * ⚠️ **`hayMas` siempre en `false`.** La búsqueda de usuarios no pagina: devuelve la
    * lista entera para el texto. Decir que hay más deja el scroll pidiendo
    * páginas que nunca llegan.
    */

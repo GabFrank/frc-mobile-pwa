@@ -6,6 +6,21 @@ import {
   parsearGaleriaFacial,
 } from 'src/app/domains/marcacion/embedding-galeria.util';
 
+/**
+ * El aviso del central cuando la sesión agotó sus intentos de reconocimiento
+ * facial («Demasiados intentos de verificación…»), o `null`.
+ *
+ * ⚠️ No es un corte de red: reintentar enseguida no sirve, hay que esperar.
+ *
+ * ⚠️ **Se reconoce por el texto del central** (`UsuarioGraphQL`): cambiarlo
+ * allá sin cambiarlo acá lo vuelve un error cualquiera. Si vienen varios
+ * errores juntos (`DatosService` los une con « · »), se toma solo este.
+ */
+export function avisoDeTopeDeIntentos(err: unknown): string | null {
+  const mensaje = err instanceof Error ? err.message : '';
+  return mensaje.split(' · ').find((m) => /^Demasiados intentos de verificaci/.test(m.trim()))?.trim() ?? null;
+}
+
 /** Lo mínimo que hace falta del usuario que devuelve el central. */
 export interface UsuarioIdentificable {
   id?: number | string;

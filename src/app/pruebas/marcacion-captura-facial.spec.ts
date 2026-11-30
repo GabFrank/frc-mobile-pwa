@@ -8,7 +8,7 @@ import {
   DeteccionFallidaError,
   ReconocimientoFacialService,
 } from '../core/dispositivo/reconocimiento-facial.service';
-import { DatosService } from '../core/graphql/datos.service';
+import { DatosService, ErrorDatos } from '../core/graphql/datos.service';
 import { GaleriaFacialGQL } from '../graphql/personas/usuario/graphql/galeriaFacial';
 import { UsuarioPorEmbeddingGQL } from '../graphql/personas/usuario/graphql/usuarioPorEmbedding';
 import { VerificacionFacialDialogComponent } from '../pages/marcacion/verificacion-facial-dialog.component';
@@ -557,6 +557,20 @@ describe('Verificación facial: la segunda opinión del central', () => {
     // segunda opinión, que es justamente una segunda opinión.
     expect(cerrar).toHaveBeenCalledTimes(1);
     expect(cerrar.mock.calls[0][0].similitudCentral).toBeUndefined();
+  });
+
+  it('con el tope de intentos del central sí bloquea, y dice que hay que esperar', async () => {
+    consultar = vi.fn(() => {
+      throw new ErrorDatos('Demasiados intentos de verificación facial. Espere unos minutos e intente de nuevo.');
+    });
+    const f = await listo();
+
+    await sacarFoto(f);
+
+    // El tope no es un corte de red: se avisa y no se sigue.
+    expect(cerrar).not.toHaveBeenCalled();
+    expect(f.componentInstance.fase()).toBe('fallo');
+    expect(f.componentInstance.motivo()).toContain('Demasiados intentos');
   });
 
   it('si el central no reconoce a nadie, tampoco bloquea', async () => {

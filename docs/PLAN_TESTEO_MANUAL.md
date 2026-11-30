@@ -9223,6 +9223,37 @@ ahí el aviso pide más luz y se acepta.
 
 **Esperado:** no marca: «Tiene que ser un rostro real» o «No te reconocimos».
 
+## Bloque 112 — Marcación facial: el tope de intentos del central *(probado en Chromium, 2026-11-30)*
+
+El central cuenta los intentos de reconocimiento facial por sesión y, pasado un tope, responde «Demasiados intentos
+de verificación facial…». Antes la PWA lo tomaba como un corte: el
+kiosco decía «No se pudo consultar al central» y la marcación propia seguía sin la segunda opinión. Ahora las dos
+muestran el aviso y no marcan. Un corte de red real sigue igual que antes.
+
+Hace falta un central local con el tope agotado para esa sesión (cómo agotarlo rápido: pedírselo a sistemas).
+Reiniciar el central lo pone en cero.
+
+### 112.1 · Kiosco con el tope agotado
+1. Kiosco de marcación › Marcar › foto
+
+**Esperado:** no marca; abajo de la cámara dice «Demasiados intentos de verificación facial. Espere unos minutos e
+intente de nuevo.», con *Intentar de nuevo* y *Cancelar*. No dice «No se pudo consultar al central».
+
+### 112.2 · Marcación propia con el tope agotado
+1. Marcación › Marcar con rostro, con una persona enrolada que pasa el 1:1
+
+**Esperado:** el diálogo no cierra como verificado: muestra el mismo aviso, con *Tomar otra foto* y *Cancelar*.
+
+### 112.3 · Sin tope, todo como antes
+1. Reiniciar el central › Marcación › Marcar con rostro
+
+**Esperado:** verifica y cierra; la marcación lleva la similitud del central.
+
+### 112.4 · Un corte sigue sin bloquear
+1. Marcar con rostro con el central apagado justo después del 1:1 *(lo cubre `marcacion-captura-facial.spec`)*
+
+**Esperado:** verifica igual, sin la similitud del central.
+
 ---
 
 ## Resumen para completar
@@ -9340,7 +9371,8 @@ ahí el aviso pide más luz y se acepta.
 | 109 · Ficha del producto: cada precio en su moneda | 5 | 4 | 1 | |
 | 110 · Buscador: el precio de cada presentación en su moneda | 6 | 6 | | |
 | 111 · Marcación facial: poca luz y contraluz | 6 | | | |
-| **Total** | **909** | | | |
+| 112 · Marcación facial: el tope de intentos del central | 4 | 3 | | |
+| **Total** | **913** | | | |
 
 > El total se recalcula **sumando la columna «Casos»**, no arrastrando el
 > número anterior. Al 2026-09-04 la tabla venía diciendo **494** cuando las

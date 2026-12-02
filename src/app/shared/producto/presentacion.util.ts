@@ -89,7 +89,8 @@ export function precioEscogido(presentacion: Presentacion | null | undefined): P
   if (!presentacion) {
     return null;
   }
-  const lista = presentacion.precios ?? [];
+  // Un precio reservado para clientes (solo por convenio o factura a ellos) nunca es el que se muestra al público.
+  const lista = (presentacion.precios ?? []).filter((p) => p.reservado !== true);
   const principales = lista.filter((p) => p.principal === true && p.precio != null);
   const delCentral = presentacion.precioPrincipal;
   if (delCentral?.precio != null) {

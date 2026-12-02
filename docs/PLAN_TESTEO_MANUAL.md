@@ -9304,6 +9304,30 @@ aviso de error.
 
 ---
 
+## Bloque 114 — Precio reservado para clientes: el público no lo ve *(sin probar)*
+
+Un precio se puede reservar para ciertos clientes desde la ficha del producto del escritorio: solo se cobra por
+convenio o con factura a esos clientes. La PWA nunca lo muestra como «el precio» de una presentación. Hace falta el
+central con la rama `feat/precio-reservado-cliente` (campo `reservado`): **contra un central sin ella el buscador, la
+ficha y el kiosco fallan al cargar el producto**, así que se publica primero el central.
+
+Preparación: en el escritorio, un producto con una presentación que tenga su precio principal y otro precio más
+barato reservado para un cliente.
+
+### 114.1 · Kiosco
+Escanear el producto en el kiosco.
+**Esperado:** muestra el precio principal, nunca el reservado.
+
+### 114.2 · Presentación con solo precios reservados
+Dejar una presentación cuyo único precio activo no principal esté reservado (y sin principal), y buscarla.
+**Esperado:** la card no muestra importe para esa presentación; no muestra el reservado.
+
+### 114.3 · Edición de precios
+Abrir la edición del producto → precios de esa presentación.
+**Esperado:** el precio reservado sigue en la lista y se puede editar, como siempre.
+
+---
+
 ## Resumen para completar
 
 | Bloque | Casos | ✅ | ⚠️ | ❌ |
@@ -9421,7 +9445,8 @@ aviso de error.
 | 111 · Marcación facial: poca luz y contraluz | 6 | | | |
 | 112 · Marcación facial: el tope de intentos del central | 4 | 3 | | |
 | 113 · Buscadores de usuarios y personas con consultas acotadas | 6 | | | |
-| **Total** | **919** | | | |
+| 114 · Precio reservado para clientes: el público no lo ve | 3 | | | |
+| **Total** | **922** | | | |
 
 > El total se recalcula **sumando la columna «Casos»**, no arrastrando el
 > número anterior. Al 2026-09-04 la tabla venía diciendo **494** cuando las

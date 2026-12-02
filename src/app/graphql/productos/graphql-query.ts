@@ -50,6 +50,7 @@ export const productoPorCodigoQuery = gql`
           precio
         }
         precios {
+          reservado
           id
           precio
           principal
@@ -152,6 +153,7 @@ export const productoPorIdQuery = gql`
           precio
         }
         precios {
+          reservado
           id
           precio
           principal
@@ -193,6 +195,7 @@ export const codigoPorCodigoQuery = gql`
           precio
         }
         precios {
+          reservado
           id
           precio
           principal

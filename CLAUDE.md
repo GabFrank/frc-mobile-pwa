@@ -314,6 +314,8 @@ Verificación: **115 archivos de test, 1.476 tests**, cero errores de tipos, AOT
 
 ⚠️ **El crédito en la otra empresa necesita un central con `convenioOtraEmpresa`** (rama `feature/convenio-otra-empresa` del central, 2026-11-13). Es una query nueva y sin migración, pero contra un central viejo **todos** ven «No se pudo consultar el crédito de la otra empresa» en Mis finanzas, aunque nadie la haya configurado. **El central de cada instancia se despliega antes que la PWA de esa puerta.** Para que aparezca, además, el servidor necesita las variables `CONVENIO_REMOTO_*`. Ver «El crédito en la otra empresa» en [`docs/modulos/mis-rrhh-y-finanzas.md`](docs/modulos/mis-rrhh-y-finanzas.md).
 
+⚠️ **El precio reservado para clientes necesita un central con `feat/precio-reservado-cliente`** (2026-12-02). Las consultas del producto piden el campo `reservado` de cada precio: contra un central sin la rama **el buscador, la ficha y el kiosco fallan al cargar el producto** (campo desconocido). Se publica primero el central. Un precio reservado nunca es el que se muestra al público; la edición de precios los sigue listando. Bloque 114 del plan de testeo.
+
 Antes de probar a mano: [`docs/PLAN_TESTEO_MANUAL.md`](docs/PLAN_TESTEO_MANUAL.md).
 
 Ver `docs/analisis/plan-migracion-pwa.md` para el plan completo.

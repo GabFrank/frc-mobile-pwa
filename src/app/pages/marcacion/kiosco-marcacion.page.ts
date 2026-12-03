@@ -32,7 +32,12 @@ import { CapturaFacialComponent } from './captura-facial.component';
 import { MarcacionService } from './marcacion.service';
 import { DeteccionSucursalService } from './deteccion-sucursal.service';
 import { DISTANCIA_MAXIMA_M, estaLejos } from './deteccion-sucursal.util';
-import { Identificacion, RespuestaIdentificacion, validarIdentificacion } from './identificacion.util';
+import {
+  avisoDeTopeDeIntentos,
+  Identificacion,
+  RespuestaIdentificacion,
+  validarIdentificacion,
+} from './identificacion.util';
 
 /** En qué punto está el kiosco. */
 type FaseKiosco = 'inicio' | 'contando' | 'capturando' | 'eligiendo' | 'exito' | 'fallo';
@@ -308,11 +313,11 @@ export class KioscoMarcacionPage {
         .consultar<RespuestaIdentificacion>(
           this.porEmbeddingGQL,
           { embedding, excludeIds: [] },
-          { mostrarCarga: false },
+          { mostrarCarga: false, notificarError: false },
         )
         .toPromise();
-    } catch {
-      this.fallar('No se pudo consultar al central. Probá de nuevo.');
+    } catch (err) {
+      this.fallar(avisoDeTopeDeIntentos(err) ?? 'No se pudo consultar al central. Probá de nuevo.');
       return;
     }
 

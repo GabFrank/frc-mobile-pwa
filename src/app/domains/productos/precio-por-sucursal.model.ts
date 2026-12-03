@@ -13,4 +13,6 @@ export class PrecioPorSucursal {
     usuario?: Usuario;
     principal?: boolean;
     activo?: boolean;
+    /** Reservado para ciertos clientes: solo se cobra por convenio o con factura a ellos. Nunca se muestra al público. */
+    reservado?: boolean;
 }

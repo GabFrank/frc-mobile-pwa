@@ -41,6 +41,7 @@ import { TipoGastosGQL } from 'src/app/graphql/operaciones/gastos/tipoGastos';
 import { MonedasGQL } from 'src/app/graphql/operaciones/moneda/monedas';
 import { FormasPagoGQL } from 'src/app/graphql/operaciones/solicitud-pago/formasPago';
 import { PersonaSearchPageGQL } from 'src/app/graphql/personas/persona/personaSearchPage';
+import { esCentralSinConsultasResumen, PersonasResumenGQL } from 'src/app/graphql/personas/consultas-resumen';
 import { ProveedoresPorTextoGQL } from 'src/app/graphql/personas/proveedor/proveedoresPorTexto';
 
 export interface FiltrosPreGasto {
@@ -74,6 +75,7 @@ export class GastosService {
   private readonly saveEnteGQL = inject(SaveEnteGQL);
   private readonly resumenEnteGQL = inject(EnteFinancialSummaryGQL);
   private readonly personasGQL = inject(PersonaSearchPageGQL);
+  private readonly personasResumenGQL = inject(PersonasResumenGQL);
   private readonly proveedoresGQL = inject(ProveedoresPorTextoGQL);
   private readonly vehiculosGQL = inject(VehiculoSearchPageGQL);
   private readonly mueblesGQL = inject(MuebleSearchPageGQL);
@@ -163,19 +165,19 @@ export class GastosService {
     gql: Query<{ data?: PageInfo<T> }>,
     texto: string,
     pagina: number,
+    anterior?: Query<{ data?: PageInfo<T> }>,
   ): Promise<{ items: T[]; hayMas: boolean }> {
+    const variables = { texto, page: pagina, size: GastosService.TAM_PAGINA };
     const page = await firstValueFrom(
-      this.datos.consultar<PageInfo<T>>(gql, {
-        texto,
-        page: pagina,
-        size: GastosService.TAM_PAGINA,
-      }),
+      anterior
+        ? this.datos.consultarConRespaldo<PageInfo<T>>(gql, anterior, esCentralSinConsultasResumen, variables)
+        : this.datos.consultar<PageInfo<T>>(gql, variables),
     );
     return { items: page?.getContent ?? [], hayMas: page?.hasNext === true };
   }
 
   buscarPersonas(texto: string, pagina: number) {
-    return this.pagina<Persona>(this.personasGQL, texto, pagina);
+    return this.pagina<Persona>(this.personasResumenGQL, texto, pagina, this.personasGQL);
   }
 
   buscarProveedores(texto: string, pagina: number) {

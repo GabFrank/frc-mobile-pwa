@@ -110,3 +110,43 @@ describe('Precio escogido de una presentación (#142)', () => {
     expect(monedaDe).toHaveBeenCalledWith(10);
   });
 });
+
+/**
+ * Precio reservado para clientes (SPEC-PRECIO-RESERVADO-CLIENTE del central): solo se cobra por convenio o con
+ * factura a ciertos clientes, así que el precio que se muestra al público nunca es uno reservado.
+ */
+describe('Precio escogido: nunca un precio reservado para clientes', () => {
+  const pres = (p: Partial<Presentacion>) => ({ id: 5, ...p }) as unknown as Presentacion;
+
+  it('sin principal, saltea el reservado y muestra el primer activo para todos', () => {
+    const p = pres({
+      precios: [
+        { id: 20, precio: 10000, principal: false, activo: true, reservado: true },
+        { id: 21, precio: 18000, principal: false, activo: true },
+      ] as never,
+    });
+
+    expect(precioEscogido(p)?.id).toBe(21);
+    expect(precioDe(p)).toBe(18000);
+  });
+
+  it('si solo hay precios reservados, no muestra ninguno', () => {
+    const p = pres({
+      precios: [{ id: 20, precio: 10000, principal: false, activo: true, reservado: true }] as never,
+    });
+
+    expect(precioEscogido(p)).toBeNull();
+    expect(precioDe(p)).toBeNull();
+  });
+
+  it('el principal sigue mandando aunque haya un reservado más barato', () => {
+    const p = pres({
+      precios: [
+        { id: 20, precio: 10000, principal: false, activo: true, reservado: true },
+        { id: 21, precio: 18000, principal: true, activo: true },
+      ] as never,
+    });
+
+    expect(precioEscogido(p)?.id).toBe(21);
+  });
+});

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { UMBRAL_SIMILITUD_VERIFICACION } from '../domains/marcacion/embedding-galeria.util';
-import { validarIdentificacion } from '../pages/marcacion/identificacion.util';
+import { ErrorDatos } from '../core/graphql/datos.service';
+import { avisoDeTopeDeIntentos, validarIdentificacion } from '../pages/marcacion/identificacion.util';
 
 /**
  * El 1:N del kiosco: el central dice quién es, y el dispositivo lo comprueba.
@@ -127,5 +128,23 @@ describe('Validar a quién identificó el central', () => {
 
     expect(id?.similitudLocal).toBe(0);
     expect(id?.confiable).toBe(false);
+  });
+});
+
+describe('El aviso del tope de intentos del central', () => {
+  const AVISO = 'Demasiados intentos de verificación facial. Espere unos minutos e intente de nuevo.';
+
+  it('lo reconoce y lo devuelve tal cual', () => {
+    expect(avisoDeTopeDeIntentos(new ErrorDatos(AVISO))).toBe(AVISO);
+  });
+
+  it('con varios errores juntos devuelve solo el aviso', () => {
+    expect(avisoDeTopeDeIntentos(new ErrorDatos(`Otro problema · ${AVISO}`))).toBe(AVISO);
+  });
+
+  it('un corte de red u otro error no es el tope', () => {
+    expect(avisoDeTopeDeIntentos(new Error('Http failure response for x: 0 Unknown Error'))).toBeNull();
+    expect(avisoDeTopeDeIntentos(new ErrorDatos('No autorizado'))).toBeNull();
+    expect(avisoDeTopeDeIntentos('texto suelto')).toBeNull();
   });
 });

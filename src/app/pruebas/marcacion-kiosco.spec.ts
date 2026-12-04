@@ -83,6 +83,9 @@ describe('Kiosco de marcación', () => {
   let detectar: ReturnType<typeof vi.fn>;
   let detenerCamara: ReturnType<typeof vi.fn>;
   let terminarCarga: () => void;
+  /** Cuántas veces la pantalla encendió y soltó el GPS. */
+  let gpsEncendidos: number;
+  let gpsSoltados: number;
 
   const original = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices');
 
@@ -127,6 +130,10 @@ describe('Kiosco de marcación', () => {
         {
           provide: GeoService,
           useValue: {
+            mantenerEncendido: () => {
+              gpsEncendidos++;
+              return () => gpsSoltados++;
+            },
             posicionActual: (alAvanzar?: (p: { mensaje: string }) => void) => {
               if (mensajeGeo) {
                 alAvanzar?.({ mensaje: mensajeGeo });
@@ -202,6 +209,8 @@ describe('Kiosco de marcación', () => {
     estadoDevuelto = entradaPendiente;
     posicion = { latitud: -25.5, longitud: -54.6, precision: 4, lecturas: 3 };
     mensajeGeo = null;
+    gpsEncendidos = 0;
+    gpsSoltados = 0;
     sucursales = [ROTONDA];
     detectar = vi.fn(() => Promise.resolve(captura()));
     detenerCamara = vi.fn();
@@ -298,6 +307,59 @@ describe('Kiosco de marcación', () => {
     await sacarFoto(f);
 
     expect(servicio.estado).toHaveBeenCalledWith(7);
+  });
+
+  describe('el GPS queda encendido y cada marcación refresca la posición', () => {
+    it('se enciende al abrir y se apaga al salir', async () => {
+      const f = await listo();
+      expect(gpsEncendidos).toBe(1);
+
+      f.destroy();
+
+      expect(gpsSoltados).toBe(1);
+    });
+
+    it('la marcación lleva la posición del momento, no la de la apertura', async () => {
+      const f = await listo();
+      posicion = { latitud: -25.5001, longitud: -54.6, precision: 9, lecturas: 2 };
+
+      await tocar(f, 'Marcar');
+      await sacarFoto(f);
+
+      expect(guardado?.latitud).toBe(-25.5001);
+      expect(guardado?.precisionGps).toBe(9);
+    });
+
+    it('si la toma nueva no trae nada, marca con la de la apertura', async () => {
+      const f = await listo();
+      posicion = null;
+
+      await tocar(f, 'Marcar');
+      await sacarFoto(f);
+
+      expect(guardado?.latitud).toBe(-25.5);
+      expect(guardado?.precisionGps).toBe(4);
+    });
+
+    it('si la toma nueva da la tablet lejos, no marca', async () => {
+      const f = await listo();
+      // ~0,0009° de latitud son ~100 m.
+      posicion = { latitud: -25.5009, longitud: -54.6, precision: 9, lecturas: 2 };
+
+      await tocar(f, 'Marcar');
+      await sacarFoto(f);
+
+      expect(guardado).toBeUndefined();
+      expect(texto(f)).toContain('Solo se puede marcar a 80 m o menos');
+    });
+
+    it('refrescar no deja la pantalla en «buscando»', async () => {
+      const f = await listo();
+
+      await tocar(f, 'Marcar');
+
+      expect(texto(f)).toContain('SUC. ROTONDA');
+    });
   });
 
   it('la marcación lleva la sucursal detectada', async () => {

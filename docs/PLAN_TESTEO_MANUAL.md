@@ -9328,6 +9328,55 @@ Abrir la edición del producto → precios de esa presentación.
 
 ---
 
+## Bloque 115 — Marcación: el GPS encendido desde que se abre la pantalla *(sin probar en un teléfono)*
+
+Antes, al tocar «Marcar», el GPS se prendía de cero **después** de la verificación facial: se descartaban las
+primeras lecturas y quedaban unos 6 s para juntar dos buenas, así que muchas marcaciones salían con «Ubicación
+aproximada». Ahora el GPS se enciende al abrir la pantalla (la personal y el kiosco), se apaga en segundo plano y al
+salir, y al marcar usa las lecturas de los últimos 20 s. En el kiosco, además, **cada marcación refresca la
+posición** —antes era la de la apertura— sin demorar a la persona. Solo PWA: no depende del central.
+
+⚠️ En Chrome de PC con la ubicación fijada en DevTools → Sensors siempre da ±1 m: estos casos son en un **teléfono
+real** (uno Android y un iPhone), adentro de la sucursal.
+
+### 115.1 · Marcar sin «Ubicación aproximada» *(el que importa)*
+1. Mi trabajo › Marcación › esperar a que aparezca la sucursal › Marcar › verificar el rostro
+
+**Esperado:** después de la cara la marcación se registra enseguida, sin quedarse buscando la ubicación ni mostrar
+«Ubicación aproximada». Repetir 3 veces en Android y 3 en iPhone.
+
+### 115.2 · Volver de segundo plano
+1. Con Marcación abierta, ir a otra app 1 minuto › volver › Marcar
+
+**Esperado:** la ubicación se recalcula sola al volver y la marcación sale igual que en 115.1.
+
+### 115.3 · El GPS se apaga al salir
+1. Abrir Marcación › volver a Inicio › mirar el indicador de ubicación del teléfono (ícono en la barra de Android;
+   flecha en iPhone)
+
+**Esperado:** a los pocos segundos de salir, el indicador desaparece. No queda la ubicación en uso con la app en otra
+pantalla.
+
+### 115.4 · Permiso negado
+1. Quitar el permiso de ubicación al sitio › abrir Marcación
+
+**Esperado:** dice «Revisá el permiso», igual que antes; no se puede marcar.
+
+### 115.5 · Kiosco: cada marcación con su posición
+1. Kiosco › marcar dos personas seguidas › en el escritorio, mirar `precision_gps`, `latitud` y `longitud` de las
+   dos marcaciones
+
+**Esperado:** las dos marcaciones salen sin demora extra y tienen posiciones distintas (aunque sea por centímetros).
+Antes eran idénticas a la de la apertura.
+
+### 115.6 · Kiosco: la fila no se demora
+1. Kiosco › cinco marcaciones seguidas
+
+**Esperado:** cada una tarda lo mismo que antes del cambio (cuenta de 3 s + foto + saludo); la sección «Dónde estás»
+nunca pasa a «Buscando la ubicación…» mientras alguien marca.
+
+---
+
 ## Resumen para completar
 
 | Bloque | Casos | ✅ | ⚠️ | ❌ |
@@ -9446,7 +9495,8 @@ Abrir la edición del producto → precios de esa presentación.
 | 112 · Marcación facial: el tope de intentos del central | 4 | 3 | | |
 | 113 · Buscadores de usuarios y personas con consultas acotadas | 6 | | | |
 | 114 · Precio reservado para clientes: el público no lo ve | 3 | | | |
-| **Total** | **922** | | | |
+| 115 · Marcación: el GPS encendido desde que se abre la pantalla | 6 | | | |
+| **Total** | **928** | | | |
 
 > El total se recalcula **sumando la columna «Casos»**, no arrastrando el
 > número anterior. Al 2026-09-04 la tabla venía diciendo **494** cuando las

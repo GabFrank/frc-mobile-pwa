@@ -69,6 +69,24 @@ describe('PushService.sincronizar', () => {
     expect(mutar).not.toHaveBeenCalled();
   });
 
+  it('avisa que terminó de sincronizar, haya podido o no', async () => {
+    expect(push.sincronizado()).toBe(false);
+    acunar(() => Promise.reject(new Error('sin service worker')));
+
+    await push.sincronizar();
+
+    expect(push.sincronizado()).toBe(true);
+    expect(push.estado()).toBe('desactivado');
+  });
+
+  it('sin permiso también da la sincronización por terminada', async () => {
+    conPermiso('default');
+
+    await push.sincronizar();
+
+    expect(push.sincronizado()).toBe(true);
+  });
+
   it('si falla no rompe el arranque ni muestra error', async () => {
     acunar(() => Promise.reject(new Error('sin service worker')));
 

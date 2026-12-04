@@ -68,6 +68,15 @@ export class PushService {
   readonly error = signal<string | null>(null);
   readonly trabajando = signal(false);
 
+  /**
+   * `true` cuando `sincronizar` ya terminó, haya podido o no. Con el permiso
+   * concedido el estado arranca en `desactivado` hasta que el token se
+   * reenvía; sin esta señal no hay forma de distinguir «todavía no
+   * sincronizó» de «sincronizó y no quedó activo» (por ejemplo, el token no
+   * se pudo acuñar), y el aviso de Inicio parpadearía o no saldría nunca.
+   */
+  readonly sincronizado = signal(false);
+
   /** Sin `apiKey`, `appId` y `vapidKey` no se puede acuñar un token. */
   get configurado(): boolean {
     return Boolean(firebaseWeb.apiKey && firebaseWeb.appId && firebaseWeb.vapidKey);
@@ -135,13 +144,13 @@ export class PushService {
    * merezca un aviso de error.
    */
   async sincronizar(): Promise<void> {
-    if (!this.configurado || !soportaPush() || Notification.permission !== 'granted') {
-      return;
-    }
-    if (this.trabajando()) {
-      return;
-    }
     try {
+      if (!this.configurado || !soportaPush() || Notification.permission !== 'granted') {
+        return;
+      }
+      if (this.trabajando()) {
+        return;
+      }
       const token = await this.acunarToken();
       if (!token) {
         return;
@@ -150,6 +159,8 @@ export class PushService {
       this.estado.set('activo');
     } catch (err) {
       console.warn('[push] No se pudo resincronizar el token:', err);
+    } finally {
+      this.sincronizado.set(true);
     }
   }
 

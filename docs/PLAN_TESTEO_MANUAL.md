@@ -9377,23 +9377,26 @@ nunca pasa a «Buscando la ubicación…» mientras alguien marca.
 
 ---
 
-## Bloque 116 — Notificaciones: el botón para activar el push en Inicio *(sin probar en un teléfono)*
+## Bloque 116 — Notificaciones: el aviso para activar el push al entrar *(sin probar en un teléfono)*
 
 El permiso de push solo se pedía desde Mi cuenta y casi nadie lo activaba: de 157 clientes de convenio con usuario,
-56 tenían el push activo (bodega, 2026-12-04). Ahora Inicio muestra arriba un botón rojo «Activar notificaciones».
-El permiso **se pide solo al tocarlo**, nunca al cargar. Va junto con el central de la issue #718, que además hace que
-la notificación llegue a la bandeja aunque no haya push; el botón funciona igual contra un central viejo.
+56 tenían el push activo (bodega, 2026-12-04). Ahora, al entrar a Inicio, un aviso pregunta «Activar notificaciones»
+con dos botones: **Activar** y **No activar**. El permiso **se pide solo al tocar Activar**, nunca al cargar. Va
+junto con el central de la issue #718, que además hace que la notificación llegue a la bandeja aunque no haya push;
+el aviso funciona igual contra un central viejo.
 
-⚠️ El service worker no corre en `ng serve`: estos casos van sobre un build (alpha) y en un **teléfono real**.
+⚠️ El service worker no corre en `ng serve` (ahí Activar dice que en desarrollo no se puede): estos casos van sobre
+un build (alpha) y en un **teléfono real**.
 
-### 116.1 · Activar desde Inicio *(el que importa)*
-1. En un Android, con la app instalada y sin haber activado nunca los avisos, entrar › Inicio
+### 116.1 · Activar al entrar *(el que importa)*
+1. En un Android, con la app instalada y sin haber activado nunca los avisos, entrar
 
-**Esperado:** arriba de todo está el botón «Activar notificaciones». El navegador **no** pide permiso todavía.
+**Esperado:** al llegar a Inicio aparece el aviso «Activar notificaciones» con Activar / No activar. El navegador
+**no** pide permiso todavía.
 
-2. Tocar «Activar notificaciones» › aceptar el permiso
+2. Tocar «Activar» › aceptar el permiso del navegador
 
-**Esperado:** sale «Vas a recibir avisos aunque la app esté cerrada.» y el botón desaparece. En Mi cuenta dice
+**Esperado:** el aviso se cierra y sale «Vas a recibir avisos aunque la app esté cerrada.». En Mi cuenta dice
 «Activados en este dispositivo».
 
 ### 116.2 · El aviso llega con la app cerrada
@@ -9401,23 +9404,29 @@ la notificación llegue a la bandeja aunque no haya push; el botón funciona igu
 
 **Esperado:** llega el aviso «COMPRA A CRÉDITO REGISTRADA»; tocarlo abre Mis finanzas.
 
-### 116.3 · Ya activado, no aparece
+### 116.3 · Ya activado, no pregunta
 1. Cerrar y volver a abrir la app en el mismo teléfono
 
-**Esperado:** Inicio **no** muestra el botón, ni siquiera un instante.
+**Esperado:** no aparece el aviso.
 
-### 116.4 · Permiso bloqueado
-1. Bloquear las notificaciones del sitio en los ajustes del navegador › abrir la app
+### 116.4 · «No activar»
+1. En otro teléfono sin activar › entrar › «No activar» › ir a otra pantalla y volver a Inicio › cerrar y abrir la app
 
-**Esperado:** Inicio no muestra el botón. Mi cuenta dice «Bloqueados por el navegador» y cómo habilitarlos.
+**Esperado:** el aviso no vuelve (deja de preguntar 7 días en ese aparato). Mi cuenta sigue ofreciendo «Activar».
 
-### 116.5 · iPhone
-1. En Safari de un iPhone, sin instalar la app › entrar
+### 116.5 · Una vez por apertura
+1. En un teléfono sin activar › entrar › cerrar el aviso tocando fuera › ir a otra pantalla y volver a Inicio
 
-**Esperado:** Inicio no muestra el botón; Mi cuenta dice que hace falta instalar la app. Instalada (Compartir →
-«Añadir a pantalla de inicio») y abierta desde el ícono, Inicio muestra el botón como en 116.1.
+**Esperado:** no vuelve a preguntar hasta la próxima vez que se abra la app.
 
-### 116.6 · Sin push, igual en la bandeja *(necesita el central con #718)*
+### 116.6 · Permiso bloqueado e iPhone
+1. Bloquear las notificaciones del sitio › abrir la app
+2. En Safari de un iPhone, sin instalar la app › entrar
+
+**Esperado:** en los dos casos no aparece el aviso; Mi cuenta explica qué hacer. Con la app instalada en el iPhone y
+abierta desde el ícono, el aviso aparece y Activar pide el permiso como en 116.1.
+
+### 116.7 · Sin push, igual en la bandeja *(necesita el central con #718)*
 1. Con un cliente que **no** activó los avisos › venta a crédito en el POS › entrar a la PWA con ese cliente ›
    Notificaciones
 
@@ -9544,8 +9553,8 @@ la notificación llegue a la bandeja aunque no haya push; el botón funciona igu
 | 113 · Buscadores de usuarios y personas con consultas acotadas | 6 | | | |
 | 114 · Precio reservado para clientes: el público no lo ve | 3 | | | |
 | 115 · Marcación: el GPS encendido desde que se abre la pantalla | 6 | | | |
-| 116 · Notificaciones: el botón para activar el push en Inicio | 6 | | | |
-| **Total** | **934** | | | |
+| 116 · Notificaciones: el aviso para activar el push al entrar | 7 | | | |
+| **Total** | **935** | | | |
 
 > El total se recalcula **sumando la columna «Casos»**, no arrastrando el
 > número anterior. Al 2026-09-04 la tabla venía diciendo **494** cuando las

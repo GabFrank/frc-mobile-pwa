@@ -14,8 +14,6 @@ import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
-import { from } from 'rxjs';
-import { concatMap, toArray } from 'rxjs/operators';
 
 import { AuthService } from 'src/app/core/auth/auth.service';
 import { DatosService, esFalloDeTransporte } from 'src/app/core/graphql/datos.service';
@@ -50,7 +48,7 @@ import { ImporteComponent } from 'src/app/shared/importe/importe.component';
 import { PaginaComponent } from 'src/app/shared/layout/pagina.component';
 import { SeccionComponent } from 'src/app/shared/layout/seccion.component';
 
-import { esIdDeRutaInvalido, idDeRutaNum, mismoId, preciosADegradar } from './producto-editar.reglas';
+import { esIdDeRutaInvalido, idDeRutaNum, mismoId } from './producto-editar.reglas';
 import { ProductoEditarService } from './producto-editar.service';
 
 /**
@@ -132,12 +130,8 @@ export function sucursalIdDePrecio(precio: { sucursal?: { id?: number | string |
  * acá: el resto se muestra de solo lectura, con su sucursal identificada.
  * Ver `esPrecioEditable` y el aviso de `construirPrecioInput`.
  *
- * Al marcar un precio como principal se degrada primero, con `concatMap`, a
- * los que devuelve `preciosADegradar()` **entre los editables** (todos de la
- * sucursal del central)
- * — nunca en paralelo, y nunca tocando precios de otra sucursal, que es
- * justo lo que esta pantalla no puede hacer. Un fallo en la degradación
- * avisa siempre: silenciarlo es lo que vuelve invisible justo este bug.
+ * Marcar un precio como principal es un solo guardado: el central baja al
+ * anterior en la misma transacción (#719).
  */
 @Component({
   selector: 'frc-precios',
@@ -967,9 +961,9 @@ export class PreciosPage {
   }
 
   /**
-   * Degrada, en orden y solo entre los editables, a los que
-   * devuelve `preciosADegradar()` y recién después guarda el nuevo
-   * principal. Ver el aviso de la clase.
+   * Un solo guardado: el central baja al principal anterior en la misma
+   * transacción (#719). Antes se degradaba desde acá con una cadena de
+   * mutaciones y, si la última fallaba, la presentación quedaba sin principal.
    */
   marcarPrincipal(p: PrecioPorSucursal): void {
     const presentacionId = this.presentacionIdNum();
@@ -983,80 +977,35 @@ export class PreciosPage {
     }
     if (presentacionId == null || sucursalId == null || p.id == null) return;
 
-    const aDegradar = preciosADegradar(this.preciosEditables(), p.id);
-
-    // `savePrecioPorSucursal` REEMPLAZA la fila: un `tipoPrecioId` inventado
-    // (por ejemplo, un `0` de relleno) no falla, persiste una clave ajena.
-    // Antes que eso, se corta la cadena entera y se avisa.
-    if (aDegradar.some((viejo) => viejo.tipoPrecio?.id == null || sucursalIdDePrecio(viejo) == null)) {
-      this.notificacion.danger('No se pudo marcar el precio como principal.');
-      return;
-    }
-
     const monedaIdPrincipal = this.monedaIdDe(p);
     this.guardando.set(true);
-    from(aDegradar)
-      .pipe(
-        concatMap((viejo) =>
-          this.datos.guardar<PrecioPorSucursal>(
-            this.savePrecioPorSucursal,
-            construirPrecioInput(
-              {
-                id: viejo.id ?? null,
-                precio: viejo.precio ?? 0,
-                tipoPrecioId: viejo.tipoPrecio!.id!,
-                principal: false,
-                activo: viejo.activo !== false,
-              },
-              presentacionId,
-              sucursalIdDePrecio(viejo)!,
-              this.monedaIdDe(viejo),
-            ),
-            undefined,
-            // Sin toast individual por degradación: si hay varias, no
-            // queremos uno por cada una. El toast pasa a estar en el
-            // `error` del `subscribe()` de abajo, uno solo, para lo que sea
-            // que haya fallado en la cadena.
-            { mostrarCarga: false, notificarError: false },
-          ),
+    this.datos
+      .guardar<PrecioPorSucursal>(
+        this.savePrecioPorSucursal,
+        construirPrecioInput(
+          {
+            id: p.id ?? null,
+            precio: p.precio ?? 0,
+            tipoPrecioId,
+            principal: true,
+            activo: p.activo !== false,
+          },
+          presentacionId,
+          sucursalId,
+          monedaIdPrincipal,
         ),
-        toArray(),
-        concatMap(() =>
-          this.datos.guardar<PrecioPorSucursal>(
-            this.savePrecioPorSucursal,
-            construirPrecioInput(
-              {
-                id: p.id ?? null,
-                precio: p.precio ?? 0,
-                tipoPrecioId,
-                principal: true,
-                activo: p.activo !== false,
-              },
-              presentacionId,
-              sucursalId,
-              monedaIdPrincipal,
-            ),
-            undefined,
-            this.opcionesGuardado(monedaIdPrincipal),
-          ),
-        ),
+        undefined,
+        this.opcionesGuardado(monedaIdPrincipal),
       )
       .subscribe({
         next: () => {
           this.recargarTrasGuardar();
           this.guardando.set(false);
         },
+        // Un rechazo del central (por ejemplo, reservado para clientes) ya lo
+        // muestra `guardar` con su motivo.
         error: (e) => {
-          // Con `notificarError: false` en las degradaciones, este es el
-          // ÚNICO lugar que avisa si la cadena falla. Sin este toast, un
-          // guardado que corta a mitad de camino queda mudo: el botón
-          // parpadea, nada cambia, y no hay ningún mensaje en ningún lado —
-          // justo la falla que `preciosADegradar()` existe para evitar.
-          if (esErrorVersionMinima((e as Error | undefined)?.message)) {
-            this.notificacion.danger(textoVersionMinima((e as Error).message));
-          } else {
-            this.notificacion.danger('No se pudo marcar el precio como principal.');
-          }
+          this.avisarFalloConMoneda(e, monedaIdPrincipal);
           this.guardando.set(false);
         },
       });

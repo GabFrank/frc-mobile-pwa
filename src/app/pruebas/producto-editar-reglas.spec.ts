@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import { Codigo } from '../domains/productos/codigo.model';
-import type { PrecioPorSucursal } from '../domains/productos/precio-por-sucursal.model';
 import type { Presentacion } from '../domains/productos/presentacion.model';
 import {
   aplicarCascadaEnvase,
@@ -10,7 +9,6 @@ import {
   faltaParaGuardarProducto,
   idDeRutaNum,
   mismoId,
-  preciosADegradar,
   presentacionesADegradar,
 } from '../pages/producto/editar/producto-editar.reglas';
 
@@ -67,42 +65,12 @@ describe('Qué falta para poder guardar el producto', () => {
  * y GraphQL serializa `ID` como string en el JSON de la respuesta — nunca
  * como number, aunque el modelo TypeScript diga `id?: number`. Un fixture
  * con ids `number` deja pasar un `p.id !== nuevoPrincipalId` roto: con
- * strings, si alguien revierte `preciosADegradar`/`codigosADegradar`/
+ * strings, si alguien revierte `codigosADegradar`/
  * `presentacionesADegradar` a comparar con `===` en vez de `mismoId()`, la
  * comparación `'3' !== 3` da `true` y **nada se degrada nunca** — este test
  * lo agarra.
  */
-describe('Un solo principal por presentación', () => {
-  const precios = () =>
-    [
-      { id: '1', precio: 12000, principal: true },
-      { id: '2', precio: 11000, principal: false },
-      { id: '3', precio: 10000, principal: true },
-    ] as unknown as PrecioPorSucursal[];
-
-  it('devuelve los principales anteriores, sin el nuevo', () => {
-    // adicionar-precio-dialog.component.ts:226-244 del escritorio. Sin esto
-    // quedan dos principales y cuál gana lo decide el orden de la lista.
-    // `nuevoPrincipalId` llega como number (así lo tipa la firma), pero los
-    // ids de la lista son strings, como los manda el central: sin
-    // `mismoId()` este `3` nunca matchea el `'3'` y el precio 3 se degrada
-    // a sí mismo también.
-    expect(preciosADegradar(precios(), 3).map((p) => p.id)).toEqual(['1']);
-  });
-
-  it('devuelve todos los principales cuando el nuevo es uno recién creado', () => {
-    expect(preciosADegradar(precios(), null).map((p) => p.id)).toEqual(['1', '3']);
-  });
-
-  it('no devuelve nada si no había ningún principal', () => {
-    expect(
-      preciosADegradar(
-        [{ id: '9', precio: 1, principal: false }] as unknown as PrecioPorSucursal[],
-        9,
-      ),
-    ).toEqual([]);
-  });
-
+describe('Un solo principal (códigos y presentaciones)', () => {
   it('la misma regla vale para los códigos, con el id como string', () => {
     // `Codigo` es una clase con `toInput()` obligatorio: un objeto literal
     // no la satisface, hace falta una instancia real.

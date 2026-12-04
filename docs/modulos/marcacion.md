@@ -282,6 +282,30 @@ Lo que sí se recorta es **antes**, en `GeoService`: una lectura peor que
 dice estar pero lejos; el tope de precisión rechaza una lectura que no dice
 dónde está nadie.
 
+### El GPS queda encendido mientras la pantalla está abierta
+
+`GeoService.mantenerEncendido()` deja un `watchPosition` abierto desde que se
+abre Marcación (o el kiosco) y guarda las lecturas de los últimos 20 s
+(`VENTANA_RECIENTE_MS`). Se apaga al pasar a segundo plano —iOS puede dejar el
+watch muerto sin avisar— y al salir de la pantalla, y se vuelve a prender al
+volver.
+
+Antes, la toma del momento de marcar abría el GPS **de cero justo después de
+la verificación facial**: descartaba el calentamiento y tenía 6,3 s para
+juntar dos lecturas buenas, así que muchas marcaciones terminaban en
+«Ubicación aproximada». Ahora `posicionActual()`, con el GPS encendido:
+
+- usa las lecturas que llegaron en los últimos 20 s —típicamente, mientras la
+  persona mostraba la cara—; con dos buenas resuelve al instante;
+- no repite el calentamiento: se cuenta desde que se encendió;
+- pide además un `getCurrentPosition` en el momento, porque iOS puede no
+  avisarle nada al watch mientras el teléfono está quieto;
+- si con todo eso no alcanza, sigue rigiendo la tabla de arriba y el mismo
+  tope.
+
+Las reglas de precisión, el tope de 80 m y la evidencia que viaja no cambian.
+Una lectura de hace más de 20 s no cuenta como «del momento de marcar».
+
 ## La posición se toma dos veces, y es a propósito
 
 La de la **apertura** sirve para decir dónde estás y habilitar el botón. La
@@ -727,9 +751,16 @@ día—, cuando el central habilita las dos.
 reconectar. Este repo no tiene ese patrón en ningún módulo y agregarlo acá es
 un subsistema entero —conflictos, reintentos, orden—; queda fuera y dicho.
 
-## La posición es la de la detección, no la de cada marcación
+## Cada marcación refresca la posición, sin demorar la fila
 
-A diferencia de la marcación personal, que **vuelve a tomar el GPS al marcar**,
-el kiosco usa la posición con la que detectó la sucursal. El dispositivo está
-fijo en una pared: volver a tomarla por persona agregaría hasta 6 s a cada una
-de una fila, para registrar la misma coordenada.
+Hasta 2026-12 el kiosco usaba la posición con la que detectó la sucursal al
+abrir: volver a tomar el GPS de cero por persona agregaba hasta 6 s a cada una
+de una fila. Con el GPS encendido (ver «El GPS queda encendido mientras la
+pantalla está abierta») esa toma sale de las lecturas recientes, así que
+`empezar()` llama a `DeteccionSucursalService.actualizar()` **sin esperarla**:
+la cuenta de 3 s y la foto duran más que la toma.
+
+`actualizar()` **no borra la detección mientras busca** —la pantalla nunca
+pasa a «buscando» con alguien marcando— y, si la toma nueva no sirve, queda la
+anterior, que es lo que se usaba siempre. Si la nueva da la tablet a más de
+80 m, la marcación se rechaza como antes.

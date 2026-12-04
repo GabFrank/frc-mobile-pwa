@@ -39,6 +39,8 @@ export class DeteccionSucursalService {
 
   /** Las operables, que son las únicas contra las que se mide. */
   private readonly sucursales = signal<Sucursal[]>([]);
+  /** Número de la última toma: una más vieja que termine después no pisa a la nueva. */
+  private turno = 0;
 
   /**
    * Carga las sucursales y detecta.
@@ -68,12 +70,16 @@ export class DeteccionSucursalService {
    * `null`: es lo que vaciaba de sentido a la distancia.
    */
   async detectar(): Promise<SucursalDetectada<Sucursal> | null> {
+    const turno = ++this.turno;
     this.estado.set('buscando');
     this.sucursal.set(null);
     this.distancia.set(null);
     this.posicion.set(null);
 
     const posicion = await this.geo.posicionActual((p) => this.progreso.set(p));
+    if (turno !== this.turno) {
+      return null;
+    }
     if (!posicion) {
       this.estado.set('sin-posicion');
       return null;
@@ -91,6 +97,39 @@ export class DeteccionSucursalService {
     this.sucursal.set(detectada.sucursal);
     this.distancia.set(detectada.metros);
     this.estado.set('ok');
+    return detectada;
+  }
+
+  /**
+   * Vuelve a tomar la posición **sin borrar la que hay** mientras busca.
+   *
+   * Es para el kiosco: refresca la evidencia de cada marcación sin que la
+   * pantalla pase por «buscando» en medio de una identificación. Si la toma
+   * nueva no sirve, queda la anterior —que es lo que se usaba siempre—. Con
+   * el GPS encendido (`GeoService.mantenerEncendido`) sale de las lecturas
+   * recientes y no agrega espera.
+   *
+   * Solo refresca una detección que ya estaba bien: sin una, no hay nada que
+   * conservar y lo que corresponde es `detectar`.
+   */
+  async actualizar(): Promise<SucursalDetectada<Sucursal> | null> {
+    if (this.estado() !== 'ok') {
+      return null;
+    }
+    const turno = ++this.turno;
+    const posicion = await this.geo.posicionActual();
+    if (turno !== this.turno || !posicion) {
+      return null;
+    }
+    const detectada = detectarSucursal(this.sucursales(), posicion, (latA, lngA, latB, lngB) =>
+      this.geo.distanciaMetros(latA, lngA, latB, lngB),
+    );
+    if (!detectada) {
+      return null;
+    }
+    this.posicion.set(posicion);
+    this.sucursal.set(detectada.sucursal);
+    this.distancia.set(detectada.metros);
     return detectada;
   }
 }

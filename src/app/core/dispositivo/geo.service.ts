@@ -22,6 +22,15 @@ export const CALENTAMIENTO_MS = 700;
 export const TIEMPO_MAXIMO_MS = 6300;
 /** Lecturas mínimas para promediar. */
 export const LECTURAS_MINIMAS = 2;
+/**
+ * Con el GPS ya encendido, hasta qué antigüedad una lectura cuenta como «del
+ * momento de marcar».
+ *
+ * Cubre lo que dura la verificación facial: las lecturas que llegaron
+ * mientras la persona mostraba la cara son del mismo lugar y del mismo
+ * momento que el toque. Más viejas, podrían ser de antes de entrar.
+ */
+export const VENTANA_RECIENTE_MS = 20_000;
 
 export interface Posicion {
   latitud: number;
@@ -40,6 +49,23 @@ export interface Posicion {
 export function mensajePocoPrecisa(precision: number | null): string {
   const cuanto = precision != null ? ` (±${Math.round(precision)} m)` : '';
   return `La ubicación es poco precisa${cuanto}. Revisá que «Ubicación precisa» esté activada para el navegador, probá cerca de una ventana y volvé a intentar.`;
+}
+
+/** Quien espera lecturas del GPS encendido. */
+interface OyenteGeo {
+  lectura(posicion: GeolocationPosition, en: number): void;
+  error(error: GeolocationPositionError): void;
+}
+
+/** El watch que deja abierto `mantenerEncendido`. */
+interface Vigilancia {
+  id: number;
+  /** Cuándo se encendió: el calentamiento se cuenta desde acá. */
+  desde: number;
+  /** Lo que llegó en los últimos `VENTANA_RECIENTE_MS`, con la hora de llegada. */
+  recientes: { posicion: GeolocationPosition; en: number }[];
+  oyentes: Set<OyenteGeo>;
+  usos: number;
 }
 
 export interface ProgresoGeo {
@@ -75,8 +101,90 @@ export interface ProgresoGeo {
  */
 @Injectable({ providedIn: 'root' })
 export class GeoService {
+  /** El GPS que queda encendido mientras alguien lo pidió. Ver `mantenerEncendido`. */
+  private vigilancia: Vigilancia | null = null;
+
   get disponible(): boolean {
     return typeof navigator !== 'undefined' && 'geolocation' in navigator;
+  }
+
+  /**
+   * Deja el GPS encendido hasta que se llame a la función que devuelve.
+   *
+   * ⚠️ **Es lo que evita que la marcación caiga en «Ubicación aproximada».**
+   * Sin esto, cada `posicionActual` abre el GPS de cero: descarta el
+   * calentamiento y tiene ~6 s para juntar dos lecturas buenas. Al marcar eso
+   * pasaba justo después de la verificación facial, con el GPS recién
+   * despertado. Encendido desde que se abre la pantalla, cuando se toca
+   * «Marcar» ya está estable y las lecturas que llegaron mientras se mostraba
+   * la cara alcanzan (ver `VENTANA_RECIENTE_MS`).
+   *
+   * Se puede pedir varias veces: se apaga cuando todos lo soltaron. Si el
+   * permiso se niega, se apaga solo y `posicionActual` vuelve a abrir el suyo,
+   * que es el que dice «Revisá el permiso».
+   */
+  mantenerEncendido(): () => void {
+    if (!this.disponible) {
+      return () => undefined;
+    }
+    if (!this.vigilancia) {
+      const v: Vigilancia = {
+        id: 0,
+        desde: Date.now(),
+        recientes: [],
+        oyentes: new Set(),
+        usos: 0,
+      };
+      v.id = navigator.geolocation.watchPosition(
+        (posicion) => {
+          const en = Date.now();
+          v.recientes.push({ posicion, en });
+          v.recientes = v.recientes.filter((r) => en - r.en <= VENTANA_RECIENTE_MS);
+          for (const oyente of [...v.oyentes]) {
+            oyente.lectura(posicion, en);
+          }
+        },
+        (error) => {
+          for (const oyente of [...v.oyentes]) {
+            oyente.error(error);
+          }
+          if (error?.code === 1) {
+            this.apagar(v);
+          }
+        },
+        // Sin `timeout`: en un watch que queda abierto solo produce errores
+        // repetidos. El tope de cada pedido lo pone `posicionActual`.
+        { enableHighAccuracy: true, maximumAge: 0 },
+      );
+      this.vigilancia = v;
+    }
+    const v = this.vigilancia;
+    v.usos++;
+    let soltado = false;
+    return () => {
+      if (soltado) {
+        return;
+      }
+      soltado = true;
+      v.usos--;
+      if (v.usos <= 0) {
+        this.apagar(v);
+      }
+    };
+  }
+
+  /** Si el GPS está encendido por `mantenerEncendido`. */
+  get encendido(): boolean {
+    return this.vigilancia != null;
+  }
+
+  private apagar(v: Vigilancia): void {
+    if (this.vigilancia !== v) {
+      return;
+    }
+    navigator.geolocation.clearWatch(v.id);
+    v.oyentes.clear();
+    this.vigilancia = null;
   }
 
   /**
@@ -105,19 +213,26 @@ export class GeoService {
 
     return new Promise<Posicion | null>((resolver) => {
       const lecturas: GeolocationPosition[] = [];
-      const inicio = Date.now();
+      // Con el GPS ya encendido, el calentamiento se cuenta desde que se
+      // encendió: si ya pasó, no hay nada que descartar.
+      const v = this.vigilancia;
+      const inicio = v ? v.desde : Date.now();
       let terminado = false;
       // La precisión de la última lectura que no se pudo usar, para decirla.
       let descartada: number | null = null;
       let huboDescartadas = false;
       let limite: ReturnType<typeof setTimeout> | undefined;
 
-      const cerrar = (resultado: Posicion | null, mensaje: string, estado: ProgresoGeo['estado']) => {
+      const cerrar = (
+        resultado: Posicion | null,
+        mensaje: string,
+        estado: ProgresoGeo['estado'],
+      ) => {
         if (terminado) {
           return;
         }
         terminado = true;
-        navigator.geolocation.clearWatch(vigilancia);
+        soltar();
         clearTimeout(limite);
         alAvanzar?.({
           estado,
@@ -129,56 +244,85 @@ export class GeoService {
         resolver(resultado);
       };
 
-      const vigilancia = navigator.geolocation.watchPosition(
-        (posicion) => {
-          const precision = posicion.coords.accuracy;
-          // Una lectura así no dice dónde está la persona: no se acumula ni
-          // para el caso de que no llegue nada mejor. Se anota aunque caiga
-          // en el calentamiento, porque es lo que decide si vale esperar más.
-          if (precision > PRECISION_DESCARTE_M) {
-            huboDescartadas = true;
-          }
-          // Las lecturas del calentamiento se descartan: son las peores y
-          // arrastrarían el promedio.
-          if (Date.now() - inicio < CALENTAMIENTO_MS) {
-            return;
-          }
-          if (precision > PRECISION_DESCARTE_M) {
-            descartada = precision;
-            alAvanzar?.({
-              estado: 'buscando',
-              precisionActual: precision,
-              lecturas: lecturas.length,
-              lecturasNecesarias: LECTURAS_MINIMAS,
-              mensaje: `Ubicación poco precisa todavía… ±${Math.round(precision)} m`,
-            });
-            return;
-          }
-          lecturas.push(posicion);
+      const alLeer = (posicion: GeolocationPosition, en = Date.now()) => {
+        if (terminado) {
+          return;
+        }
+        const precision = posicion.coords.accuracy;
+        // Una lectura así no dice dónde está la persona: no se acumula ni
+        // para el caso de que no llegue nada mejor. Se anota aunque caiga
+        // en el calentamiento, porque es lo que decide si vale esperar más.
+        if (precision > PRECISION_DESCARTE_M) {
+          huboDescartadas = true;
+        }
+        // Las lecturas del calentamiento se descartan: son las peores y
+        // arrastrarían el promedio.
+        if (en - inicio < CALENTAMIENTO_MS) {
+          return;
+        }
+        if (precision > PRECISION_DESCARTE_M) {
+          descartada = precision;
           alAvanzar?.({
             estado: 'buscando',
             precisionActual: precision,
             lecturas: lecturas.length,
             lecturasNecesarias: LECTURAS_MINIMAS,
-            mensaje: `Buscando ubicación… ±${Math.round(precision)} m`,
+            mensaje: `Ubicación poco precisa todavía… ±${Math.round(precision)} m`,
           });
+          return;
+        }
+        lecturas.push(posicion);
+        alAvanzar?.({
+          estado: 'buscando',
+          precisionActual: precision,
+          lecturas: lecturas.length,
+          lecturasNecesarias: LECTURAS_MINIMAS,
+          mensaje: `Buscando ubicación… ±${Math.round(precision)} m`,
+        });
 
-          const buenas = lecturas.filter((l) => l.coords.accuracy <= PRECISION_MAXIMA_M);
-          if (buenas.length >= LECTURAS_MINIMAS) {
-            cerrar(this.promediar(buenas), 'Ubicación obtenida.', 'listo');
-          }
-        },
-        (error) => {
-          // ⚠️ Solo el permiso negado cierra acá. El tiempo agotado y la
-          // posición no disponible los decide el reloj propio, que sabe si
-          // hubo lecturas descartadas: cerrar con «revisá el permiso» mandaba
-          // a tocar un ajuste que estaba bien.
-          if (error?.code === 1) {
-            cerrar(null, 'No se pudo obtener la ubicación. Revisá el permiso.', 'error');
-          }
-        },
-        { enableHighAccuracy: true, maximumAge: 0, timeout: TIEMPO_MAXIMO_MS },
-      );
+        const buenas = lecturas.filter((l) => l.coords.accuracy <= PRECISION_MAXIMA_M);
+        if (buenas.length >= LECTURAS_MINIMAS) {
+          cerrar(this.promediar(buenas), 'Ubicación obtenida.', 'listo');
+        }
+      };
+
+      const alFallar = (error: GeolocationPositionError) => {
+        // ⚠️ Solo el permiso negado cierra acá. El tiempo agotado y la
+        // posición no disponible los decide el reloj propio, que sabe si
+        // hubo lecturas descartadas: cerrar con «revisá el permiso» mandaba
+        // a tocar un ajuste que estaba bien.
+        if (error?.code === 1) {
+          cerrar(null, 'No se pudo obtener la ubicación. Revisá el permiso.', 'error');
+        }
+      };
+
+      let soltar: () => void;
+      if (v) {
+        const oyente: OyenteGeo = { lectura: alLeer, error: alFallar };
+        v.oyentes.add(oyente);
+        soltar = () => v.oyentes.delete(oyente);
+        // ⚠️ **Además se pide una lectura ya.** iOS puede no avisar nada al
+        // watch mientras la persona está quieta; sin este pedido se
+        // esperaría el tope entero teniendo el GPS encendido.
+        navigator.geolocation.getCurrentPosition?.((posicion) => alLeer(posicion), alFallar, {
+          enableHighAccuracy: true,
+          maximumAge: 0,
+          timeout: TIEMPO_MAXIMO_MS,
+        });
+        // Lo que llegó mientras tanto —típicamente durante la verificación
+        // facial— cuenta: es lo que ahorra la espera.
+        const ahora = Date.now();
+        for (const r of v.recientes.filter((r) => ahora - r.en <= VENTANA_RECIENTE_MS)) {
+          alLeer(r.posicion, r.en);
+        }
+      } else {
+        const id = navigator.geolocation.watchPosition(alLeer, alFallar, {
+          enableHighAccuracy: true,
+          maximumAge: 0,
+          timeout: TIEMPO_MAXIMO_MS,
+        });
+        soltar = () => navigator.geolocation.clearWatch(id);
+      }
 
       const alAgotarse = (esSegundaVentana: boolean) => {
         // Se agotó el tiempo: vale más una posición aproximada —con su
@@ -210,7 +354,10 @@ export class GeoService {
         );
       };
 
-      limite = setTimeout(() => alAgotarse(false), TIEMPO_MAXIMO_MS);
+      // Con lecturas recientes suficientes ya se resolvió: no dejar un reloj vivo.
+      if (!terminado) {
+        limite = setTimeout(() => alAgotarse(false), TIEMPO_MAXIMO_MS);
+      }
     });
   }
 

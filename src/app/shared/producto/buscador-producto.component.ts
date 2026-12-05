@@ -299,9 +299,9 @@ export class BuscadorProductoComponent {
 
   private offset = 0;
   /** Existencia por producto, cargada al expandir. */
-  private readonly stocks = signal<Record<number, number>>({});
+  private readonly stocks = signal<Record<number, number | null>>({});
   /** Ídem en la sucursal de destino, cuando hay dos. */
-  private readonly stocksDestino = signal<Record<number, number>>({});
+  private readonly stocksDestino = signal<Record<number, number | null>>({});
 
   /**
    * Búsqueda en vuelo.
@@ -495,7 +495,7 @@ export class BuscadorProductoComponent {
     }
 
     const sucursalId = this.opciones().sucursalId;
-    if (sucursalId != null && this.stocks()[id] == null) {
+    if (sucursalId != null && this.stocks()[id] === undefined) {
       this.busqueda.stock(id, sucursalId).subscribe({
         next: (cantidad) => this.stocks.update((previo) => ({ ...previo, [id]: cantidad })),
         // El stock es información de apoyo: si falla, la card sigue sirviendo
@@ -505,7 +505,7 @@ export class BuscadorProductoComponent {
     }
 
     const destinoId = this.opciones().sucursalDestinoId;
-    if (destinoId != null && this.stocksDestino()[id] == null) {
+    if (destinoId != null && this.stocksDestino()[id] === undefined) {
       this.busqueda.stock(id, destinoId).subscribe({
         next: (cantidad) => this.stocksDestino.update((previo) => ({ ...previo, [id]: cantidad })),
         error: () => undefined,

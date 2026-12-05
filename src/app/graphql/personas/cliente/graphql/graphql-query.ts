@@ -67,6 +67,7 @@ export const clienteSearchByPersonaId = gql`
       }
       nombre
       credito
+      limiteCreditoEfectivo
       contactos {
         id
         telefono

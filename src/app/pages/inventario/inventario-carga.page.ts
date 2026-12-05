@@ -7,7 +7,7 @@ import {
   input,
   signal,
 } from '@angular/core';
-import { firstValueFrom, of } from 'rxjs';
+import { firstValueFrom, map, of } from 'rxjs';
 
 import { MatButtonModule } from '@angular/material/button';
 
@@ -1201,7 +1201,8 @@ export class InventarioCargaPage {
     if (!Number.isFinite(productoId) || !Number.isFinite(sucursalId)) {
       return of(0);
     }
-    return this.busqueda.stock(productoId, sucursalId);
+    // COMPRAS no se inventaría, así que el null de stock oculto (#729) no llega acá.
+    return this.busqueda.stock(productoId, sucursalId).pipe(map((valor) => valor ?? 0));
   }
 
   /**

@@ -12,6 +12,8 @@ import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
 import { AuthService } from 'src/app/core/auth/auth.service';
+import { PERMISOS } from 'src/app/domains/personas/roles/permisos';
+import { RoleService } from 'src/app/domains/personas/roles/role.service';
 import { DialogoService } from 'src/app/core/ui/dialogo.service';
 import { NotificacionService } from 'src/app/core/ui/notificacion.service';
 import { Transferencia, TransferenciaItem } from 'src/app/domains/transferencia/transferencia.model';
@@ -165,6 +167,7 @@ const TODOS = 500;
 export class TransferenciaBorradorPage {
   private readonly servicio = inject(TransferenciaService);
   private readonly auth = inject(AuthService);
+  private readonly roles = inject(RoleService);
   private readonly dialogo = inject(DialogoService);
   private readonly notificacion = inject(NotificacionService);
   private readonly router = inject(Router);
@@ -318,7 +321,7 @@ export class TransferenciaBorradorPage {
       observacion: draft.observacion,
       lote: draft.lote,
     });
-    if (!(await this.puedeCargarse(seleccion.producto?.id, t.sucursalOrigen?.id))) {
+    if (!(await this.puedeCargarse(seleccion.producto?.id, t.sucursalOrigen?.id, t.sucursalOrigen?.nombre))) {
       return;
     }
     this.guardar(input);
@@ -334,8 +337,17 @@ export class TransferenciaBorradorPage {
   private async puedeCargarse(
     productoId: number | undefined,
     sucursalOrigenId: number | undefined,
+    sucursalOrigenNombre?: string,
   ): Promise<boolean> {
     if (productoId == null || sucursalOrigenId == null) {
+      return true;
+    }
+    // Origen COMPRAS sin VER STOCK COMPRAS: el central no manda ese stock (#729)
+    // y aplica él la regla de negativo al guardar el ítem.
+    if (
+      sucursalOrigenNombre === 'COMPRAS' &&
+      !this.roles.tieneAlgunRol(this.auth.roles(), PERMISOS.verStockCompras)
+    ) {
       return true;
     }
 

@@ -53,15 +53,13 @@ import {
 import type { ProductoVencido } from 'src/app/domains/productos/producto-vencido.model';
 import {
   enPresentacion,
-  enUnidades,
   nombreDeLugar,
   nuevoItemInput,
   presentacionParaNuevoLote,
 } from './inventario-alta';
 import { InventarioItemCardComponent, type FilaConteo } from './inventario-item-card.component';
 import { vencimientoSugerido } from './vencimiento-sugerido';
-import { diferenciaDe } from './inventario-conteo';
-import { marcasDeConteo } from './revision-item';
+import { diferenciaDe, esPesable, sinRuido } from './inventario-conteo';
 import { InventarioService } from './inventario.service';
 
 /**
@@ -418,11 +416,12 @@ export class InventarioCargaPage {
         // Sin decimales fijos: lo que el sistema dice llega como `Float`
         // aunque se cuenten cajas, y «70,00» al lado de un contado «70» hace
         // dudar de una diferencia que no existe. Ver `formatearExistencia`.
-        sistema: formatearExistencia(sistema),
+        sistema: formatearExistencia(sistema, esPesable(item)),
+        pesable: esPesable(item),
         contado,
         // La diferencia se recalcula en vivo con lo que se está escribiendo,
         // que es lo que el operador necesita para decidir si recuenta.
-        diferencia: contado == null ? null : contado - sistema,
+        diferencia: contado == null ? null : sinRuido(contado - sistema),
         vencimiento,
         conocido,
         vencido: vencimiento !== '' && vencimiento < this.hoyIso,
@@ -826,7 +825,6 @@ export class InventarioCargaPage {
                 nuevoItemInput({
                   inventarioProductoId,
                   presentacionId,
-                  cantidadPresentacion: elegido?.presentacion?.cantidad,
                   stock,
                   usuarioId,
                   peso: elegido?.peso,
@@ -1298,11 +1296,8 @@ export class InventarioCargaPage {
           vencimiento: vencimiento || undefined,
           ...(fila.lote ? { loteId: fila.lote.id } : {}),
           estado: fila.estado as InventarioProductoEstado,
-          // Se compara en unidades: `cantidadFisica` está en unidades.
-          ...marcasDeConteo(
-            enUnidades(fila.contado ?? 0, item.presentacion?.cantidad),
-            item.cantidadFisica,
-          ),
+          // «Cantidad exacta» / «Modificado» los decide el central al
+          // guardar, comparando con tolerancia (issue #164): no se mandan.
           usuarioId,
         })
         .subscribe({ next: listo, error: () => fallo(fila.itemId) });

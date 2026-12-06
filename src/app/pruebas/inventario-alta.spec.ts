@@ -5,7 +5,6 @@ import type { Sector } from '../domains/sector/sector.model';
 import type { Zona } from '../domains/zona/zona.model';
 import {
   enPresentacion,
-  enUnidades,
   hayZonaSinConcluir,
   nombreDeLugar,
   nuevoItemInput,
@@ -181,34 +180,14 @@ describe('El stock del sistema, en la presentación del renglón', () => {
     expect(enPresentacion(12, 0)).toBe(12);
   });
 
-  it('lo contado pasa a unidades para compararlo con el sistema', () => {
-    expect(enUnidades(2, 6)).toBe(12);
-    expect(enUnidades(2, 1)).toBe(2);
-    expect(enUnidades(2, null)).toBe(2);
-  });
-
   it('el alta guarda el sistema en unidades, como lo define el central', () => {
     const input = nuevoItemInput({
       inventarioProductoId: 91,
       presentacionId: 10,
-      cantidadPresentacion: 6,
       stock: 12,
       usuarioId: 41,
     });
     expect(input.cantidadFisica).toBe(12);
     expect(input.cantidadAnterior).toBe(12);
-  });
-
-  it('un peso contado se compara en unidades contra el sistema', () => {
-    const input = nuevoItemInput({
-      inventarioProductoId: 91,
-      presentacionId: 10,
-      cantidadPresentacion: 6,
-      stock: 12,
-      usuarioId: 41,
-      peso: 2,
-    });
-    expect(input.verificado).toBe(true);
-    expect(input.revisado).toBe(false);
   });
 });

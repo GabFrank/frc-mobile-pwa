@@ -397,16 +397,20 @@ describe('Conteo por lote', () => {
       expect(f.componentInstance.items()[0].diferencia).toBe(0);
     });
 
-    it('las marcas comparan en unidades: 2 cajas contra 12 unidades es verificado', () => {
+    it('manda lo contado en cajas y el sistema en unidades; las marcas las pone el central', () => {
       const f = montar([enCaja()]);
       f.componentInstance.cambiarContado(600, { target: { value: '2' } } as unknown as Event);
 
       f.componentInstance.guardar();
 
       const enviado = servicio.guardarItem.mock.calls[0][0];
+      expect(enviado.cantidad).toBe(2);
       expect(enviado.cantidadFisica).toBe(12);
-      expect(enviado.verificado).toBe(true);
-      expect(enviado.revisado).toBe(false);
+      // «Cantidad exacta» / «Modificado» los decide el central al guardar,
+      // comparando en unidades y con tolerancia (issue #164,
+      // `InventarioConteoMarcasTest`). La pantalla no los manda.
+      expect(enviado.verificado).toBeUndefined();
+      expect(enviado.revisado).toBeUndefined();
     });
   });
 

@@ -53,7 +53,6 @@ import {
 import type { ProductoVencido } from 'src/app/domains/productos/producto-vencido.model';
 import {
   enPresentacion,
-  enUnidades,
   nombreDeLugar,
   nuevoItemInput,
   presentacionParaNuevoLote,
@@ -61,7 +60,6 @@ import {
 import { InventarioItemCardComponent, type FilaConteo } from './inventario-item-card.component';
 import { vencimientoSugerido } from './vencimiento-sugerido';
 import { diferenciaDe } from './inventario-conteo';
-import { marcasDeConteo } from './revision-item';
 import { InventarioService } from './inventario.service';
 
 /**
@@ -826,7 +824,6 @@ export class InventarioCargaPage {
                 nuevoItemInput({
                   inventarioProductoId,
                   presentacionId,
-                  cantidadPresentacion: elegido?.presentacion?.cantidad,
                   stock,
                   usuarioId,
                   peso: elegido?.peso,
@@ -1298,11 +1295,8 @@ export class InventarioCargaPage {
           vencimiento: vencimiento || undefined,
           ...(fila.lote ? { loteId: fila.lote.id } : {}),
           estado: fila.estado as InventarioProductoEstado,
-          // Se compara en unidades: `cantidadFisica` está en unidades.
-          ...marcasDeConteo(
-            enUnidades(fila.contado ?? 0, item.presentacion?.cantidad),
-            item.cantidadFisica,
-          ),
+          // «Cantidad exacta» / «Modificado» los decide el central al
+          // guardar, comparando con tolerancia (issue #164): no se mandan.
           usuarioId,
         })
         .subscribe({ next: listo, error: () => fallo(fila.itemId) });

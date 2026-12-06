@@ -9434,6 +9434,44 @@ abierta desde el ícono, el aviso aparece y Activar pide el permiso como en 116.
 
 ---
 
+## Bloque 117 — Inventario con decimales y «Sin registrar» de venta con tarjeta *(necesita el central con #164)*
+
+Issue #164, dos arreglos. **Inventario:** «Cantidad exacta» / «Modificado» ya no los calcula la PWA; los pone el
+central al guardar el renglón, comparando lo contado (en unidades) contra el sistema **con tolerancia**. Antes, con
+productos pesables, `0,1 × 3` daba `0,30000000000000004` y el renglón quedaba «Modificado» aunque coincidiera.
+**Venta con tarjeta:** si falla la consulta de pendientes, «Sin registrar» muestra «—» en vez de «0».
+
+⚠️ **Se publica primero el central.** Contra un central viejo la PWA ya no manda las marcas: lo contado se guarda
+bien, pero en la revisión el renglón queda «Sin revisar».
+
+### 117.1 · Un pesable que coincide queda exacto *(el que importa)*
+1. En un inventario abierto, un producto pesable cuyo stock en el sistema tenga decimales (por ejemplo 0,3 kg)
+2. Contarlo con el mismo valor › guardar › ir a la revisión del supervisor
+
+**Esperado:** el renglón dice **«Cantidad exacta»**, no «Modificado».
+
+### 117.2 · Una diferencia de un gramo sigue siendo diferencia
+1. Mismo producto, contar 0,299 › guardar › revisión
+
+**Esperado:** **«Modificado»**.
+
+### 117.3 · En cajas contra unidades
+1. Un producto contado en una presentación x6, con 12 unidades en el sistema › contar 2 › guardar › revisión
+
+**Esperado:** «Cantidad exacta». Contar 3 da «Modificado».
+
+### 117.4 · Venta con tarjeta: el contador
+1. Con una caja abierta › Venta con tarjeta
+
+**Esperado:** «Sin registrar» muestra el número de cupones pendientes (0 si no hay ninguno).
+
+2. Con la consulta fallando (DevTools › Network › bloquear el pedido `countVentasTarjetaSinRegistrar`, o el central
+   caído después de cargar la caja) › volver a entrar
+
+**Esperado:** «Sin registrar: —», no «0». La pantalla no muestra un error por esto.
+
+---
+
 ## Resumen para completar
 
 | Bloque | Casos | ✅ | ⚠️ | ❌ |
@@ -9554,7 +9592,8 @@ abierta desde el ícono, el aviso aparece y Activar pide el permiso como en 116.
 | 114 · Precio reservado para clientes: el público no lo ve | 3 | | | |
 | 115 · Marcación: el GPS encendido desde que se abre la pantalla | 6 | | | |
 | 116 · Notificaciones: el aviso para activar el push al entrar | 7 | | | |
-| **Total** | **935** | | | |
+| 117 · Inventario con decimales y «Sin registrar» de venta con tarjeta | 4 | | | |
+| **Total** | **939** | | | |
 
 > El total se recalcula **sumando la columna «Casos»**, no arrastrando el
 > número anterior. Al 2026-09-04 la tabla venía diciendo **494** cuando las

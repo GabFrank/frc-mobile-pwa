@@ -66,7 +66,7 @@ import { VentaTarjetaService } from './venta-tarjeta.service';
       } @else {
         <frc-seccion titulo="Caja" [panel]="true">
           <frc-dato etiqueta="Caja" [valor]="caja()!.descripcion ?? ('Caja ' + caja()!.id)" />
-          <frc-dato etiqueta="Sin registrar" [valor]="pendientes()" />
+          <frc-dato etiqueta="Sin registrar" [valor]="pendientes() ?? '—'" />
         </frc-seccion>
 
         @if (cupones().length === 0) {
@@ -117,7 +117,8 @@ export class VentaTarjetaListaPage {
 
   readonly caja = signal<PdvCaja | null>(null);
   readonly cupones = signal<VentaTarjeta[]>([]);
-  readonly pendientes = signal(0);
+  /** `null` mientras carga o si no se pudo consultar: se muestra «—», no 0. */
+  readonly pendientes = signal<number | null>(null);
   readonly cargando = signal(true);
   readonly error = signal<string | null>(null);
 
@@ -184,6 +185,7 @@ export class VentaTarjetaListaPage {
         this.cargando.set(false);
       },
     });
+    this.pendientes.set(null);
     this.servicio.pendientes(Number(caja.id), sucId).subscribe((n) => this.pendientes.set(n));
   }
 

@@ -3,6 +3,8 @@ import {
   InventarioProductoItem,
 } from 'src/app/domains/inventario/inventario.model';
 
+import { formatearExistencia } from 'src/app/generic/utils/moneda.util';
+
 import { nombreDeLugar } from './inventario-alta';
 
 /** Cómo va el conteo de una zona o de todo el inventario. */
@@ -47,6 +49,40 @@ export const TOLERANCIA_CONTEO = 0.0005;
  */
 export function sinRuido(diferencia: number): number {
   return Math.abs(diferencia) < TOLERANCIA_CONTEO ? 0 : diferencia;
+}
+
+/**
+ * El producto del renglón se vende por peso. Cuelga de la presentación: la
+ * zona tiene productos de los dos tipos.
+ */
+export function esPesable(item: InventarioProductoItem | null | undefined): boolean {
+  return item?.presentacion?.producto?.balanza === true;
+}
+
+/** Algún renglón es pesable: un total que los suma lleva los gramos. */
+export function hayPesables(items: InventarioProductoItem[] | null | undefined): boolean {
+  return (items ?? []).some(esPesable);
+}
+
+/**
+ * Una cantidad del conteo —sistema o contado— como se lee en pantalla.
+ *
+ * ⚠️ **Un pesable va con los tres decimales de la balanza** (issue #170).
+ * Con dos, el stock de 8,117 kg se veía «8,12» y un gramo de diferencia
+ * «−0,00» al lado de «Modificado». El resto sigue la regla de
+ * `formatearExistencia`: entero sin decimales.
+ */
+export function cantidadDeConteo(valor: number | null | undefined, pesable: boolean): string {
+  return formatearExistencia(valor ?? 0, pesable);
+}
+
+/**
+ * Una diferencia distinta de cero con su signo: `+` sobrante, `−` faltante
+ * (el signo menos tipográfico, no el guion).
+ */
+export function diferenciaConSigno(valor: number, pesable: boolean): string {
+  const texto = cantidadDeConteo(Math.abs(valor), pesable);
+  return valor > 0 ? `+${texto}` : `−${texto}`;
 }
 
 /**

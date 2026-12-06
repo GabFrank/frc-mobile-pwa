@@ -59,7 +59,7 @@ import {
 } from './inventario-alta';
 import { InventarioItemCardComponent, type FilaConteo } from './inventario-item-card.component';
 import { vencimientoSugerido } from './vencimiento-sugerido';
-import { diferenciaDe, sinRuido } from './inventario-conteo';
+import { diferenciaDe, esPesable, sinRuido } from './inventario-conteo';
 import { InventarioService } from './inventario.service';
 
 /**
@@ -416,7 +416,8 @@ export class InventarioCargaPage {
         // Sin decimales fijos: lo que el sistema dice llega como `Float`
         // aunque se cuenten cajas, y «70,00» al lado de un contado «70» hace
         // dudar de una diferencia que no existe. Ver `formatearExistencia`.
-        sistema: formatearExistencia(sistema),
+        sistema: formatearExistencia(sistema, esPesable(item)),
+        pesable: esPesable(item),
         contado,
         // La diferencia se recalcula en vivo con lo que se está escribiendo,
         // que es lo que el operador necesita para decidir si recuenta.

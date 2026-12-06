@@ -9484,6 +9484,34 @@ bien, pero en la revisión el renglón queda «Sin revisar».
 
 ---
 
+## Bloque 118 — Inventario: los pesables con los gramos *(issue #170)*
+
+Las cantidades de los productos de balanza se mostraban con 2 decimales: el stock 8,117 kg se veía «8,12» y un gramo
+de diferencia «−0,00» al lado de «Modificado». Ahora carga, revisión y detalle muestran 3 decimales en los pesables;
+los productos por unidad siguen enteros. Solo PWA, sin dependencia del central.
+
+### 118.1 · El stock y la diferencia de un pesable *(el que importa)*
+1. En un inventario abierto, un pesable con decimales en el sistema (por ejemplo 8,117 kg) › contar un gramo menos
+   (8,116) › guardar
+
+**Esperado:** en la carga «Sistema: 8,117» y diferencia «-0,001». En la revisión «Sistema 8,117 · contado 8,116»,
+«Anterior: 8,117», «−0,001» y «Modificado».
+
+### 118.2 · El total de la zona
+1. Con 118.1 hecho, ir al detalle del inventario
+
+**Esperado:** la diferencia de la zona y la «Diferencia total» llevan los gramos (por ejemplo «−322,001»), no
+«−322».
+
+### 118.3 · Los productos por unidad no cambian
+1. En la misma zona, un producto por unidad con diferencia
+
+**Esperado:** sistema, contado y diferencia enteros, sin «,000».
+
+> Caja gris en Chrome, 2026-12-06 (bodega3 local): 118.1, 118.2 y 118.3 ✅. Sin probar en el teléfono.
+
+---
+
 ## Resumen para completar
 
 | Bloque | Casos | ✅ | ⚠️ | ❌ |
@@ -9605,7 +9633,8 @@ bien, pero en la revisión el renglón queda «Sin revisar».
 | 115 · Marcación: el GPS encendido desde que se abre la pantalla | 6 | | | |
 | 116 · Notificaciones: el aviso para activar el push al entrar | 7 | | | |
 | 117 · Inventario con decimales y «Sin registrar» de venta con tarjeta | 4 | | | |
-| **Total** | **939** | | | |
+| 118 · Inventario: los pesables con los gramos | 3 | | | |
+| **Total** | **942** | | | |
 
 > El total se recalcula **sumando la columna «Casos»**, no arrastrando el
 > número anterior. Al 2026-09-04 la tabla venía diciendo **494** cuando las

@@ -27,6 +27,7 @@ import {
   CreditoOtraEmpresa,
   MisFinanzasService,
   ResumenCredito,
+  limiteDeCliente,
   resumirCredito,
 } from './mis-finanzas.service';
 import { VentaDetalleData, VentaDetalleDialogComponent } from './venta-detalle-dialog.component';
@@ -240,7 +241,7 @@ export class MisFinanzasPage {
           this.cargando.set(false);
           return;
         }
-        this.cargarResumen(cliente.id, cliente.credito ?? 0);
+        this.cargarResumen(cliente.id, limiteDeCliente(cliente));
         this.cargarPagina(0);
       },
       error: (err: Error) => {

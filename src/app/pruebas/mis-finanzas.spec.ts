@@ -127,6 +127,24 @@ describe('Mis finanzas · convenios', () => {
     expect(pagina1.resumen()?.disponible).toBe(1_200_000);
   });
 
+  it('sin crédito propio usa el límite del grupo de convenio (#735)', () => {
+    servicio.clientePorPersona.mockReturnValue(of(cliente({ credito: null as any, limiteCreditoEfectivo: 500_000 })));
+    servicio.conveniosAbiertos.mockReturnValue(of([convenio({ valorTotal: 100_000 })]));
+    const f = TestBed.createComponent(MisFinanzasPage);
+    f.detectChanges();
+
+    expect(f.componentInstance.resumen()?.limite).toBe(500_000);
+    expect(f.componentInstance.resumen()?.disponible).toBe(400_000);
+  });
+
+  it('crédito 0 sigue bloqueado aunque el grupo tenga límite: el central ya lo resolvió (#735)', () => {
+    servicio.clientePorPersona.mockReturnValue(of(cliente({ credito: 0, limiteCreditoEfectivo: 0 })));
+    const f = TestBed.createComponent(MisFinanzasPage);
+    f.detectChanges();
+
+    expect(f.componentInstance.resumen()?.limite).toBe(0);
+  });
+
   it('si falla el total utilizado, la lista igual se muestra', () => {
     servicio.conveniosAbiertos.mockReturnValue(throwError(() => new Error('caído')));
     servicio.conveniosPagina.mockReturnValue(of(pagina([convenio()])));

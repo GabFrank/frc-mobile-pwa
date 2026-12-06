@@ -9434,6 +9434,84 @@ abierta desde el ícono, el aviso aparece y Activar pide el permiso como en 116.
 
 ---
 
+## Bloque 117 — Inventario con decimales y «Sin registrar» de venta con tarjeta *(necesita el central con #164)*
+
+Issue #164, dos arreglos. **Inventario:** «Cantidad exacta» / «Modificado» ya no los calcula la PWA; los pone el
+central al guardar el renglón, comparando lo contado (en unidades) contra el sistema **con tolerancia**. Antes, con
+productos pesables, `0,1 × 3` daba `0,30000000000000004` y el renglón quedaba «Modificado» aunque coincidiera. El
+margen es **medio milésimo**, el mismo en el central y en la diferencia que muestra la carga: el stock llega como
+`Float` de 4 bytes (8,117 viaja como `8.116999626159668`) y la carga mostraba «+0,00» y lo contaba «con diferencia».
+**Venta con tarjeta:** si falla la consulta de pendientes, «Sin registrar» muestra «—» en vez de «0».
+
+⚠️ **Se publica primero el central.** Contra un central viejo la PWA ya no manda las marcas: lo contado se guarda
+bien, pero en la revisión el renglón queda «Sin revisar».
+
+### 117.1 · Un pesable que coincide queda exacto *(el que importa)*
+1. En un inventario abierto, un producto pesable cuyo stock en el sistema tenga decimales (por ejemplo 0,3 kg)
+2. Contarlo con el mismo valor › guardar › ir a la revisión del supervisor
+
+**Esperado:** el renglón dice **«Cantidad exacta»**, no «Modificado». En la carga la diferencia del renglón es
+**0** (no «+0,00») y no suma a «con diferencia».
+
+### 117.2 · Una diferencia de un gramo sigue siendo diferencia
+1. Mismo producto, contar 0,299 › guardar › revisión
+
+**Esperado:** **«Modificado»**.
+
+### 117.3 · En cajas contra unidades
+1. Un producto contado en una presentación x6, con 12 unidades en el sistema › contar 2 › guardar › revisión
+
+**Esperado:** «Cantidad exacta». Contar 3 da «Modificado».
+
+### 117.4 · Venta con tarjeta: el contador
+1. Con una caja abierta › Venta con tarjeta
+
+**Esperado:** «Sin registrar» muestra el número de cupones pendientes (0 si no hay ninguno).
+
+2. Con la consulta fallando (DevTools › Network › bloquear el pedido `countVentasTarjetaSinRegistrar`, o el central
+   caído después de cargar la caja) › volver a entrar
+
+**Esperado:** «Sin registrar: —», no «0». La pantalla no muestra un error por esto.
+
+> Caja gris en Chrome, 2026-12-06 (bodega3 local): 117.1 con el chorizo picante 8,117 ✅; 1234,567 contra el stock
+> como `Float` → exacta y 1234,566 → modificado ✅ (por mutation, no hay pesables tan grandes en la sucursal 3);
+> 117.4 «0» con la consulta sana y «—» bloqueándola ✅. **Sin probar en el teléfono ni 117.3 en pantalla** (lo cubre
+> el test del central).
+>
+> ⚠️ Para entrar a Venta con tarjeta el usuario necesitó un rol de Tesorería: `configuracionVentaTarjeta` llama a
+> `seg.requireVer()` y el guard de la PWA la consulta en cada entrada. Un cajero con solo `VENTA TOUCH` rebota a
+> Operaciones. No es de esta issue.
+
+---
+
+## Bloque 118 — Inventario: los pesables con los gramos *(issue #170)*
+
+Las cantidades de los productos de balanza se mostraban con 2 decimales: el stock 8,117 kg se veía «8,12» y un gramo
+de diferencia «−0,00» al lado de «Modificado». Ahora carga, revisión y detalle muestran 3 decimales en los pesables;
+los productos por unidad siguen enteros. Solo PWA, sin dependencia del central.
+
+### 118.1 · El stock y la diferencia de un pesable *(el que importa)*
+1. En un inventario abierto, un pesable con decimales en el sistema (por ejemplo 8,117 kg) › contar un gramo menos
+   (8,116) › guardar
+
+**Esperado:** en la carga «Sistema: 8,117» y diferencia «-0,001». En la revisión «Sistema 8,117 · contado 8,116»,
+«Anterior: 8,117», «−0,001» y «Modificado».
+
+### 118.2 · El total de la zona
+1. Con 118.1 hecho, ir al detalle del inventario
+
+**Esperado:** la diferencia de la zona y la «Diferencia total» llevan los gramos (por ejemplo «−322,001»), no
+«−322».
+
+### 118.3 · Los productos por unidad no cambian
+1. En la misma zona, un producto por unidad con diferencia
+
+**Esperado:** sistema, contado y diferencia enteros, sin «,000».
+
+> Caja gris en Chrome, 2026-12-06 (bodega3 local): 118.1, 118.2 y 118.3 ✅. Sin probar en el teléfono.
+
+---
+
 ## Resumen para completar
 
 | Bloque | Casos | ✅ | ⚠️ | ❌ |
@@ -9554,7 +9632,9 @@ abierta desde el ícono, el aviso aparece y Activar pide el permiso como en 116.
 | 114 · Precio reservado para clientes: el público no lo ve | 3 | | | |
 | 115 · Marcación: el GPS encendido desde que se abre la pantalla | 6 | | | |
 | 116 · Notificaciones: el aviso para activar el push al entrar | 7 | | | |
-| **Total** | **935** | | | |
+| 117 · Inventario con decimales y «Sin registrar» de venta con tarjeta | 4 | | | |
+| 118 · Inventario: los pesables con los gramos | 3 | | | |
+| **Total** | **942** | | | |
 
 > El total se recalcula **sumando la columna «Casos»**, no arrastrando el
 > número anterior. Al 2026-09-04 la tabla venía diciendo **494** cuando las

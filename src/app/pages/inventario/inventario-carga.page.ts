@@ -59,7 +59,7 @@ import {
 } from './inventario-alta';
 import { InventarioItemCardComponent, type FilaConteo } from './inventario-item-card.component';
 import { vencimientoSugerido } from './vencimiento-sugerido';
-import { diferenciaDe } from './inventario-conteo';
+import { diferenciaDe, sinRuido } from './inventario-conteo';
 import { InventarioService } from './inventario.service';
 
 /**
@@ -420,7 +420,7 @@ export class InventarioCargaPage {
         contado,
         // La diferencia se recalcula en vivo con lo que se está escribiendo,
         // que es lo que el operador necesita para decidir si recuenta.
-        diferencia: contado == null ? null : contado - sistema,
+        diferencia: contado == null ? null : sinRuido(contado - sistema),
         vencimiento,
         conocido,
         vencido: vencimiento !== '' && vencimiento < this.hoyIso,

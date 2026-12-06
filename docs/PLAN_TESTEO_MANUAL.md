@@ -9438,7 +9438,9 @@ abierta desde el ícono, el aviso aparece y Activar pide el permiso como en 116.
 
 Issue #164, dos arreglos. **Inventario:** «Cantidad exacta» / «Modificado» ya no los calcula la PWA; los pone el
 central al guardar el renglón, comparando lo contado (en unidades) contra el sistema **con tolerancia**. Antes, con
-productos pesables, `0,1 × 3` daba `0,30000000000000004` y el renglón quedaba «Modificado» aunque coincidiera.
+productos pesables, `0,1 × 3` daba `0,30000000000000004` y el renglón quedaba «Modificado» aunque coincidiera. El
+margen es **medio milésimo**, el mismo en el central y en la diferencia que muestra la carga: el stock llega como
+`Float` de 4 bytes (8,117 viaja como `8.116999626159668`) y la carga mostraba «+0,00» y lo contaba «con diferencia».
 **Venta con tarjeta:** si falla la consulta de pendientes, «Sin registrar» muestra «—» en vez de «0».
 
 ⚠️ **Se publica primero el central.** Contra un central viejo la PWA ya no manda las marcas: lo contado se guarda
@@ -9448,7 +9450,8 @@ bien, pero en la revisión el renglón queda «Sin revisar».
 1. En un inventario abierto, un producto pesable cuyo stock en el sistema tenga decimales (por ejemplo 0,3 kg)
 2. Contarlo con el mismo valor › guardar › ir a la revisión del supervisor
 
-**Esperado:** el renglón dice **«Cantidad exacta»**, no «Modificado».
+**Esperado:** el renglón dice **«Cantidad exacta»**, no «Modificado». En la carga la diferencia del renglón es
+**0** (no «+0,00») y no suma a «con diferencia».
 
 ### 117.2 · Una diferencia de un gramo sigue siendo diferencia
 1. Mismo producto, contar 0,299 › guardar › revisión
@@ -9469,6 +9472,15 @@ bien, pero en la revisión el renglón queda «Sin revisar».
    caído después de cargar la caja) › volver a entrar
 
 **Esperado:** «Sin registrar: —», no «0». La pantalla no muestra un error por esto.
+
+> Caja gris en Chrome, 2026-12-06 (bodega3 local): 117.1 con el chorizo picante 8,117 ✅; 1234,567 contra el stock
+> como `Float` → exacta y 1234,566 → modificado ✅ (por mutation, no hay pesables tan grandes en la sucursal 3);
+> 117.4 «0» con la consulta sana y «—» bloqueándola ✅. **Sin probar en el teléfono ni 117.3 en pantalla** (lo cubre
+> el test del central).
+>
+> ⚠️ Para entrar a Venta con tarjeta el usuario necesitó un rol de Tesorería: `configuracionVentaTarjeta` llama a
+> `seg.requireVer()` y el guard de la PWA la consulta en cada entrada. Un cajero con solo `VENTA TOUCH` rebota a
+> Operaciones. No es de esta issue.
 
 ---
 

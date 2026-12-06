@@ -26,6 +26,30 @@ export interface ResumenConteo {
 }
 
 /**
+ * Lo que una diferencia tiene que superar para ser una diferencia: medio
+ * milésimo, la mitad de la unidad más fina del sistema (un gramo en los
+ * pesables).
+ *
+ * ⚠️ **Es el mismo valor que usa el central** para marcar «Cantidad exacta» o
+ * «Modificado» (`InventarioConteoMarcas.TOLERANCIA`, issue #164): si se
+ * separan, la pantalla diría «con diferencia» sobre un renglón que la
+ * revisión muestra como exacto.
+ */
+export const TOLERANCIA_CONTEO = 0.0005;
+
+/**
+ * Una diferencia sin el ruido del punto flotante.
+ *
+ * El stock del sistema llega como `Float` de 4 bytes —8,117 kg viaja como
+ * `8.116999626159668`— y restarlo de lo contado daba «+0,00» y sumaba el
+ * renglón a «con diferencia» aunque coincidiera (visto en la caja gris de
+ * la #164).
+ */
+export function sinRuido(diferencia: number): number {
+  return Math.abs(diferencia) < TOLERANCIA_CONTEO ? 0 : diferencia;
+}
+
+/**
  * Diferencia de un ítem: **lo contado menos lo que dice el sistema**.
  *
  * Positivo es sobrante, negativo es faltante. `null` si todavía no se contó
@@ -47,7 +71,7 @@ export function diferenciaDe(item: InventarioProductoItem): number | null {
   if (item.cantidad == null) {
     return null;
   }
-  return item.cantidad - (item.cantidadFisica ?? 0);
+  return sinRuido(item.cantidad - (item.cantidadFisica ?? 0));
 }
 
 /**

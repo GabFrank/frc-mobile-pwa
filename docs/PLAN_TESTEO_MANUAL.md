@@ -9184,6 +9184,150 @@ siguiente vuelve a pedir la lista y sale «US$ 5,85».
 
 ---
 
+## Bloque 111 — Marcación facial: poca luz y contraluz *(nuevo, sin probar en un teléfono)*
+
+Con poca luz o con una ventana atrás, el kiosco decía «No te reconocimos. Poné la cara frente a la cámara» o «Tiene que
+ser un rostro real» a una persona enrolada. Ahora, si la cara está oscura, el frame se aclara según la luz **de la
+cara** antes de describirla. Los umbrales no cambiaron. Ver «Poca luz y contraluz» en
+[`docs/modulos/marcacion.md`](modulos/marcacion.md).
+
+### 111.1 · Contraluz *(el que importa)*
+1. Kiosco de marcación › parado de espaldas a una ventana con luz fuerte › Empezar
+
+**Esperado:** reconoce a la persona y ofrece marcar. Antes fallaba con «No te reconocimos…» o «Tiene que ser un
+rostro real».
+
+### 111.2 · Habitación con poca luz
+1. Apagar la luz principal y dejar solo una lámpara lejos › Kiosco › Empezar
+
+**Esperado:** reconoce a la persona. Si está muy a oscuras (casi no se ve la cara en pantalla) puede seguir fallando:
+ahí el aviso pide más luz y se acepta.
+
+### 111.3 · Luz normal: nada cambió
+1. Kiosco con buena luz › Empezar, tres veces seguidas
+
+**Esperado:** reconoce igual que antes, sin demora visible.
+
+### 111.4 · La marcación propia (1:1) con poca luz
+1. Mi trabajo › Marcación › Marcar con rostro, en la misma penumbra del 111.2
+
+**Esperado:** pasa la verificación sin pedir «Tomar otra foto».
+
+### 111.5 · Registrar el rostro con poca luz
+1. Mi cuenta › Registrar rostro, en penumbra, las capturas pedidas
+
+**Esperado:** toma las capturas sin decir «No se detectó un rostro» en cada una.
+
+### 111.6 · Una foto sigue sin pasar
+1. Kiosco › mostrar a la cámara una foto de una persona enrolada en otro celular, con la pantalla al mínimo de brillo
+
+**Esperado:** no marca: «Tiene que ser un rostro real» o «No te reconocimos».
+
+## Bloque 112 — Marcación facial: el tope de intentos del central *(probado en Chromium, 2026-11-30)*
+
+El central cuenta los intentos de reconocimiento facial por sesión y, pasado un tope, responde «Demasiados intentos
+de verificación facial…». Antes la PWA lo tomaba como un corte: el
+kiosco decía «No se pudo consultar al central» y la marcación propia seguía sin la segunda opinión. Ahora las dos
+muestran el aviso y no marcan. Un corte de red real sigue igual que antes.
+
+Hace falta un central local con el tope agotado para esa sesión (cómo agotarlo rápido: pedírselo a sistemas).
+Reiniciar el central lo pone en cero.
+
+### 112.1 · Kiosco con el tope agotado
+1. Kiosco de marcación › Marcar › foto
+
+**Esperado:** no marca; abajo de la cámara dice «Demasiados intentos de verificación facial. Espere unos minutos e
+intente de nuevo.», con *Intentar de nuevo* y *Cancelar*. No dice «No se pudo consultar al central».
+
+### 112.2 · Marcación propia con el tope agotado
+1. Marcación › Marcar con rostro, con una persona enrolada que pasa el 1:1
+
+**Esperado:** el diálogo no cierra como verificado: muestra el mismo aviso, con *Tomar otra foto* y *Cancelar*.
+
+### 112.3 · Sin tope, todo como antes
+1. Reiniciar el central › Marcación › Marcar con rostro
+
+**Esperado:** verifica y cierra; la marcación lleva la similitud del central.
+
+### 112.4 · Un corte sigue sin bloquear
+1. Marcar con rostro con el central apagado justo después del 1:1 *(lo cubre `marcacion-captura-facial.spec`)*
+
+**Esperado:** verifica igual, sin la similitud del central.
+
+---
+
+## Bloque 113 — Buscadores de usuarios y personas con consultas acotadas *(probado en Chromium, 2026-11-30)*
+
+Los buscadores de usuario y de persona, y la segunda opinión de la marcación propia, piden al central solo lo de
+elegir: id, nombre y el final del documento («•••123»). Contra un central que todavía no tiene esas consultas usan
+las de antes, sin que se note. Hace falta el central con el PR de consultas acotadas para 113.1 a 113.5.
+
+En Chromium (2026-11-30, contra un central local con el PR y contra alpha sin él) se probó el buscador de
+beneficiario de caja chica por pantalla, y los buscadores de usuario y de acompañante y la segunda opinión llamando
+al método de cada pantalla (sin cámara). **Sin verificar por pantalla:** el diálogo de asignar chofer y su
+acompañante (hace falta una transferencia en preparación), el buscador de solicitante por texto (en la base de prueba
+todos los destinos tenían cajeros con caja abierta) y la marcación propia con la cámara real.
+
+### 113.1 · Asignar chofer
+1. Transferencia en preparación › Asignar chofer › buscar «ri»
+
+**Esperado:** lista de usuarios con su nombre; elegir uno lo asigna como siempre. Al abrir, sin texto, no lista a
+nadie: el campo pide 2 letras o más (antes traía a todos los usuarios).
+
+### 113.2 · Nueva transferencia: el usuario
+1. Transferencias › Nueva › buscar un usuario por nombre
+
+**Esperado:** aparece con su nombre y se elige igual que antes.
+
+### 113.3 · Acompañante: documento parcial *(el que importa)*
+1. Asignar chofer › Agregar acompañante › buscar por nombre
+2. Abrir el buscador sin escribir nada
+
+**Esperado:** cada fila muestra el documento como «•••123», nunca entero. Sin texto aparece el principio de la lista
+y **no** ofrece «Cargar más». Buscar por un pedazo del documento no encuentra a nadie; por nombre sí.
+
+### 113.4 · Caja chica: el beneficiario
+1. Caja chica › Nueva › Elegir beneficiario (persona) › guardar la solicitud
+
+**Esperado:** la persona elegida queda como beneficiaria en el detalle.
+
+### 113.5 · Marcación propia con rostro
+1. Marcación › Marcar con rostro, con una persona enrolada
+
+**Esperado:** verifica y cierra; la marcación lleva la similitud del central, igual que antes.
+
+### 113.6 · Contra un central sin las consultas nuevas
+1. Repetir 113.1, 113.3 y 113.5 contra un central sin el PR (por ejemplo alpha antes de publicarlo)
+
+**Esperado:** todo funciona igual, con el documento completo en el acompañante (la consulta de antes). Sin ningún
+aviso de error.
+
+---
+
+## Bloque 114 — Precio reservado para clientes: el público no lo ve *(sin probar)*
+
+Un precio se puede reservar para ciertos clientes desde la ficha del producto del escritorio: solo se cobra por
+convenio o con factura a esos clientes. La PWA nunca lo muestra como «el precio» de una presentación. Hace falta el
+central con la rama `feat/precio-reservado-cliente` (campo `reservado`): **contra un central sin ella el buscador, la
+ficha y el kiosco fallan al cargar el producto**, así que se publica primero el central.
+
+Preparación: en el escritorio, un producto con una presentación que tenga su precio principal y otro precio más
+barato reservado para un cliente.
+
+### 114.1 · Kiosco
+Escanear el producto en el kiosco.
+**Esperado:** muestra el precio principal, nunca el reservado.
+
+### 114.2 · Presentación con solo precios reservados
+Dejar una presentación cuyo único precio activo no principal esté reservado (y sin principal), y buscarla.
+**Esperado:** la card no muestra importe para esa presentación; no muestra el reservado.
+
+### 114.3 · Edición de precios
+Abrir la edición del producto → precios de esa presentación.
+**Esperado:** el precio reservado sigue en la lista y se puede editar, como siempre.
+
+---
+
 ## Resumen para completar
 
 | Bloque | Casos | ✅ | ⚠️ | ❌ |
@@ -9298,7 +9442,11 @@ siguiente vuelve a pedir la lista y sale «US$ 5,85».
 | 108 · Mis finanzas: el chip «Abierto» en azul | 1 | 1 | | |
 | 109 · Ficha del producto: cada precio en su moneda | 5 | 4 | 1 | |
 | 110 · Buscador: el precio de cada presentación en su moneda | 6 | 6 | | |
-| **Total** | **903** | | | |
+| 111 · Marcación facial: poca luz y contraluz | 6 | | | |
+| 112 · Marcación facial: el tope de intentos del central | 4 | 3 | | |
+| 113 · Buscadores de usuarios y personas con consultas acotadas | 6 | | | |
+| 114 · Precio reservado para clientes: el público no lo ve | 3 | | | |
+| **Total** | **922** | | | |
 
 > El total se recalcula **sumando la columna «Casos»**, no arrastrando el
 > número anterior. Al 2026-09-04 la tabla venía diciendo **494** cuando las

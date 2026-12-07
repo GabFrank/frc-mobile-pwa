@@ -20,8 +20,9 @@ import {
 } from 'src/app/domains/marcacion/embedding-galeria.util';
 import { GaleriaFacialGQL, UsuarioConGaleria } from 'src/app/graphql/personas/usuario/graphql/galeriaFacial';
 import { UsuarioPorEmbeddingGQL } from 'src/app/graphql/personas/usuario/graphql/usuarioPorEmbedding';
+import { esCentralSinConsultasResumen, UsuarioPorEmbeddingResumenGQL } from 'src/app/graphql/personas/consultas-resumen';
 import { CapturaFacialComponent } from './captura-facial.component';
-import { RespuestaIdentificacion } from './identificacion.util';
+import { avisoDeTopeDeIntentos, RespuestaIdentificacion } from './identificacion.util';
 
 /** Lo que hay que decirle al diálogo. */
 export interface DatosVerificacion {
@@ -125,6 +126,7 @@ export class VerificacionFacialDialogComponent {
   private readonly datos = inject(DatosService);
   private readonly galeriaGQL = inject(GaleriaFacialGQL);
   private readonly porEmbeddingGQL = inject(UsuarioPorEmbeddingGQL);
+  private readonly porEmbeddingResumenGQL = inject(UsuarioPorEmbeddingResumenGQL);
   private readonly ref =
     inject<MatDialogRef<VerificacionFacialDialogComponent, ResultadoVerificacion | null>>(
       MatDialogRef,
@@ -284,6 +286,10 @@ export class VerificacionFacialDialogComponent {
     // rostro del dispositivo: hoy lo único que se manda es el embedding
     // consolidado de alguien que ya se verificó contra su propia galería.
     const segunda = await this.segundaOpinion(resultado.embedding);
+    if (segunda?.tope) {
+      this.fallar(segunda.tope);
+      return;
+    }
     if (segunda?.otraPersona) {
       this.fallar('El rostro reconocido no es el tuyo.');
       return;
@@ -306,18 +312,23 @@ export class VerificacionFacialDialogComponent {
    *
    * ⚠️ **No bloquea si el central no contesta.** El 1:1 ya pasó: quedarse sin
    * poder marcar por un problema de red sería peor que perder una segunda
-   * opinión, que es exactamente lo que es.
+   * opinión, que es exactamente lo que es. **Salvo el tope de intentos del
+   * central**: no es un corte de red, se avisa y no se sigue.
    *
    * ⚠️ **No se dice de quién era el rostro.** Nombrarlo revelaría quién más
    * está enrolado a cualquiera que apunte la cámara a una foto.
    */
   private async segundaOpinion(
     embedding: number[],
-  ): Promise<{ otraPersona: boolean; similitud?: number; margen?: number | null } | null> {
+  ): Promise<{ otraPersona: boolean; similitud?: number; margen?: number | null; tope?: string } | null> {
     try {
+      // Solo hace falta el id y las similitudes: va la consulta acotada, con la
+      // de antes para un central que no la tiene.
       const respuesta = await this.datos
-        .consultar<RespuestaIdentificacion>(
+        .consultarConRespaldo<RespuestaIdentificacion>(
+          this.porEmbeddingResumenGQL,
           this.porEmbeddingGQL,
+          esCentralSinConsultasResumen,
           { embedding, excludeIds: [] },
           { mostrarCarga: false, notificarError: false },
         )
@@ -334,8 +345,9 @@ export class VerificacionFacialDialogComponent {
         similitud: respuesta?.similitud ?? undefined,
         margen: respuesta?.margen ?? null,
       };
-    } catch {
-      return null;
+    } catch (err) {
+      const tope = avisoDeTopeDeIntentos(err);
+      return tope ? { otraPersona: false, tope } : null;
     }
   }
 

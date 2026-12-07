@@ -2,13 +2,13 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../core/auth/auth.service';
 import { GeoService } from '../core/dispositivo/geo.service';
 import { CapturaFacial, ReconocimientoFacialService } from '../core/dispositivo/reconocimiento-facial.service';
-import { DatosService } from '../core/graphql/datos.service';
+import { DatosService, ErrorDatos } from '../core/graphql/datos.service';
 import { SucursalService } from '../domains/empresarial/sucursal/sucursal.service';
 import {
   AccionMarcacionPendiente,
@@ -73,6 +73,8 @@ describe('Kiosco de marcación', () => {
   let guardado: MarcacionInput | undefined;
   let servicio: { estado: ReturnType<typeof vi.fn>; guardar: ReturnType<typeof vi.fn> };
   let identificado: { usuario?: unknown; similitud?: number; margen?: number } | null;
+  /** Si está, la consulta al central falla con este error. */
+  let falloConsulta: Error | null;
   let estadoDevuelto: EstadoMarcacionUsuario;
   let posicion: { latitud: number; longitud: number; precision: number; lecturas: number } | null;
   let sucursales: unknown[];
@@ -136,7 +138,9 @@ describe('Kiosco de marcación', () => {
         },
         {
           provide: DatosService,
-          useValue: { consultar: () => of(identificado) },
+          useValue: {
+            consultar: () => (falloConsulta ? throwError(() => falloConsulta) : of(identificado)),
+          },
         },
         {
           provide: ReconocimientoFacialService,
@@ -191,6 +195,7 @@ describe('Kiosco de marcación', () => {
   };
 
   beforeEach(() => {
+    falloConsulta = null;
     vi.useFakeTimers();
     guardado = undefined;
     identificado = { usuario: FULANO, similitud: 0.9 };
@@ -325,6 +330,18 @@ describe('Kiosco de marcación', () => {
 
     expect(servicio.guardar).not.toHaveBeenCalled();
     expect(texto(f)).toContain('No te reconocimos');
+  });
+
+  it('con el tope de intentos del central dice que hay que esperar, no que falló la conexión', async () => {
+    falloConsulta = new ErrorDatos('Demasiados intentos de verificación facial. Espere unos minutos e intente de nuevo.');
+    const f = await listo();
+
+    await tocar(f, 'Marcar');
+    await sacarFoto(f);
+
+    expect(servicio.guardar).not.toHaveBeenCalled();
+    expect(texto(f)).toContain('Demasiados intentos');
+    expect(texto(f)).not.toContain('No se pudo consultar al central');
   });
 
   it('si el central reconoce pero acá no coincide, no marca', async () => {

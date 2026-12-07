@@ -8,9 +8,10 @@ import {
   DeteccionFallidaError,
   ReconocimientoFacialService,
 } from '../core/dispositivo/reconocimiento-facial.service';
-import { DatosService } from '../core/graphql/datos.service';
+import { DatosService, ErrorDatos } from '../core/graphql/datos.service';
 import { GaleriaFacialGQL } from '../graphql/personas/usuario/graphql/galeriaFacial';
 import { UsuarioPorEmbeddingGQL } from '../graphql/personas/usuario/graphql/usuarioPorEmbedding';
+import { UsuarioPorEmbeddingResumenGQL } from '../graphql/personas/consultas-resumen';
 import { VerificacionFacialDialogComponent } from '../pages/marcacion/verificacion-facial-dialog.component';
 
 /**
@@ -67,6 +68,7 @@ describe('Verificación facial con cuenta regresiva', () => {
         { provide: MatDialogRef, useValue: { close: cerrar } },
         { provide: GaleriaFacialGQL, useValue: {} },
         { provide: UsuarioPorEmbeddingGQL, useValue: {} },
+        { provide: UsuarioPorEmbeddingResumenGQL, useValue: {} },
         {
           provide: DatosService,
           useValue: {
@@ -74,6 +76,7 @@ describe('Verificación facial con cuenta regresiva', () => {
             // La segunda opinión del central: acá coincide con la sesión, así
             // que no cambia nada de lo que estos casos prueban.
             consultar: () => of({ usuario: { id: 42 }, similitud: 0.9 }),
+            consultarConRespaldo: () => of({ usuario: { id: 42 }, similitud: 0.9 }),
           },
         },
         {
@@ -421,11 +424,16 @@ describe('Verificación facial: la segunda opinión del central', () => {
         { provide: MatDialogRef, useValue: { close: cerrar } },
         { provide: GaleriaFacialGQL, useValue: {} },
         { provide: UsuarioPorEmbeddingGQL, useValue: {} },
+        { provide: UsuarioPorEmbeddingResumenGQL, useValue: {} },
         {
           provide: DatosService,
           useValue: {
             porId: () => of({ persona: { embeddingFacial: GALERIA } }),
             consultar,
+            // La segunda opinión va por la consulta acotada con respaldo: acá
+            // se mira como `consultar`, con las variables y opciones.
+            consultarConRespaldo: (nueva: unknown, _anterior: unknown, _esAnterior: unknown, variables: unknown, opciones: unknown) =>
+              (consultar as (...args: unknown[]) => unknown)(nueva, variables, opciones),
           },
         },
         {
@@ -557,6 +565,20 @@ describe('Verificación facial: la segunda opinión del central', () => {
     // segunda opinión, que es justamente una segunda opinión.
     expect(cerrar).toHaveBeenCalledTimes(1);
     expect(cerrar.mock.calls[0][0].similitudCentral).toBeUndefined();
+  });
+
+  it('con el tope de intentos del central sí bloquea, y dice que hay que esperar', async () => {
+    consultar = vi.fn(() => {
+      throw new ErrorDatos('Demasiados intentos de verificación facial. Espere unos minutos e intente de nuevo.');
+    });
+    const f = await listo();
+
+    await sacarFoto(f);
+
+    // El tope no es un corte de red: se avisa y no se sigue.
+    expect(cerrar).not.toHaveBeenCalled();
+    expect(f.componentInstance.fase()).toBe('fallo');
+    expect(f.componentInstance.motivo()).toContain('Demasiados intentos');
   });
 
   it('si el central no reconoce a nadie, tampoco bloquea', async () => {

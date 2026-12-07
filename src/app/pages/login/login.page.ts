@@ -17,6 +17,7 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { AuthService } from 'src/app/core/auth/auth.service';
 import { SesionService } from 'src/app/core/auth/sesion.service';
 import { ServerConfigService } from 'src/app/core/config/server-config.service';
+import { marcaInicial, tituloDeMarca } from 'src/app/core/marca/marca-empresa';
 import { DialogoService } from 'src/app/core/ui/dialogo.service';
 import { NotificacionService } from 'src/app/core/ui/notificacion.service';
 import { IconoComponent } from 'src/app/shared/icono/icono.component';
@@ -38,7 +39,7 @@ import { mensajeSesionNoCargada } from './mensaje-sesion-no-cargada';
     <div class="pantalla">
       <div class="marca">
         <div class="logo"><frc-icono nombre="sucursal" [tamano]="34" /></div>
-        <h1>Bodega Franco</h1>
+        <h1>{{ titulo }}</h1>
         <p class="servidor">{{ servidor.baseUrl() }}</p>
       </div>
 
@@ -198,6 +199,8 @@ export class LoginPage {
   private readonly ruta = inject(ActivatedRoute);
   private readonly notificacion = inject(NotificacionService);
   readonly servidor = inject(ServerConfigService);
+  // La del último ingreso o la del host; no sigue a un cambio de servidor hecho acá.
+  readonly titulo = tituloDeMarca(marcaInicial());
   private readonly dialogo = inject(DialogoService);
 
   readonly form = this.fb.nonNullable.group({

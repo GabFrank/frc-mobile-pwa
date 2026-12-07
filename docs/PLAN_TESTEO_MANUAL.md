@@ -9512,6 +9512,37 @@ los productos por unidad siguen enteros. Solo PWA, sin dependencia del central.
 
 ---
 
+## Bloque 119 — El nombre de la empresa en el login
+
+En la farmacia, el login, la pestaña y el saludo de Inicio decían «Bodega Franco». Ahora siguen la misma marca que ya
+elegía el logo: la del último ingreso en el dispositivo o, si nunca entró nadie, la de la dirección (`farmacia.app` y
+`beta.app` → farmacia; `bodega.app` → bodega). Solo PWA, sin dependencia del central.
+
+### 119.1 · Farmacia *(el que importa)*
+1. Abrir `farmacia.app.frcsuite.com` › si hay sesión, cerrarla
+
+**Esperado:** el login dice **«Farmacia Franco»**, con el logo de la farmacia, y la pestaña del navegador también.
+
+### 119.2 · Bodega
+1. Abrir `bodega.app.frcsuite.com` › si hay sesión, cerrarla
+
+**Esperado:** el login y la pestaña dicen **«Bodega Franco»**.
+
+### 119.3 · La app instalada
+1. Con la PWA de la farmacia instalada en el teléfono, abrirla sin sesión
+
+**Esperado:** «Farmacia Franco» en el login.
+
+> ⚠️ Si desde el login se cambia el servidor a la otra empresa, el nombre sigue siendo el anterior hasta el primer
+> ingreso (lo mismo que el logo). La vista previa de un link en WhatsApp sigue diciendo «Bodega Franco»: no ejecuta
+> la app.
+
+> Chrome, 2026-12-07 (build de producción en local): sin marca guardada «Bodega Franco»; con la marca farmacia
+> guardada, login, pestaña, manifiesto y título de iOS en «Farmacia Franco». Sin probar en `farmacia.app` ni en el
+> teléfono.
+
+---
+
 ## Resumen para completar
 
 | Bloque | Casos | ✅ | ⚠️ | ❌ |
@@ -9634,7 +9665,8 @@ los productos por unidad siguen enteros. Solo PWA, sin dependencia del central.
 | 116 · Notificaciones: el aviso para activar el push al entrar | 7 | | | |
 | 117 · Inventario con decimales y «Sin registrar» de venta con tarjeta | 4 | | | |
 | 118 · Inventario: los pesables con los gramos | 3 | | | |
-| **Total** | **942** | | | |
+| 119 · El nombre de la empresa en el login | 3 | | | |
+| **Total** | **945** | | | |
 
 > El total se recalcula **sumando la columna «Casos»**, no arrastrando el
 > número anterior. Al 2026-09-04 la tabla venía diciendo **494** cuando las

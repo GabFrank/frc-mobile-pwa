@@ -7,8 +7,8 @@ import { apiParaHost } from '../config/api-por-host';
  * correr, por `configuracion_general.nombre_empresa` del central (igual que el
  * desktop). Las imágenes viven en la app, no se piden al servidor.
  *
- * Cambia el ícono de la pestaña, el `apple-touch-icon` y el manifiesto (el
- * ícono y el nombre de la app instalada).
+ * Cambia el ícono y el título de la pestaña, el `apple-touch-icon` y el
+ * manifiesto (el ícono y el nombre de la app instalada).
  */
 export type MarcaEmpresa = 'bodega' | 'farmacia';
 
@@ -54,6 +54,10 @@ export function marcaInicial(hostname = location.hostname): MarcaEmpresa {
   return apiParaHost(hostname)?.includes('farmacia-api') ? 'farmacia' : 'bodega';
 }
 
+export function tituloDeMarca(marca: MarcaEmpresa): string {
+  return RECURSOS[marca].titulo;
+}
+
 export function guardarMarca(marca: MarcaEmpresa): void {
   try {
     localStorage.setItem(CLAVE, marca);
@@ -78,6 +82,7 @@ export function aplicarMarca(marca: MarcaEmpresa, doc: Document = document): voi
   });
   doc.querySelectorAll<HTMLLinkElement>('link[rel="apple-touch-icon"]').forEach((l) => cambiarHref(l, r.appleTouch));
   doc.querySelectorAll<HTMLLinkElement>('link[rel="manifest"]').forEach((l) => cambiarHref(l, r.manifiesto));
+  doc.title = r.titulo;
   doc
     .querySelectorAll<HTMLMetaElement>('meta[name="apple-mobile-web-app-title"]')
     .forEach((m) => m.setAttribute('content', r.titulo));

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { Router } from '@angular/router';
 
 import { AuthService } from 'src/app/core/auth/auth.service';
+import { marcaInicial, tituloDeMarca } from 'src/app/core/marca/marca-empresa';
 import { RoleService } from 'src/app/domains/personas/roles/role.service';
 import { PERMISOS } from 'src/app/domains/personas/roles/permisos';
 import { NotificacionesService } from 'src/app/pages/notificaciones/notificacion.service';
@@ -161,7 +162,7 @@ export class InicioPage {
 
   readonly saludo = computed(() => {
     const nombre = this.auth.usuario()?.persona?.nombre;
-    return nombre ? `Hola, ${nombre.split(' ')[0]}` : 'Bodega Franco';
+    return nombre ? `Hola, ${nombre.split(' ')[0]}` : tituloDeMarca(marcaInicial());
   });
 
   readonly accesos = computed(() => {

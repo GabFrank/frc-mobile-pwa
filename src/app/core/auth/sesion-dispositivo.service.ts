@@ -85,6 +85,45 @@ export class SesionDispositivoService {
   }
 
   /**
+   * Cierra en el central la sesión de **este aparato**, al salir por decisión
+   * del usuario.
+   *
+   * ⚠️ **Sin esto, «Cerrar sesión» no cerraba nada.** La fila quedaba abierta
+   * y, al volver a entrar, `registrar` la reusaba con la sucursal que tenía:
+   * quien quedó ubicado en otra sucursal no tenía forma de salir de ahí (#174).
+   *
+   * Solo toca la fila de este aparato: las de la PC u otro teléfono siguen.
+   * Se le saca el token para que el push no le llegue a un teléfono sin
+   * sesión. Como `registrar`, **nunca rompe el logout**: si falla, se sale igual.
+   */
+  async cerrar(usuario: Usuario | null): Promise<void> {
+    if (usuario?.id == null) {
+      return;
+    }
+    const propia = await this.sesionAbiertaDeEsteAparato(usuario, idDeDispositivo());
+    if (propia?.id == null) {
+      return;
+    }
+    const sesion = Object.assign(new InicioSesion(), propia);
+    sesion.usuario = usuario;
+    sesion.horaInicio = propia.horaInicio ? new Date(propia.horaInicio) : undefined;
+    sesion.creadoEn = propia.creadoEn ? new Date(propia.creadoEn) : undefined;
+    sesion.horaFin = new Date();
+    sesion.token = undefined;
+    try {
+      await firstValueFrom(
+        this.datos.mutar<InicioSesion>(this.guardarGQL, { entity: sesion.toInput() }, {
+          mostrarCarga: false,
+          notificarError: false,
+          mensajeExito: undefined,
+        }),
+      );
+    } catch (error) {
+      console.warn('[sesión] No se pudo cerrar la sesión en el servidor:', error);
+    }
+  }
+
+  /**
    * La sesión abierta de este aparato, si hay una.
    *
    * ⚠️ **`usuario.inicioSesion` no alcanza.** El central devuelve ahí la última

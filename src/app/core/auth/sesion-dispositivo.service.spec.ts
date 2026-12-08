@@ -114,4 +114,43 @@ describe('SesionDispositivoService', () => {
     await servicio.registrar(Object.assign(new Usuario(), { id: 42 }));
     expect(sincronizar).not.toHaveBeenCalled();
   });
+
+  describe('cerrar (#174)', () => {
+    it('cierra la sesión de este aparato con hora de fin y sin token', async () => {
+      const usuario = Object.assign(new Usuario(), {
+        id: 42,
+        inicioSesion: sesion({ id: 777, idDispositivo: ESTE_APARATO, token: 'token-pwa', sucursal: { id: 5 } as never }),
+      });
+
+      await servicio.cerrar(usuario);
+
+      expect(mutar).toHaveBeenCalledTimes(1);
+      expect(guardada()['id']).toBe(777);
+      expect(guardada()['sucursalId']).toBe(5);
+      expect(guardada()['horaFin']).toBeDefined();
+      expect(guardada()['token']).toBeUndefined();
+    });
+
+    it('no toca la sesión de otro aparato', async () => {
+      const usuario = Object.assign(new Usuario(), {
+        id: 42,
+        inicioSesion: sesion({ id: 901, idDispositivo: 'desktop', token: 'token-desktop' }),
+      });
+      porId.mockReturnValue(of({ getContent: [sesion({ id: 901, idDispositivo: 'desktop' })] }));
+
+      await servicio.cerrar(usuario);
+
+      expect(mutar).not.toHaveBeenCalled();
+    });
+
+    it('si el central falla, no rompe la salida', async () => {
+      mutar.mockReturnValue(throwError(() => new Error('central caído')));
+      const usuario = Object.assign(new Usuario(), {
+        id: 42,
+        inicioSesion: sesion({ id: 777, idDispositivo: ESTE_APARATO }),
+      });
+
+      await expect(servicio.cerrar(usuario)).resolves.toBeUndefined();
+    });
+  });
 });

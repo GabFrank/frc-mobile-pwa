@@ -594,6 +594,15 @@ describe('Buscador de producto', () => {
       expect(emitido).not.toHaveBeenCalled();
     });
 
+    it('«ver stock» muestra todas las sucursales, aunque la sesión tenga una (#174)', async () => {
+      const f = montar({ sucursalId: 3 });
+
+      await f.componentInstance.ejecutarAccion('stock', producto());
+
+      const datos = dialogo.abrir.mock.calls[0]![1] as { sucursalId?: number };
+      expect(datos.sucursalId).toBeUndefined();
+    });
+
     it('una acción del llamador sale por (seleccion)', async () => {
       const f = montar();
       const emitido = vi.fn();

@@ -30,6 +30,9 @@ import { idDeDispositivo, tipoDeDispositivo } from './dispositivo';
  * corta— se anota en consola y la sesión sigue. Quedarse afuera de la app
  * porque no se pudo anotar un id de dispositivo sería una cura peor.
  */
+/** Lo más que espera «Cerrar sesión» al central antes de salir igual. */
+const TIEMPO_MAXIMO_CIERRE_MS = 4000;
+
 @Injectable({ providedIn: 'root' })
 export class SesionDispositivoService {
   private readonly datos = inject(DatosService);
@@ -97,6 +100,17 @@ export class SesionDispositivoService {
    * sesión. Como `registrar`, **nunca rompe el logout**: si falla, se sale igual.
    */
   async cerrar(usuario: Usuario | null): Promise<void> {
+    // Con el central colgado, salir no puede quedar esperando: pasado el
+    // tope se sale igual y la fila queda como estaba.
+    let tope: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+      this.cerrarEnElServidor(usuario),
+      new Promise<void>((listo) => (tope = setTimeout(listo, TIEMPO_MAXIMO_CIERRE_MS))),
+    ]);
+    clearTimeout(tope);
+  }
+
+  private async cerrarEnElServidor(usuario: Usuario | null): Promise<void> {
     if (usuario?.id == null) {
       return;
     }

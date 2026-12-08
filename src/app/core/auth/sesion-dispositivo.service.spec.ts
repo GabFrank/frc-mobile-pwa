@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { InicioSesion } from 'src/app/domains/configuracion/inicio-sesion.model';
@@ -151,6 +151,24 @@ describe('SesionDispositivoService', () => {
       });
 
       await expect(servicio.cerrar(usuario)).resolves.toBeUndefined();
+    });
+
+    it('si el central no contesta, sale igual pasado el tope', async () => {
+      vi.useFakeTimers();
+      try {
+        mutar.mockReturnValue(new Observable<never>(() => undefined));
+        const usuario = Object.assign(new Usuario(), {
+          id: 42,
+          inicioSesion: sesion({ id: 777, idDispositivo: ESTE_APARATO }),
+        });
+
+        const salida = servicio.cerrar(usuario);
+        await vi.advanceTimersByTimeAsync(4000);
+
+        await expect(salida).resolves.toBeUndefined();
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 });

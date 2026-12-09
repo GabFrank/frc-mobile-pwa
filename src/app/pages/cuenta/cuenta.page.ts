@@ -6,6 +6,7 @@ import { ActualizacionService } from 'src/app/core/actualizacion/actualizacion.s
 import { InstalacionService } from 'src/app/core/actualizacion/instalacion.service';
 import { PushService } from 'src/app/core/notificaciones/push.service';
 import { AuthService } from 'src/app/core/auth/auth.service';
+import { SesionDispositivoService } from 'src/app/core/auth/sesion-dispositivo.service';
 import { ServerConfigService } from 'src/app/core/config/server-config.service';
 import { Tema, TemaService } from 'src/app/core/tema/tema.service';
 import { DialogoService } from 'src/app/core/ui/dialogo.service';
@@ -176,6 +177,7 @@ export class CuentaPage {
   readonly instalacion = inject(InstalacionService);
   readonly push = inject(PushService);
   private readonly dialogo = inject(DialogoService);
+  private readonly sesionDispositivo = inject(SesionDispositivoService);
   private readonly notificacion = inject(NotificacionService);
   private readonly router = inject(Router);
 
@@ -312,6 +314,8 @@ export class CuentaPage {
       confirmar: 'Cerrar sesión',
     });
     if (ok) {
+      // Antes de limpiar: sin el token ya no se puede hablar con el central.
+      await this.sesionDispositivo.cerrar(this.auth.usuario());
       await this.auth.logout();
     }
   }

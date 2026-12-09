@@ -539,9 +539,12 @@ export class BuscadorProductoComponent {
       return;
     }
     if (accionId === ACCION_STOCK) {
+      // Sin `sucursalId`: este diálogo existe para ver **las demás**
+      // sucursales —dónde hay cuando en el local no hay—. El stock de la
+      // sucursal de la sesión ya está en la tarjeta (#174).
       await this.dialogo.abrir<StockSucursalesDialogComponent, StockSucursalesData>(
         StockSucursalesDialogComponent,
-        { producto, sucursalId: this.opciones().sucursalId },
+        { producto },
       );
       return;
     }

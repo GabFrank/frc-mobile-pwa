@@ -66,6 +66,13 @@ describe('Sesión y control de acceso por rol', () => {
       fixture.detectChanges();
       expect(fixture.componentInstance.saludo()).toBe('Bodega Franco');
     });
+
+    it('en la farmacia, la marca es la de la farmacia', () => {
+      localStorage.setItem('frc.marcaEmpresa', 'farmacia');
+      const fixture = TestBed.createComponent(InicioPage);
+      fixture.detectChanges();
+      expect(fixture.componentInstance.saludo()).toBe('Farmacia Franco');
+    });
   });
 
   describe('1.2 · Los accesos rápidos respetan el rol', () => {

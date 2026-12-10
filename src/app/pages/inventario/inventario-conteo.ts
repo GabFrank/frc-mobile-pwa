@@ -3,6 +3,8 @@ import {
   InventarioProductoItem,
 } from 'src/app/domains/inventario/inventario.model';
 
+import { formatearExistencia } from 'src/app/generic/utils/moneda.util';
+
 import { nombreDeLugar } from './inventario-alta';
 
 /** Cómo va el conteo de una zona o de todo el inventario. */
@@ -23,6 +25,64 @@ export interface ResumenConteo {
   diferencia: number;
   /** Ítems donde lo contado no coincide con el sistema. */
   conDiferencia: number;
+}
+
+/**
+ * Lo que una diferencia tiene que superar para ser una diferencia: medio
+ * milésimo, la mitad de la unidad más fina del sistema (un gramo en los
+ * pesables).
+ *
+ * ⚠️ **Es el mismo valor que usa el central** para marcar «Cantidad exacta» o
+ * «Modificado» (`InventarioConteoMarcas.TOLERANCIA`, issue #164): si se
+ * separan, la pantalla diría «con diferencia» sobre un renglón que la
+ * revisión muestra como exacto.
+ */
+export const TOLERANCIA_CONTEO = 0.0005;
+
+/**
+ * Una diferencia sin el ruido del punto flotante.
+ *
+ * El stock del sistema llega como `Float` de 4 bytes —8,117 kg viaja como
+ * `8.116999626159668`— y restarlo de lo contado daba «+0,00» y sumaba el
+ * renglón a «con diferencia» aunque coincidiera (visto en la caja gris de
+ * la #164).
+ */
+export function sinRuido(diferencia: number): number {
+  return Math.abs(diferencia) < TOLERANCIA_CONTEO ? 0 : diferencia;
+}
+
+/**
+ * El producto del renglón se vende por peso. Cuelga de la presentación: la
+ * zona tiene productos de los dos tipos.
+ */
+export function esPesable(item: InventarioProductoItem | null | undefined): boolean {
+  return item?.presentacion?.producto?.balanza === true;
+}
+
+/** Algún renglón es pesable: un total que los suma lleva los gramos. */
+export function hayPesables(items: InventarioProductoItem[] | null | undefined): boolean {
+  return (items ?? []).some(esPesable);
+}
+
+/**
+ * Una cantidad del conteo —sistema o contado— como se lee en pantalla.
+ *
+ * ⚠️ **Un pesable va con los tres decimales de la balanza** (issue #170).
+ * Con dos, el stock de 8,117 kg se veía «8,12» y un gramo de diferencia
+ * «−0,00» al lado de «Modificado». El resto sigue la regla de
+ * `formatearExistencia`: entero sin decimales.
+ */
+export function cantidadDeConteo(valor: number | null | undefined, pesable: boolean): string {
+  return formatearExistencia(valor ?? 0, pesable);
+}
+
+/**
+ * Una diferencia distinta de cero con su signo: `+` sobrante, `−` faltante
+ * (el signo menos tipográfico, no el guion).
+ */
+export function diferenciaConSigno(valor: number, pesable: boolean): string {
+  const texto = cantidadDeConteo(Math.abs(valor), pesable);
+  return valor > 0 ? `+${texto}` : `−${texto}`;
 }
 
 /**
@@ -47,7 +107,7 @@ export function diferenciaDe(item: InventarioProductoItem): number | null {
   if (item.cantidad == null) {
     return null;
   }
-  return item.cantidad - (item.cantidadFisica ?? 0);
+  return sinRuido(item.cantidad - (item.cantidadFisica ?? 0));
 }
 
 /**

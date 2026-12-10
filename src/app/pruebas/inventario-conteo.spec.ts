@@ -7,6 +7,7 @@ import {
   productosConcluidos,
   resumirInventario,
   resumirItems,
+  sinRuido,
 } from '../pages/inventario/inventario-conteo';
 
 /**
@@ -54,6 +55,35 @@ describe('Diferencia de un ítem', () => {
 
   it('sin stock del sistema, lo contado es todo sobrante', () => {
     expect(diferenciaDe(item({ cantidadFisica: undefined, cantidad: 5 }))).toBe(5);
+  });
+});
+
+/**
+ * Issue #164, visto en la caja gris: el stock llega como `Float` de 4 bytes
+ * (8,117 kg viaja como 8.116999626159668) y la carga mostraba «+0,00» y
+ * contaba el renglón «con diferencia» aunque coincidiera.
+ */
+describe('Diferencia sin ruido de punto flotante', () => {
+  const comoFloat = (n: number) => Math.fround(n);
+
+  it('el stock que llega como Float no es una diferencia', () => {
+    expect(diferenciaDe(item({ cantidad: 8.117, cantidadFisica: comoFloat(8.117) }))).toBe(0);
+    expect(diferenciaDe(item({ cantidad: 1234.567, cantidadFisica: comoFloat(1234.567) }))).toBe(0);
+    expect(sinRuido(0.1 * 3 - 0.3)).toBe(0);
+  });
+
+  it('un gramo de diferencia sigue siendo diferencia', () => {
+    expect(diferenciaDe(item({ cantidad: 1.233, cantidadFisica: 1.234 }))).toBeCloseTo(-0.001, 9);
+    expect(sinRuido(0.001)).toBe(0.001);
+  });
+
+  it('un renglón que coincide no cuenta como «con diferencia»', () => {
+    const resumen = resumirItems([
+      item({ id: 1, cantidad: 8.117, cantidadFisica: comoFloat(8.117) }),
+      item({ id: 2, cantidad: 7, cantidadFisica: 10 }),
+    ]);
+    expect(resumen.conDiferencia).toBe(1);
+    expect(resumen.diferencia).toBe(-3);
   });
 });
 

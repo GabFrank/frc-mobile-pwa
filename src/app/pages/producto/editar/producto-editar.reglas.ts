@@ -192,25 +192,7 @@ export function etiquetaCategoria(c: { nombre?: string }): string {
 }
 
 /**
- * Los precios que hay que degradar para que quede uno solo principal.
- *
- * El escritorio lo hace en `adicionar-precio-dialog.component.ts:226-244`:
- * antes de guardar el nuevo principal, apaga el `principal` de los demás de
- * esa presentación. Sin esto quedan dos y cuál gana lo decide el orden en que
- * el central devuelva la lista, que no está garantizado.
- *
- * `nuevoPrincipalId` es `null` cuando el que se está marcando todavía no
- * existe en la base.
- */
-export function preciosADegradar(
-  precios: PrecioPorSucursal[],
-  nuevoPrincipalId: number | null,
-): PrecioPorSucursal[] {
-  return precios.filter((p) => p.principal === true && !mismoId(p.id, nuevoPrincipalId));
-}
-
-/**
- * La misma regla, para el código principal de una presentación.
+ * Los códigos que hay que degradar para que quede uno solo principal.
  *
  * ⚠️ **Genérica a propósito.** `Codigo` es una clase con `toInput()`
  * obligatorio, pero lo que llega de GraphQL —y lo que arma un test— es un
@@ -232,7 +214,7 @@ export function codigosADegradar<
  *
  * ⚠️ **Sin dimensión de sucursal.** A diferencia de los precios, las
  * presentaciones de un producto son todas de ese producto: no hay que filtrar
- * por sucursal antes de degradar, como sí hace `preciosADegradar()`.
+ * por sucursal antes de degradar.
  *
  * Sin esto, marcar «Caja x12» como principal cuando «Unidad» ya lo era deja
  * dos presentaciones con `principal = true`, y `presentacionPorCodigo()`

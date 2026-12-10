@@ -24,7 +24,6 @@ import {
   sucursalIdDePrecio,
 } from '../pages/producto/editar/precios.page';
 import { ProductoEditarService } from '../pages/producto/editar/producto-editar.service';
-import { preciosADegradar } from '../pages/producto/editar/producto-editar.reglas';
 
 describe('Editar un precio', () => {
   it('lo escribe en la sucursal de la sesión', () => {
@@ -64,14 +63,6 @@ describe('Editar un precio', () => {
     expect(sucursalIdDePrecio({ sucursal: { id: '' } })).toBeNull();
     expect(sucursalIdDePrecio({ sucursal: { id: 'x' } })).toBeNull();
     expect(sucursalIdDePrecio({ sucursal: null })).toBeNull();
-  });
-
-  it('degrada el principal anterior de esa presentación', () => {
-    const precios = [
-      { id: '1', precio: 12000, principal: true },
-      { id: '2', precio: 11000, principal: false },
-    ] as unknown as Parameters<typeof preciosADegradar>[0];
-    expect(preciosADegradar(precios, 2).map((p) => p.id)).toEqual(['1']);
   });
 });
 
@@ -291,11 +282,11 @@ describe('Precios generales del central (#135)', () => {
     c.edicionValor.set(21000);
     c.guardarEdicion(otro);
     c.toggleActivo(otro);
-    // Degrada el principal anterior y después guarda el nuevo: dos guardados.
+    // Un solo guardado: el principal anterior lo baja el central (#719).
     c.marcarPrincipal(otro);
 
     expect(principal.id).toBe(10);
-    expect(sucursalesGuardadas()).toEqual([0, 0, 0, 0]);
+    expect(sucursalesGuardadas()).toEqual([0, 0, 0]);
   });
 
   it('agregar un precio manda la sucursal de la sesión, como el escritorio', () => {
@@ -424,7 +415,7 @@ describe('Moneda de los precios inactivos (#137)', () => {
     expect(c.monedaGuardada(c.preciosEditables()[0])).toBeNull();
   });
 
-  it('si la lectura falla, el inactivo no se edita; activarlo y degradarlo no mandan moneda', () => {
+  it('si la lectura falla, el inactivo no se edita y activarlo no manda moneda', () => {
     let falla = true;
     const f = montar({
       precios: [precio(10, false, true), precio(11, true, false, 2)],
@@ -450,10 +441,11 @@ describe('Moneda de los precios inactivos (#137)', () => {
     c.guardarEdicion(inactivo);
     expect(datos.guardar).not.toHaveBeenCalled();
 
-    // Activar y degradar: sin monedaId, el central conserva la guardada.
+    // Activar: sin monedaId, el central conserva la guardada. Marcar principal es un
+    // solo guardado (el anterior lo baja el central, #719).
     c.toggleActivo(inactivo);
     c.marcarPrincipal(activo);
-    expect(monedasGuardadas()).toEqual([undefined, undefined, 3]);
+    expect(monedasGuardadas()).toEqual([undefined, 3]);
 
     falla = false;
     c.cargarMonedasDelProducto();

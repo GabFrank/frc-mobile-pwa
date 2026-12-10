@@ -95,6 +95,12 @@ export const PERMISOS = {
   transferenciaTodasLasEtapas: [ROLES.ADMIN, ROLES.VER_STOCK_COMPRAS],
 
   /**
+   * Ver el stock de la sucursal COMPRAS. Sin esto el central lo manda en null
+   * (#729) y la regla de negativo desde COMPRAS la aplica él al guardar.
+   */
+  verStockCompras: [ROLES.ADMIN, ROLES.VER_STOCK_COMPRAS],
+
+  /**
    * ⚠️ **Solo 2 usuarios tienen RECIBIR PEDIDOS**, más los 28 ADMIN.
    *
    * Es el rol correcto para recibir mercadería, pero está muy poco repartido.

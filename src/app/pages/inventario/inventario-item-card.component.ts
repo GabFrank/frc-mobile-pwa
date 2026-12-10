@@ -39,6 +39,8 @@ export interface FilaConteo {
   presentacion: string;
   /** Stock del sistema, ya formateado. */
   sistema: string;
+  /** El producto se vende por peso: cantidades con los gramos (#170). */
+  pesable: boolean;
   contado: number | null;
   /** Contado − sistema. `null` mientras nadie contó, que no es cero. */
   diferencia: number | null;
@@ -574,7 +576,7 @@ export class InventarioItemCardComponent {
     // y con punto decimal inglés: 70,1 − 70 salía «+0.09999999999999432».
     // `formatearExistencia` resuelve las dos cosas con la misma regla que el
     // resto del conteo.
-    return (dif > 0 ? '+' : '') + formatearExistencia(dif);
+    return (dif > 0 ? '+' : '') + formatearExistencia(dif, this.fila().pesable);
   });
 
   legible(fecha: string): string {

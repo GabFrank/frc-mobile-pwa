@@ -44,6 +44,14 @@ export interface ResumenCredito {
  * No contradice la regla 6 del proyecto: no calcula dinero, suma totales ya
  * emitidos para poder mostrarlos juntos.
  */
+/**
+ * Límite que rige para el cliente (#735): el que calcula el central (crédito propio o, sin él, el del grupo de
+ * convenio principal). `credito` queda de respaldo para un central que todavía no lo expone.
+ */
+export function limiteDeCliente(cliente: Pick<Cliente, 'credito' | 'limiteCreditoEfectivo'> | null | undefined): number {
+  return cliente?.limiteCreditoEfectivo ?? cliente?.credito ?? 0;
+}
+
 export function resumirCredito(
   limite: number,
   abiertos: readonly VentaCredito[] | null,
@@ -159,7 +167,7 @@ export class MisFinanzasService {
             { id: cliente.id, estado: EstadoVentaCredito.ABIERTO },
             opciones,
           )
-          .pipe(map((abiertos) => resumirCredito(cliente.credito ?? 0, abiertos)));
+          .pipe(map((abiertos) => resumirCredito(limiteDeCliente(cliente), abiertos)));
       }),
     );
   }

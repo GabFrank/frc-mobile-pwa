@@ -247,6 +247,7 @@ describe('Elegir el tipo de salida', () => {
           // lejanía y lo que se prueba es el flag de la salida.
           provide: GeoService,
           useValue: {
+            mantenerEncendido: () => () => undefined,
             posicionActual: () => Promise.resolve({ latitud: -25.5, longitud: -54.6, precision: 4, lecturas: 3 }),
             distanciaMetros: () => 0,
           },

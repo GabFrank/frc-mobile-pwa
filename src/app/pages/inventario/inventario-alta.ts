@@ -12,7 +12,6 @@ import {
 } from 'src/app/domains/inventario/inventario.model';
 import type { Presentacion } from 'src/app/domains/productos/presentacion.model';
 import type { Sector } from 'src/app/domains/sector/sector.model';
-import { marcasDeConteo } from './revision-item';
 
 const MAYUSCULA_INICIAL = new TitleCasePipe();
 
@@ -243,18 +242,6 @@ export function enPresentacion(
   return cantidadPresentacion ? unidades / cantidadPresentacion : unidades;
 }
 
-/**
- * Lo contado en la presentación del renglón, en unidades: para compararlo con
- * `cantidadFisica`, que está en unidades. Comparar en unidades evita los
- * decimales de dividir el sistema (7 unidades en una x6 son 1,1666…).
- */
-export function enUnidades(
-  contado: number,
-  cantidadPresentacion: number | null | undefined,
-): number {
-  return cantidadPresentacion ? contado * cantidadPresentacion : contado;
-}
-
 /** En qué presentación va el renglón nuevo de un lote, o por qué no hay. */
 export type PresentacionParaLote =
   | { presentacion: Presentacion }
@@ -301,11 +288,6 @@ export function presentacionParaNuevoLote(
 export function nuevoItemInput(datos: {
   inventarioProductoId: number;
   presentacionId: number;
-  /**
-   * Cuántas unidades trae la presentación. El stock va en unidades a
-   * `cantidadFisica`; solo sirve para comparar un peso contado contra él.
-   */
-  cantidadPresentacion?: number | null;
   stock: number | null | undefined;
   usuarioId: number;
   peso?: number;
@@ -332,9 +314,7 @@ export function nuevoItemInput(datos: {
   if (datos.peso == null) {
     return base;
   }
-  return {
-    ...base,
-    cantidad: datos.peso,
-    ...marcasDeConteo(enUnidades(datos.peso, datos.cantidadPresentacion), sistema),
-  };
+  // Con peso el renglón ya está contado: si coincide con el sistema lo decide
+  // el central al guardar (issue #164), no esta pantalla.
+  return { ...base, cantidad: datos.peso };
 }

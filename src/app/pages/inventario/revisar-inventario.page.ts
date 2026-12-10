@@ -2,7 +2,6 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, si
 import { MatButtonModule } from '@angular/material/button';
 
 import type { InventarioProductoItem } from 'src/app/domains/inventario/inventario.model';
-import { formatearCantidad } from 'src/app/generic/utils/moneda.util';
 import { CardComponent } from 'src/app/shared/card/card.component';
 import { EstadoChipComponent } from 'src/app/shared/estado/estado-chip.component';
 import { TonoEstado } from 'src/app/shared/estado/estado-registry';
@@ -11,7 +10,7 @@ import { EstadoVacioComponent } from 'src/app/shared/estados-ui/estado-vacio.com
 import { SkeletonComponent } from 'src/app/shared/estados-ui/skeleton.component';
 import { PaginaComponent } from 'src/app/shared/layout/pagina.component';
 import { OpcionSeleccion, SelectorComponent } from 'src/app/shared/selector/selector.component';
-import { diferenciaDe } from './inventario-conteo';
+import { cantidadDeConteo, diferenciaConSigno, diferenciaDe, esPesable } from './inventario-conteo';
 import { InventarioService } from './inventario.service';
 import { EstadoRevision, OrdenRevision, estadoDeRevision, textoDeRevision } from './revision-item';
 
@@ -95,7 +94,7 @@ const TONOS: Record<EstadoRevision, TonoEstado> = {
               [tono]="tonoEstado(item)"
             />
             <span pie class="conteo">{{ conteo(item) }}</span>
-            <span pie class="anterior">Anterior: {{ cantidad(item.cantidadAnterior) }}</span>
+            <span pie class="anterior">Anterior: {{ anterior(item) }}</span>
             @if (diferencia(item); as dif) {
               <span pie class="dif" [class.negativa]="dif.startsWith('−')">{{ dif }}</span>
             }
@@ -228,10 +227,11 @@ export class RevisarInventarioPage {
    */
   conteo(item: InventarioProductoItem): string {
     const contado = item.cantidad;
-    const sistema = this.cantidad(item.cantidadFisica);
+    const pesable = esPesable(item);
+    const sistema = cantidadDeConteo(item.cantidadFisica, pesable);
     return contado == null
       ? `Sistema ${sistema} · sin contar`
-      : `Sistema ${sistema} · contado ${this.cantidad(contado)}`;
+      : `Sistema ${sistema} · contado ${cantidadDeConteo(contado, pesable)}`;
   }
 
   /** `null` cuando no se contó: sin conteo no hay diferencia que mostrar. */
@@ -240,11 +240,11 @@ export class RevisarInventarioPage {
     if (valor == null || valor === 0) {
       return null;
     }
-    const texto = formatearCantidad(Math.abs(valor), Number.isInteger(valor) ? 0 : 2);
-    return valor > 0 ? `+${texto}` : `−${texto}`;
+    return diferenciaConSigno(valor, esPesable(item));
   }
 
-  cantidad(valor: number | undefined): string {
-    return formatearCantidad(valor ?? 0, Number.isInteger(valor ?? 0) ? 0 : 2);
+  /** Lo que decía el sistema al sumar el renglón, con los decimales de su producto. */
+  anterior(item: InventarioProductoItem): string {
+    return cantidadDeConteo(item.cantidadAnterior, esPesable(item));
   }
 }

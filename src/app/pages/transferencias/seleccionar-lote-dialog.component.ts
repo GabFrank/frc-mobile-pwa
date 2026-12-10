@@ -362,9 +362,15 @@ export class SeleccionarLoteDialogComponent {
     this.ref.close(undefined);
   }
 
-  /** El saldo en presentaciones completas, que es la unidad del renglón. */
+  /**
+   * El saldo en presentaciones completas, que es la unidad del renglón. «—»
+   * si el central no lo manda: origen COMPRAS sin VER STOCK COMPRAS (#729).
+   */
   enPresentacion(lote: StockLotePresentacion): string {
-    return formatearCantidad(lote.cantidadDisponiblePresentacion ?? 0, 0);
+    if (lote.cantidadDisponiblePresentacion == null) {
+      return '—';
+    }
+    return formatearCantidad(lote.cantidadDisponiblePresentacion, 0);
   }
 
   /**
@@ -375,7 +381,7 @@ export class SeleccionarLoteDialogComponent {
    * operador cree que se le perdieron.
    */
   sobrantes(lote: StockLotePresentacion): string {
-    if ((lote.unidadesPorPresentacion ?? 1) <= 1) {
+    if ((lote.unidadesPorPresentacion ?? 1) <= 1 || lote.cantidadDisponible == null) {
       return '';
     }
     const total = formatearCantidad(lote.cantidadDisponible ?? 0, 0) + ' unid.';

@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 
+import { GeoService } from 'src/app/core/dispositivo/geo.service';
 import { DatosService } from 'src/app/core/graphql/datos.service';
 import { NotificacionService } from 'src/app/core/ui/notificacion.service';
 import {
@@ -67,10 +68,13 @@ const MINIMO_VIDA = 0.5;
  * verificación (`0.75`), y se exige que el mejor candidato le saque al menos
  * `0.05` al segundo. Ver {@link validarIdentificacion} y la issue #144.
  *
- * ⚠️ **La posición es la de la detección, no la de cada marcación.** A
- * diferencia de la marcación personal, acá el dispositivo está fijo en una
- * pared: volver a tomar el GPS por persona agregaría hasta 6 s a cada una de
- * una fila. Se detecta al abrir y con **Recalcular**.
+ * ⚠️ **El GPS queda encendido mientras el kiosco está abierto**, y cada
+ * marcación refresca la posición al empezar la cuenta, sin esperarla. Antes
+ * la posición era solo la de la apertura: volver a tomar el GPS de cero por
+ * persona agregaba hasta 6 s a cada una de una fila. Encendido, la toma sale
+ * de las lecturas recientes y no demora a nadie; si no trae nada bueno, queda
+ * la de la apertura, como siempre. Ver `GeoService.mantenerEncendido` y
+ * `DeteccionSucursalService.actualizar`.
  *
  * ⚠️ **Lleva rol** (`kioscoMarcacion`), a diferencia de la marcación propia:
  * ver el porqué en `permisos.ts`.
@@ -186,6 +190,9 @@ const MINIMO_VIDA = 0.5;
 })
 export class KioscoMarcacionPage {
   private readonly det = inject(DeteccionSucursalService);
+  private readonly geo = inject(GeoService);
+  /** Suelta el GPS que encendió esta pantalla, o `null` si está apagado. */
+  private soltarGps: (() => void) | null = null;
   private readonly datos = inject(DatosService);
   private readonly porEmbeddingGQL = inject(UsuarioPorEmbeddingGQL);
   private readonly servicio = inject(MarcacionService);
@@ -232,8 +239,33 @@ export class KioscoMarcacionPage {
   });
 
   constructor() {
+    this.encenderGps();
     this.det.cargar(() => this.notificacion.warn('No se pudieron cargar las sucursales.'));
-    inject(DestroyRef).onDestroy(() => this.limpiarRelojes());
+
+    // En segundo plano el GPS se apaga: no se usa, gasta batería, y iOS puede
+    // dejar el watch muerto sin avisar. Al volver se prende uno nuevo.
+    const alCambiarVisibilidad = () => {
+      if (document.visibilityState === 'visible') {
+        this.encenderGps();
+      } else {
+        this.apagarGps();
+      }
+    };
+    document.addEventListener('visibilitychange', alCambiarVisibilidad);
+    inject(DestroyRef).onDestroy(() => {
+      this.limpiarRelojes();
+      document.removeEventListener('visibilitychange', alCambiarVisibilidad);
+      this.apagarGps();
+    });
+  }
+
+  private encenderGps(): void {
+    this.soltarGps ??= this.geo.mantenerEncendido();
+  }
+
+  private apagarGps(): void {
+    this.soltarGps?.();
+    this.soltarGps = null;
   }
 
   pie(): string {
@@ -263,6 +295,10 @@ export class KioscoMarcacionPage {
     this.fase.set('contando');
     this.cuenta.set(SEGUNDOS_CUENTA);
     this.overlay.set(String(SEGUNDOS_CUENTA));
+    // La posición de esta marcación, no la de la apertura. No se espera: la
+    // cuenta y la foto duran más que la toma con el GPS encendido, y si no
+    // llega a tiempo o no sirve, queda la anterior.
+    void this.det.actualizar();
 
     this.reloj = setInterval(() => {
       this.cuenta.update((n) => n - 1);

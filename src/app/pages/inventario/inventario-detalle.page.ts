@@ -21,7 +21,6 @@ import {
   InventarioProducto,
 } from 'src/app/domains/inventario/inventario.model';
 import { fechaLegible } from 'src/app/generic/utils/dateUtils';
-import { formatearCantidad } from 'src/app/generic/utils/moneda.util';
 import { CardComponent } from 'src/app/shared/card/card.component';
 import { EstadoChipComponent } from 'src/app/shared/estado/estado-chip.component';
 import { EstadoErrorComponent } from 'src/app/shared/estados-ui/estado-error.component';
@@ -39,8 +38,11 @@ import {
   motivoNoConcluir,
   motivoNoFinalizar,
   productosConcluidos,
+  diferenciaConSigno,
+  hayPesables,
   resumirInventario,
   resumirItems,
+  sinRuido,
 } from './inventario-conteo';
 import { DatosZona, ResultadoZona, ZonaDialogComponent } from './zona-dialog.component';
 import { SectorService } from 'src/app/domains/sector/sector.service';
@@ -310,7 +312,12 @@ export class InventarioDetallePage {
   readonly puedeFinalizar = computed(
     () => this.inventario()?.estado === InventarioEstado.ABIERTO,
   );
-  readonly diferenciaTotal = computed(() => this.conSigno(this.resumen().diferencia));
+  readonly diferenciaTotal = computed(() =>
+    this.conSigno(
+      this.resumen().diferencia,
+      this.productos().some((p) => hayPesables(p.inventarioProductoItemList)),
+    ),
+  );
 
   /**
    * Transferencias en camino a esta sucursal que todavía nadie recibió.
@@ -419,7 +426,7 @@ export class InventarioDetallePage {
   }
 
   diferenciaLegible(p: InventarioProducto): string {
-    return this.conSigno(this.diferenciaDe(p));
+    return this.conSigno(this.diferenciaDe(p), hayPesables(p.inventarioProductoItemList));
   }
 
   conteoDe(p: InventarioProducto): string {
@@ -428,13 +435,13 @@ export class InventarioDetallePage {
     return `${r.contados} de ${items.length} contados`;
   }
 
-  /** El signo importa: `+` es sobrante y `−` faltante. */
-  private conSigno(valor: number): string {
-    if (valor === 0) {
-      return '0';
-    }
-    const texto = formatearCantidad(Math.abs(valor), Number.isInteger(valor) ? 0 : 2);
-    return valor > 0 ? `+${texto}` : `−${texto}`;
+  /**
+   * El signo importa: `+` es sobrante y `−` faltante. Con algún pesable en la
+   * suma lleva los gramos (#170); el ruido de sumar doubles no es diferencia.
+   */
+  private conSigno(valor: number, pesable: boolean): string {
+    const limpio = sinRuido(valor);
+    return limpio === 0 ? '0' : diferenciaConSigno(limpio, pesable);
   }
 
   async finalizar(): Promise<void> {

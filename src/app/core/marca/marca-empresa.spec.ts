@@ -1,4 +1,4 @@
-import { aplicarMarca, marcaDeEmpresa, marcaInicial } from './marca-empresa';
+import { aplicarMarca, marcaDeEmpresa, marcaInicial, tituloDeMarca } from './marca-empresa';
 
 describe('marca-empresa', () => {
   afterEach(() => localStorage.removeItem('frc.marcaEmpresa'));
@@ -36,7 +36,14 @@ describe('marca-empresa', () => {
       'manifest-farmacia.webmanifest',
     ]);
     expect(doc.querySelector('meta')?.getAttribute('content')).toBe('Farmacia Franco');
+    expect(doc.title).toBe('Farmacia Franco');
     aplicarMarca('bodega', doc);
     expect(doc.querySelector('link[rel="manifest"]')?.getAttribute('href')).toBe('manifest.webmanifest');
+    expect(doc.title).toBe('Bodega Franco');
+  });
+
+  it('el nombre que muestran el login y el inicio', () => {
+    expect(tituloDeMarca('farmacia')).toBe('Farmacia Franco');
+    expect(tituloDeMarca('bodega')).toBe('Bodega Franco');
   });
 });

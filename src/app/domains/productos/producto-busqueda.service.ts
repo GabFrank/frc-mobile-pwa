@@ -183,11 +183,15 @@ export class ProductoBusquedaService {
       );
   }
 
-  /** Existencia en una sucursal. */
-  stock(productoId: number, sucursalId: number): Observable<number> {
+  /**
+   * Existencia en una sucursal. `null` si el central no la manda: COMPRAS sin
+   * VER STOCK COMPRAS (#729). No es 0: con 0 se avisaría «sin stock» de algo
+   * que solo está oculto.
+   */
+  stock(productoId: number, sucursalId: number): Observable<number | null> {
     return this.datos
-      .consultar<number>(this.stockGQL, { proId: productoId, sucId: sucursalId })
-      .pipe(map((valor) => valor ?? 0));
+      .consultar<number | null>(this.stockGQL, { proId: productoId, sucId: sucursalId })
+      .pipe(map((valor) => valor ?? null));
   }
 
   /**

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signa
 import { MatButtonModule } from '@angular/material/button';
 
 import { AuthService } from 'src/app/core/auth/auth.service';
-import { Posicion } from 'src/app/core/dispositivo/geo.service';
+import { GeoService, Posicion } from 'src/app/core/dispositivo/geo.service';
 import { DatosService } from 'src/app/core/graphql/datos.service';
 import { IncorporarEmbeddingMarcacionGQL } from 'src/app/graphql/personas/usuario/graphql/incorporarEmbeddingMarcacion';
 import {
@@ -184,6 +184,9 @@ export const TITULO_CAMBIO_SUCURSAL = 'Cambió la sucursal detectada';
 export class MarcacionPage {
   private readonly servicio = inject(MarcacionService);
   private readonly det = inject(DeteccionSucursalService);
+  private readonly geo = inject(GeoService);
+  /** Suelta el GPS que encendió esta pantalla, o `null` si está apagado. */
+  private soltarGps: (() => void) | null = null;
 
   private readonly datos = inject(DatosService);
   private readonly incorporarGQL = inject(IncorporarEmbeddingMarcacionGQL);
@@ -278,21 +281,43 @@ export class MarcacionPage {
   private pedidoEstado = 0;
 
   constructor() {
+    // ⚠️ **El GPS queda encendido mientras la pantalla está abierta**, desde
+    // antes de la primera detección. Así, al tocar «Marcar» ya está estable y
+    // las lecturas que llegan durante la verificación facial alcanzan, en vez
+    // de despertarlo recién después de la cara y caer en «Ubicación
+    // aproximada». Ver `GeoService.mantenerEncendido`.
+    this.encenderGps();
     this.cargar();
     this.cargarSucursales();
 
     // ⚠️ **iOS deja la pantalla viva en segundo plano, a veces por días.** Sin
     // esto, al volver se veía el estado y la ubicación de cuando se abrió, y
     // se ofrecía marcar una acción que el central ya no acepta (28/10).
+    //
+    // En segundo plano el GPS se apaga: no se usa, gasta batería, y iOS puede
+    // dejar el watch muerto sin avisar. Al volver se prende uno nuevo.
     const alCambiarVisibilidad = () => {
       if (document.visibilityState === 'visible') {
+        this.encenderGps();
         this.alVolverAlFrente();
+      } else {
+        this.apagarGps();
       }
     };
     document.addEventListener('visibilitychange', alCambiarVisibilidad);
-    inject(DestroyRef).onDestroy(() =>
-      document.removeEventListener('visibilitychange', alCambiarVisibilidad),
-    );
+    inject(DestroyRef).onDestroy(() => {
+      document.removeEventListener('visibilitychange', alCambiarVisibilidad);
+      this.apagarGps();
+    });
+  }
+
+  private encenderGps(): void {
+    this.soltarGps ??= this.geo.mantenerEncendido();
+  }
+
+  private apagarGps(): void {
+    this.soltarGps?.();
+    this.soltarGps = null;
   }
 
   /**

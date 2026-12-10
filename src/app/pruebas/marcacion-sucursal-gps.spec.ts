@@ -243,6 +243,9 @@ describe('Marcación: la sucursal sale del GPS', () => {
   /** Lo que devuelve la verificación facial. `null` es «sin rostro cargado». */
   let rostro: unknown;
   let verificacionesDeRostro: number;
+  /** Cuántas veces la pantalla encendió y soltó el GPS. */
+  let gpsEncendidos: number;
+  let gpsSoltados: number;
 
   const AVISO_LEJOS = 'Estás fuera de la sucursal';
 
@@ -306,6 +309,8 @@ describe('Marcación: la sucursal sale del GPS', () => {
     alPreguntar = () => undefined;
     rostro = null;
     verificacionesDeRostro = 0;
+    gpsEncendidos = 0;
+    gpsSoltados = 0;
 
     servicio = {
       estado: vi.fn(() => of(enJornada)),
@@ -348,6 +353,10 @@ describe('Marcación: la sucursal sale del GPS', () => {
         {
           provide: GeoService,
           useValue: {
+            mantenerEncendido: () => {
+              gpsEncendidos++;
+              return () => gpsSoltados++;
+            },
             posicionActual: () => {
               pedidosDePosicion++;
               return Promise.resolve(posicion);
@@ -364,6 +373,57 @@ describe('Marcación: la sucursal sale del GPS', () => {
     const f = await montar();
 
     expect(texto(f)).toContain('SUC. ROTONDA');
+  });
+
+  describe('el GPS queda encendido mientras la pantalla está abierta', () => {
+    const visibilidad = Object.getOwnPropertyDescriptor(Document.prototype, 'visibilityState');
+    const ponerVisibilidad = (estado: DocumentVisibilityState) => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => estado });
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+
+    afterEach(() => {
+      delete (document as { visibilityState?: unknown }).visibilityState;
+      if (visibilidad) {
+        Object.defineProperty(Document.prototype, 'visibilityState', visibilidad);
+      }
+    });
+
+    it('se enciende al abrir, antes de tocar «Marcar»', async () => {
+      await montar();
+
+      expect(gpsEncendidos).toBe(1);
+      expect(gpsSoltados).toBe(0);
+    });
+
+    it('se apaga en segundo plano y se vuelve a encender al volver', async () => {
+      const f = await montar();
+
+      ponerVisibilidad('hidden');
+      expect(gpsSoltados).toBe(1);
+
+      ponerVisibilidad('visible');
+      await asentar(f);
+      expect(gpsEncendidos).toBe(2);
+    });
+
+    it('dos avisos de «visible» seguidos no encienden dos veces', async () => {
+      const f = await montar();
+
+      ponerVisibilidad('visible');
+      ponerVisibilidad('visible');
+      await asentar(f);
+
+      expect(gpsEncendidos).toBe(1);
+    });
+
+    it('se apaga al salir de la pantalla', async () => {
+      const f = await montar();
+
+      f.destroy();
+
+      expect(gpsSoltados).toBe(1);
+    });
   });
 
   it('no hay desplegable para elegir la sucursal', async () => {
@@ -757,6 +817,7 @@ describe('La marcación registra cómo se identificó a la persona', () => {
         {
           provide: GeoService,
           useValue: {
+            mantenerEncendido: () => () => undefined,
             posicionActual: () =>
               Promise.resolve({ latitud: -25.5, longitud: -54.6, precision: 4, lecturas: 3 }),
             distanciaMetros: haversine.distanciaMetros.bind(haversine),

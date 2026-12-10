@@ -61,8 +61,7 @@ describe('Input de un ítem nuevo', () => {
     expect(input.cantidad).toBe(1.235);
     // Y el stock sigue en su campo: la diferencia es 1,235 − 42.
     expect(input.cantidadFisica).toBe(42);
-    expect(input.verificado).toBe(false);
-    expect(input.revisado).toBe(true);
+    // «Exacta» o «Modificado» lo decide el central al guardar (issue #164).
   });
 
   it('sin stock conocido asume cero, que es lo que dice el sistema', () => {

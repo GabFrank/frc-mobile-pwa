@@ -92,17 +92,24 @@ export class VentaTarjetaService {
       .pipe(map((lista) => lista ?? []));
   }
 
-  /** Cuántos cupones de esa caja siguen sin registrar. */
-  pendientes(cajaId: number, sucId: number): Observable<number> {
+  /**
+   * Cuántos cupones de esa caja siguen sin registrar, o `null` si no se pudo
+   * saber.
+   *
+   * ⚠️ **Un contador que no se pudo leer no es un cero** (issue #164): con
+   * `0` la pantalla decía «Sin registrar: 0» y el cajero creía que no le
+   * quedaba nada pendiente. El contador sigue siendo informativo —si falla,
+   * la pantalla sirve igual y no se avisa con un error—, pero muestra «—».
+   */
+  pendientes(cajaId: number, sucId: number): Observable<number | null> {
     return this.datos
       .consultar<number>(this.contarGQL, { id: cajaId, sucId }, {
         mostrarCarga: false,
         notificarError: false,
       })
       .pipe(
-        map((n) => n ?? 0),
-        // El contador es informativo: si falla, la pantalla sigue sirviendo.
-        catchError(() => of(0)),
+        map((n) => n ?? null),
+        catchError(() => of(null)),
       );
   }
 }

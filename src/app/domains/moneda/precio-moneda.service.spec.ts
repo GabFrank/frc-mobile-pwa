@@ -4,8 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DatosService } from 'src/app/core/graphql/datos.service';
 import { MonedasSesion } from 'src/app/core/moneda/monedas-sesion';
-import { PreciosEnOtraMonedaGQL } from 'src/app/graphql/operaciones/moneda/convertirPrecios';
-import { PrecioMonedaService, TOPE_LISTA_MS } from './precio-moneda.service';
+import { MonedaDePreciosDeProductoGQL, PreciosEnOtraMonedaGQL } from 'src/app/graphql/operaciones/moneda/convertirPrecios';
+import { PrecioMonedaService, REFRESCO_MS, TOPE_LISTA_MS } from './precio-moneda.service';
 
 describe('PrecioMonedaService', () => {
   const gql = { document: 'precios' };
@@ -21,6 +21,7 @@ describe('PrecioMonedaService', () => {
       providers: [
         { provide: DatosService, useValue: { consultar } },
         { provide: PreciosEnOtraMonedaGQL, useValue: gql },
+        { provide: MonedaDePreciosDeProductoGQL, useValue: { document: 'producto' } },
       ],
     });
     servicio = TestBed.inject(PrecioMonedaService);
@@ -30,7 +31,11 @@ describe('PrecioMonedaService', () => {
   it('carga la lista una vez, en silencio y sin caché', async () => {
     await servicio.cargar();
     expect(consultar).toHaveBeenCalledTimes(1);
-    expect(consultar.mock.calls[0][2]).toEqual({ mostrarCarga: false, notificarError: false, gql: { fetchPolicy: 'network-only' } });
+    expect(consultar.mock.calls[0][2]).toEqual({
+      mostrarCarga: false,
+      notificarError: false,
+      gql: { fetchPolicy: 'network-only', context: { queryDeduplication: false } },
+    });
     expect(sesion.preciosMonedaSoportado()).toBe(true);
     expect(sesion.preciosMonedaListos()).toBe(true);
     expect(servicio.monedaDe(10)?.id).toBe(2);
@@ -144,5 +149,121 @@ describe('PrecioMonedaService', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  // #178: la tablet queda días con la misma sesión.
+
+  describe('refresco con la sesión abierta', () => {
+    const dolar = { id: '2', denominacion: 'DOLAR', simbolo: 'US$', decimales: 2 };
+    const conPrecioNuevo = () => of([{ precioId: '10', moneda: dolar }, { precioId: '17564', moneda: dolar }]);
+    const volverAlFrente = () => document.dispatchEvent(new Event('visibilitychange'));
+    /** Deja terminar el pedido, que no usa temporizadores. */
+    const asentar = async () => {
+      for (let i = 0; i < 10; i++) await Promise.resolve();
+    };
+
+    it('a los 15 minutos trae el precio creado después de entrar', async () => {
+      vi.useFakeTimers();
+      try {
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({
+          providers: [
+            { provide: DatosService, useValue: { consultar } },
+            { provide: PreciosEnOtraMonedaGQL, useValue: gql },
+            { provide: MonedaDePreciosDeProductoGQL, useValue: {} },
+          ],
+        });
+        // De nuevo, para que el reloj del servicio sea el falso.
+        const conReloj = TestBed.inject(PrecioMonedaService);
+        await conReloj.cargar();
+        expect(conReloj.monedaDe(17564)).toBeNull();
+
+        respuesta = conPrecioNuevo;
+        await vi.advanceTimersByTimeAsync(REFRESCO_MS);
+
+        expect(conReloj.monedaDe(17564)?.id).toBe(2);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('al volver al primer plano, también; oculta, no', async () => {
+      await servicio.cargar();
+      respuesta = conPrecioNuevo;
+      const oculta = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+      volverAlFrente();
+      expect(consultar).toHaveBeenCalledTimes(1);
+
+      oculta.mockRestore();
+      volverAlFrente();
+      await asentar();
+      expect(servicio.monedaDe(17564)?.id).toBe(2);
+    });
+
+    it('sin sesión no pide nada', async () => {
+      await servicio.cargar();
+      sesion.limpiar();
+      volverAlFrente();
+      expect(consultar).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['un corte', () => sinRed()],
+      ['un error de GraphQL', () => throwError(() => new Error('Internal Server Error(s) while executing query'))],
+    ])('si falla por %s, la lista queda como estaba', async (_, fallo) => {
+      await servicio.cargar();
+      respuesta = fallo;
+      volverAlFrente();
+      await asentar();
+
+      expect(consultar).toHaveBeenCalledTimes(2);
+      expect(servicio.monedaDe(10)?.id).toBe(2);
+      expect(sesion.preciosMonedaSoportado()).toBe(true);
+      expect(sesion.preciosMonedaSinRespuesta()).toBe(false);
+    });
+
+    it('la respuesta que llega después de salir se descarta', async () => {
+      await servicio.cargar();
+      let liberar!: () => void;
+      respuesta = () => new Observable((s) => { liberar = () => { s.next([{ precioId: '10', moneda: dolar }]); s.complete(); }; });
+      volverAlFrente();
+      sesion.limpiar();
+      liberar();
+      await asentar();
+
+      expect(sesion.preciosOtraMoneda().size).toBe(0);
+      expect(sesion.preciosMonedaListos()).toBe(false);
+    });
+
+    it('no pisa una carga en curso', async () => {
+      await servicio.cargar();
+      let liberar!: () => void;
+      respuesta = () => new Observable((s) => { liberar = () => { s.next([{ precioId: '99', moneda: dolar }]); s.complete(); }; });
+      const trasGuardar = servicio.cargar();
+      volverAlFrente();
+      expect(consultar).toHaveBeenCalledTimes(2);
+      liberar();
+      await trasGuardar;
+
+      expect(servicio.monedaDe(99)?.id).toBe(2);
+    });
+  });
+
+  describe('monedasDeProducto()', () => {
+    it('trae la moneda de cada precio; null es la de la empresa', async () => {
+      respuesta = () => of({ presentaciones: [{ precios: [{ id: '1', moneda: { id: '2' } }, { id: '3', moneda: null }] }] });
+      const monedas = await servicio.monedasDeProducto(5);
+
+      expect(consultar.mock.calls[0][1]).toEqual({ id: 5 });
+      // Deduplicada, un reintento quedaría enganchado a una consulta colgada.
+      expect(consultar.mock.calls[0][2].gql.context).toEqual({ queryDeduplication: false });
+      expect(monedas?.get('1')?.id).toBe(2);
+      expect(monedas?.get('3')).toBeNull();
+    });
+
+    it('sin respuesta devuelve null, no lanza', async () => {
+      respuesta = sinRed;
+      await expect(servicio.monedasDeProducto(5)).resolves.toBeNull();
+    });
   });
 });

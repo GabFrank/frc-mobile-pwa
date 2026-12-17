@@ -24,7 +24,7 @@ export class MonedasSesion {
   /**
    * Los precios que están en otra moneda que la de la empresa, por id de
    * precio (como texto). Vacío = todos en la de la empresa. Lo llena
-   * `PrecioMonedaService` una vez por sesión.
+   * `PrecioMonedaService`, que la refresca mientras la sesión siga abierta.
    */
   readonly preciosOtraMoneda = signal<ReadonlyMap<string, Moneda>>(new Map());
   /** `false` si el central no contestó la lista: uno viejo, y nada se ofrece ni se manda en otra moneda. */

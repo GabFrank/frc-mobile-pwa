@@ -9543,6 +9543,51 @@ elegía el logo: la del último ingreso en el dispositivo o, si nunca entró nad
 
 ---
 
+## Bloque 120 — Kiosco: un precio en dólares cargado con la sesión abierta *(issue #178)*
+
+La lista de precios en otra moneda se pedía una sola vez, al entrar. En una tablet que queda días con la misma
+sesión, un precio en US$ creado después salía en guaraníes. Ahora el kiosco le pregunta al central la moneda de un
+precio que no está en la lista, y la lista se refresca cada 15 minutos y al volver la app al primer plano. Solo PWA.
+
+Preparación: entrar al kiosco **antes** de cargar el precio y no recargar ni cerrar sesión entre los pasos.
+
+### 120.1 · El precio nuevo sale en dólares *(el que importa)*
+1. Con el kiosco abierto, cargar desde otro equipo un producto con precio en US$ (por ejemplo 27,26) › escanearlo
+
+**Esperado:** «US$ 27,26» y la bandera del dólar. Nunca «₲ 27».
+
+### 120.2 · Los precios en guaraníes no cambian
+1. Escanear un producto en guaraníes
+
+**Esperado:** «₲ 3.500», como siempre, sin demora que se note.
+
+### 120.3 · Ver el precio nuevo en otra moneda
+1. Con el producto de 120.1, elegir reales y después guaraníes
+
+**Esperado:** el importe convertido desde dólares, con «US$ 27,26» abajo. Nunca «R$ 0,03».
+
+### 120.4 · Sin respuesta, y reintentar
+1. DevTools › bloquear o colgar `MonedaDePreciosDeProducto` (la consulta `producto(id)` con `moneda`) › escanear
+2. Desbloquear › escanear el mismo producto
+
+**Esperado:** en 1, «No se pudo confirmar el precio. Probá de nuevo.», sin importe (a los 8 s si quedó colgada). En 2,
+el precio en su moneda.
+
+### 120.5 · Al volver al primer plano
+1. Con un precio en US$ recién cargado, mandar la app al fondo y volver, con **Network** abierto
+
+**Esperado:** se pide `preciosEnOtraMoneda`. Si ese pedido falla, los precios se siguen viendo como antes.
+
+### 120.6 · Cada 15 minutos
+1. Dejar el kiosco abierto 15 minutos sin tocarlo, con **Network** abierto
+
+**Esperado:** se pide `preciosEnOtraMoneda` sola, sin que la pantalla cambie.
+
+> Chrome, 2026-12-17 (central local con una copia de bodega): los 6 ✅. En 120.6 el pedido salió a los 901 s; con la
+> app oculta no se pide, y sale al volver. Sin probar en la tablet de la góndola ni con el lector físico.
+
+---
+
 ## Resumen para completar
 
 | Bloque | Casos | ✅ | ⚠️ | ❌ |
@@ -9666,7 +9711,8 @@ elegía el logo: la del último ingreso en el dispositivo o, si nunca entró nad
 | 117 · Inventario con decimales y «Sin registrar» de venta con tarjeta | 4 | | | |
 | 118 · Inventario: los pesables con los gramos | 3 | | | |
 | 119 · El nombre de la empresa en el login | 3 | | | |
-| **Total** | **945** | | | |
+| 120 · Kiosco: un precio en dólares cargado con la sesión abierta | 6 | 6 | | |
+| **Total** | **951** | | | |
 
 > El total se recalcula **sumando la columna «Casos»**, no arrastrando el
 > número anterior. Al 2026-09-04 la tabla venía diciendo **494** cuando las

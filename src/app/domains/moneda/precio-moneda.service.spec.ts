@@ -255,6 +255,8 @@ describe('PrecioMonedaService', () => {
       const monedas = await servicio.monedasDeProducto(5);
 
       expect(consultar.mock.calls[0][1]).toEqual({ id: 5 });
+      // Deduplicada, un reintento quedaría enganchado a una consulta colgada.
+      expect(consultar.mock.calls[0][2].gql.context).toEqual({ queryDeduplication: false });
       expect(monedas?.get('1')?.id).toBe(2);
       expect(monedas?.get('3')).toBeNull();
     });

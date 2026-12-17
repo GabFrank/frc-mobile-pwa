@@ -97,7 +97,8 @@ export class PrecioMonedaService {
           .consultar<ProductoConMonedaDePrecios>(this.deProductoGql, { id }, {
             mostrarCarga: false,
             notificarError: false,
-            gql: { fetchPolicy: 'network-only' },
+            // Sin deduplicar: un reintento se engancharía a la consulta colgada.
+            gql: { fetchPolicy: 'network-only', context: { queryDeduplication: false } },
           })
           .pipe(timeout(TOPE_LISTA_MS)),
       );

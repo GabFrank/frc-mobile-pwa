@@ -650,7 +650,8 @@ es lo correcto, no un bug.
 2. Cargar monto y motivo, confirmar
 
 **Esperado:** el vale aparece en la lista como **Solicitado**. El campo de
-importe muestra `₲` sin pisar la etiqueta.
+importe muestra `₲` sin pisar la etiqueta. Sin motivo, **Solicitar** queda
+deshabilitado.
 
 ### 8.4 · Solicitar vacaciones
 1. Vacaciones → **Solicitar vacaciones**, elegir un rango
@@ -661,6 +662,38 @@ importe muestra `₲` sin pisar la etiqueta.
 1. Recibos → tocar un recibo pagado
 
 **Esperado:** abre el PDF. Solo se listan los **pagados**.
+
+### 8.6 · Pedir un vale con datos sin cargar
+1. Con un funcionario sin dirección ni ubicación, Vales → **Solicitar vale**
+2. Completar y guardar
+
+**Esperado:** antes del pedido se abre **Completá tus datos**, solo con lo que
+falta. **Guardar** se habilita recién con todo cargado, y al guardar sigue
+con el pedido del vale. Cancelar no pide nada. Pasa aunque el central tenga
+`VALE_EXIGIR_DATOS` apagado.
+
+### 8.7 · La ubicación de la casa (también en iPhone)
+1. Tocar **Estoy en mi casa: usar mi ubicación** y aceptar el permiso
+2. Repetir con el permiso negado
+3. Pegar lo que comparte Google Maps, texto incluido
+4. Pegar un enlace que no es de Google Maps
+
+**Esperado:** 1, dice la precisión y **Ver en el mapa** abre el punto. 2, dice
+que revises el permiso y se puede pegar el enlace. 3, se guarda solo el
+enlace. 4, lo rechaza y **no se pierde lo escrito**.
+
+### 8.8 · El vale pedido con la red cortada
+1. Pedir un vale y cortar la red al tocar **Solicitar**
+2. Volver la red, tocar **Solicitar vale** y mandar lo mismo
+
+**Esperado:** el pedido vuelve cargado y en la lista queda **un solo** vale.
+
+### 8.9 · Corregir mis datos
+1. Mi cuenta → Mis datos → **Editar mis datos**
+
+**Esperado:** deja cambiar sexo, dirección y ubicación. El documento, y el
+teléfono y el nacimiento ya cargados, no: los corrige RRHH. Con un usuario que
+no es funcionario el botón no aparece.
 
 ---
 
@@ -9599,7 +9632,7 @@ el precio en su moneda.
 | 5 · PWA | 7 | 6 | 1 | |
 | 6 · Accesibilidad | 5 | | | |
 | 7 · Abrir y cerrar caja | 9 | | | |
-| 8 · Mi trabajo | 5 | | | |
+| 8 · Mi trabajo | 9 | | | |
 | 9 · Mis finanzas | 7 | | | |
 | 10 · Escáner, vía ZXing (Safari en Mac) | 6 | 6 | | |
 | 11 · iOS real *(necesita dispositivo)* | 7 | | | |
@@ -9712,7 +9745,7 @@ el precio en su moneda.
 | 118 · Inventario: los pesables con los gramos | 3 | | | |
 | 119 · El nombre de la empresa en el login | 3 | | | |
 | 120 · Kiosco: un precio en dólares cargado con la sesión abierta | 6 | 6 | | |
-| **Total** | **951** | | | |
+| **Total** | **955** | | | |
 
 > El total se recalcula **sumando la columna «Casos»**, no arrastrando el
 > número anterior. Al 2026-09-04 la tabla venía diciendo **494** cuando las

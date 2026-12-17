@@ -4,6 +4,9 @@ import { Observable } from 'rxjs';
 import { DatosService } from 'src/app/core/graphql/datos.service';
 import {
   Jornada,
+  MisDatos,
+  MisDatosInput,
+  MotivoVale,
   Recibo,
   ResumenRrhh,
   Vacacion,
@@ -11,12 +14,15 @@ import {
   Vale,
 } from 'src/app/domains/rrhh/rrhh.model';
 import { AprobarVacacionMobileGQL } from 'src/app/graphql/rrhh/AprobarVacacionMobile';
+import { GuardarMisDatosMobileGQL } from 'src/app/graphql/rrhh/GuardarMisDatosMobile';
 import { ImprimirReciboLiquidacionGQL } from 'src/app/graphql/rrhh/ImprimirReciboLiquidacion';
 import { MiResumenRrhhMobileGQL } from 'src/app/graphql/rrhh/MiResumenRrhhMobile';
+import { MisDatosMobileGQL } from 'src/app/graphql/rrhh/MisDatosMobile';
 import { MisMarcacionesMobileGQL } from 'src/app/graphql/rrhh/MisMarcacionesMobile';
 import { MisRecibosMobileGQL } from 'src/app/graphql/rrhh/MisRecibosMobile';
 import { MisVacacionesMobileGQL } from 'src/app/graphql/rrhh/MisVacacionesMobile';
 import { MisValesMobileGQL } from 'src/app/graphql/rrhh/MisValesMobile';
+import { MotivosValeActivosGQL } from 'src/app/graphql/rrhh/MotivosValeActivos';
 import { SolicitarVacacionMobileGQL } from 'src/app/graphql/rrhh/SolicitarVacacionMobile';
 import { SolicitarValeMobileGQL } from 'src/app/graphql/rrhh/SolicitarValeMobile';
 import { VacacionesPendientesAprobacionMobileGQL } from 'src/app/graphql/rrhh/VacacionesPendientesAprobacionMobile';
@@ -57,6 +63,9 @@ export class RrhhService {
   private readonly imprimirReciboGQL = inject(ImprimirReciboLiquidacionGQL);
   private readonly solicitarValeGQL = inject(SolicitarValeMobileGQL);
   private readonly solicitarVacacionGQL = inject(SolicitarVacacionMobileGQL);
+  private readonly misDatosGQL = inject(MisDatosMobileGQL);
+  private readonly guardarMisDatosGQL = inject(GuardarMisDatosMobileGQL);
+  private readonly motivosValeGQL = inject(MotivosValeActivosGQL);
   private readonly valesPendientesGQL = inject(ValesPendientesAprobacionMobileGQL);
   private readonly vacacionesPendientesGQL = inject(VacacionesPendientesAprobacionMobileGQL);
   private readonly aprobarVacacionGQL = inject(AprobarVacacionMobileGQL);
@@ -97,6 +106,25 @@ export class RrhhService {
     return this.datos.consultar<string>(this.imprimirReciboGQL, { id });
   }
 
+  // ──────────────────────────────────────────────────────────── Mis datos ──
+
+  /** Falla para un usuario que no es funcionario. `avisar: false` si eso es esperable. */
+  misDatos(avisar = true): Observable<MisDatos> {
+    return this.datos.consultar<MisDatos>(this.misDatosGQL, {}, { notificarError: avisar });
+  }
+
+  guardarMisDatos(input: MisDatosInput): Observable<MisDatos> {
+    return this.datos.mutar<MisDatos>(
+      this.guardarMisDatosGQL,
+      { input },
+      { mensajeExito: 'Datos guardados' },
+    );
+  }
+
+  motivosVale(): Observable<MotivoVale[]> {
+    return this.datos.consultar<MotivoVale[]>(this.motivosValeGQL, {});
+  }
+
   // ─────────────────────────────────────────────────────────── Solicitudes ──
 
   /**
@@ -104,17 +132,21 @@ export class RrhhService {
    *
    * ⚠️ `esAdelanto` es obligatorio en la decisión, no opcional en el sentido
    * de "da igual": un adelanto sale del sueldo del mes en curso y un vale se
-   * descuenta en cuotas. La liquidación los trata distinto.
+   * descuenta en la próxima liquidación, o en cuotas si RRHH lo decide.
+   *
+   * `claveIdempotencia`: reintentar el mismo pedido con la misma clave no crea
+   * un segundo vale.
    */
   solicitarVale(
     usuarioId: number,
     monto: number,
     esAdelanto: boolean,
-    motivoId?: number,
+    motivoId: number | undefined,
+    claveIdempotencia: string,
   ): Observable<Vale> {
     return this.datos.mutar<Vale>(
       this.solicitarValeGQL,
-      { usuarioId, monto, esAdelanto, motivoId: motivoId ?? null },
+      { usuarioId, monto, esAdelanto, motivoId: motivoId ?? null, claveIdempotencia },
       { mensajeExito: esAdelanto ? 'Adelanto solicitado' : 'Vale solicitado' },
     );
   }

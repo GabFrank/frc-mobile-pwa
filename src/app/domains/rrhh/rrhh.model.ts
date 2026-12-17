@@ -39,10 +39,43 @@ export interface Recibo {
   fechaPago?: string;
 }
 
+/** Lo que el funcionario tiene que tener cargado para pedir un vale. */
+export type DatoPersonal =
+  | 'DOCUMENTO'
+  | 'NACIMIENTO'
+  | 'SEXO'
+  | 'DIRECCION'
+  | 'TELEFONO'
+  | 'UBICACION';
+
+/** Datos propios del funcionario en sesión. Los decide y valida el central. */
+export interface MisDatos {
+  documento?: string | null;
+  /** `yyyy-MM-dd` */
+  nacimiento?: string | null;
+  sexo?: string | null;
+  direccion?: string | null;
+  telefono?: string | null;
+  ubicacionUrl?: string | null;
+  faltantes: DatoPersonal[];
+}
+
+/** Solo se guarda lo que viene. El documento lo carga RRHH. Con coordenadas, el enlace lo arma el central. */
+export interface MisDatosInput {
+  nacimiento?: string;
+  sexo?: string;
+  direccion?: string;
+  telefono?: string;
+  ubicacionUrl?: string;
+  latitud?: number;
+  longitud?: number;
+}
+
 export type ValeEstado = 'SOLICITADO' | 'CONFIRMADO' | 'DESCONTADO' | 'ANULADO';
 
 export interface MotivoVale {
   id?: number;
+  nombre?: string;
   descripcion?: string;
 }
 
@@ -50,8 +83,8 @@ export interface MotivoVale {
  * Vale o adelanto.
  *
  * ⚠️ **`esAdelanto` distingue dos cosas distintas, no es un detalle de UI.**
- * Un adelanto es dinero del sueldo del mes en curso; un vale común es un
- * préstamo que se descuenta en cuotas. La liquidación los trata distinto.
+ * Un adelanto es dinero del sueldo del mes en curso; un vale común se
+ * descuenta entero en la próxima liquidación, salvo que RRHH lo pase a cuotas.
  */
 export interface Vale {
   id?: number;

@@ -51,7 +51,7 @@ Es la contraparte mobile del módulo RRHH del backend `central` (ver la skill `r
 | `onSolicitarVale(usuarioId, monto, esAdelanto, motivoId?)` | |
 | `onSolicitarVacacion(usuarioId, desde, hasta)` | |
 
-> **Regla clave — `esAdelanto` distingue dos cosas distintas.** Un **adelanto** es dinero del sueldo del mes en curso; un **vale** común es un préstamo que se descuenta en cuotas. El tratamiento en la liquidación es diferente. El flag es obligatorio, no un detalle de UI.
+> **Regla clave — `esAdelanto` distingue dos cosas distintas.** Un **adelanto** es dinero del sueldo del mes en curso; un **vale** común se descuenta entero en la próxima liquidación, salvo que RRHH lo pase a cuotas. El tratamiento en la liquidación es diferente. El flag es obligatorio, no un detalle de UI.
 
 ## Bandeja de aprobaciones
 
@@ -137,6 +137,24 @@ módulo del backend, no algo que el empleado reconozca como suyo.
 llevaba a la lista de convenios y la otra abría el escáner; con el escáner
 todavía sin portar, quedaba una pantalla intermedia con un solo destino. La
 lista **es** la pantalla.
+
+## Mis datos, y pedir un vale
+
+`DatosDialogComponent` tiene dos usos: al pedir un vale muestra **solo lo que
+falta** y todo es obligatorio; desde Mi cuenta deja corregir sexo, dirección y
+ubicación. Qué falta lo dice el central (`misDatosMobile.faltantes`).
+
+- **Se abre aunque el central no lo exija** (`VALE_EXIGIR_DATOS` apagado): así
+  los datos se completan antes de activarlo.
+- **El documento no se carga acá**: identifica a la persona en todo el sistema
+  y lo carga RRHH. Teléfono y nacimiento, solo si están vacíos.
+- **La ubicación** es el GPS o un enlace de Google Maps. Con el GPS viajan las
+  coordenadas y el enlace lo arma el central.
+- **Repetir un pedido que no se sabe si llegó** usa la misma clave de
+  idempotencia: el central devuelve el vale que ya creó.
+
+**El central se despliega antes que la PWA**: contra uno sin `misDatosMobile`
+no se pueden pedir vales.
 
 ## El crédito en la otra empresa
 

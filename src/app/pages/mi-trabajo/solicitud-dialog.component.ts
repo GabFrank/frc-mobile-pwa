@@ -5,7 +5,9 @@ import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/materia
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 
+import { MotivoVale } from 'src/app/domains/rrhh/rrhh.model';
 import { CampoImporteComponent } from 'src/app/shared/campos/campo-importe.component';
+import { OpcionSeleccion, SelectorComponent } from 'src/app/shared/selector/selector.component';
 
 export type TipoSolicitud = 'vale' | 'vacacion';
 
@@ -13,11 +15,16 @@ export interface SolicitudData {
   tipo: TipoSolicitud;
   /** Días disponibles, para avisar si el pedido los excede. */
   diasDisponibles?: number;
+  /** Motivos entre los que elegir. Sin ninguno cargado, no se pide. */
+  motivos?: MotivoVale[];
+  /** El pedido que no llegó a mandarse, para no volver a escribirlo. */
+  inicial?: SolicitudResultado;
 }
 
 export interface SolicitudResultado {
   monto?: number;
   esAdelanto?: boolean;
+  motivoId?: number;
   desde?: string;
   hasta?: string;
 }
@@ -54,6 +61,7 @@ function diasEntre(desde: string, hasta: string): number {
     MatButtonModule,
     MatCheckboxModule,
     CampoImporteComponent,
+    SelectorComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -70,20 +78,28 @@ function diasEntre(desde: string, hasta: string): number {
           ayuda="El guaraní no lleva decimales: se redondea al salir del campo."
         />
 
+        @if (motivos.length) {
+          <frc-selector
+            etiqueta="Motivo"
+            [opciones]="motivos"
+            [valor]="motivoId()"
+            (valorChange)="motivoId.set($any($event))"
+          />
+        }
+
         <mat-checkbox [checked]="esAdelanto()" (change)="esAdelanto.set($event.checked)">
           Es un adelanto de sueldo
         </mat-checkbox>
         <!--
           No es una casilla más: un adelanto sale del sueldo del mes en curso
-          y un vale común se descuenta en cuotas. La liquidación los trata
-          distinto, así que la diferencia se explica en vez de darse por
-          sabida.
+          y un vale común, de la próxima liquidación o en cuotas. La
+          diferencia se explica en vez de darse por sabida.
         -->
         <p class="ayuda">
           {{
             esAdelanto()
               ? 'Se descuenta completo de tu próximo sueldo.'
-              : 'Se descuenta en cuotas, según lo que defina administración.'
+              : 'Se descuenta entero de tu próxima liquidación, salvo que RRHH lo pase a cuotas.'
           }}
         </p>
       } @else {
@@ -147,8 +163,14 @@ export class SolicitudDialogComponent {
 
   readonly esVale = computed(() => this.data.tipo === 'vale');
 
-  readonly monto = signal<number | null>(null);
-  readonly esAdelanto = signal(false);
+  readonly motivos: OpcionSeleccion[] = (this.data.motivos ?? []).map((m) => ({
+    valor: m.id,
+    texto: m.nombre ?? '',
+  }));
+
+  readonly monto = signal<number | null>(this.data.inicial?.monto ?? null);
+  readonly motivoId = signal<number | null>(this.data.inicial?.motivoId ?? null);
+  readonly esAdelanto = signal(this.data.inicial?.esAdelanto ?? false);
   readonly desde = signal(hoyIso());
   readonly hasta = signal(hoyIso());
 
@@ -164,7 +186,9 @@ export class SolicitudDialogComponent {
    * quien decide es administración. Se avisa y se deja mandar.
    */
   readonly valido = computed(() =>
-    this.esVale() ? (this.monto() ?? 0) > 0 : !this.rangoInvalido(),
+    this.esVale()
+      ? (this.monto() ?? 0) > 0 && (!this.motivos.length || this.motivoId() != null)
+      : !this.rangoInvalido(),
   );
 
   fijarDesde(evento: Event): void {
@@ -186,7 +210,11 @@ export class SolicitudDialogComponent {
     }
     this.ref.close(
       this.esVale()
-        ? { monto: this.monto() ?? 0, esAdelanto: this.esAdelanto() }
+        ? {
+            monto: this.monto() ?? 0,
+            esAdelanto: this.esAdelanto(),
+            motivoId: this.motivoId() ?? undefined,
+          }
         : { desde: this.desde(), hasta: this.hasta() },
     );
   }

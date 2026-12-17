@@ -39,9 +39,29 @@ export const imprimirReciboLiquidacionQuery = gql`
 `;
 
 export const solicitarValeMobileMutation = gql`
-  mutation ($usuarioId: ID!, $motivoId: ID, $monto: Float!, $esAdelanto: Boolean) {
-    data: solicitarValeMobile(usuarioId: $usuarioId, motivoId: $motivoId, monto: $monto, esAdelanto: $esAdelanto) {
+  mutation ($usuarioId: ID!, $motivoId: ID, $monto: Float!, $esAdelanto: Boolean, $claveIdempotencia: String) {
+    data: solicitarValeMobile(usuarioId: $usuarioId, motivoId: $motivoId, monto: $monto, esAdelanto: $esAdelanto, claveIdempotencia: $claveIdempotencia) {
       id monto estado
+    }
+  }
+`;
+
+export const motivosValeActivosQuery = gql`
+  query { data: motivosValeActivos { id nombre } }
+`;
+
+export const misDatosMobileQuery = gql`
+  query {
+    data: misDatosMobile {
+      documento nacimiento sexo direccion telefono ubicacionUrl faltantes
+    }
+  }
+`;
+
+export const guardarMisDatosMobileMutation = gql`
+  mutation ($input: MisDatosMobileInput!) {
+    data: guardarMisDatosMobile(input: $input) {
+      documento nacimiento sexo direccion telefono ubicacionUrl faltantes
     }
   }
 `;

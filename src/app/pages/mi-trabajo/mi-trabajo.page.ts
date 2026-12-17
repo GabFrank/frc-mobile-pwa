@@ -8,8 +8,9 @@ import { AuthService } from 'src/app/core/auth/auth.service';
 import { PdfService } from 'src/app/core/ui/pdf.service';
 import { PERMISOS } from 'src/app/domains/personas/roles/permisos';
 import { RoleService } from 'src/app/domains/personas/roles/role.service';
-import { Jornada, Recibo, ResumenRrhh, Vacacion, Vale } from 'src/app/domains/rrhh/rrhh.model';
+import { Jornada, MisDatos, MotivoVale, Recibo, ResumenRrhh, Vacacion, Vale } from 'src/app/domains/rrhh/rrhh.model';
 import { convertMsToTime, fechaLegible } from 'src/app/generic/utils/dateUtils';
+import { generateUUID } from 'src/app/generic/utils/string-utils';
 import { CardComponent } from 'src/app/shared/card/card.component';
 import { EstadoChipComponent } from 'src/app/shared/estado/estado-chip.component';
 import { EstadoErrorComponent } from 'src/app/shared/estados-ui/estado-error.component';
@@ -19,6 +20,7 @@ import { ImporteComponent } from 'src/app/shared/importe/importe.component';
 import { DatoComponent } from 'src/app/shared/layout/dato.component';
 import { PaginaComponent } from 'src/app/shared/layout/pagina.component';
 import { SeccionComponent } from 'src/app/shared/layout/seccion.component';
+import { DatosDialogComponent, DatosDialogData } from './datos-dialog.component';
 import { RrhhService, TAMANO_PAGINA } from './rrhh.service';
 import {
   SolicitudData,
@@ -200,7 +202,7 @@ const SEGMENTOS: readonly { clave: Segmento; etiqueta: string }[] = [
 
       @if (accion(); as a) {
         <div acciones>
-          <button matButton="filled" (click)="solicitar(a.tipo)">
+          <button matButton="filled" [disabled]="preparando()" (click)="solicitar(a.tipo)">
             {{ a.etiqueta }}
           </button>
         </div>
@@ -254,6 +256,17 @@ export class MiTrabajoPage {
    */
   readonly hayMas = signal(false);
   readonly cargandoMas = signal(false);
+
+  /** Mientras se consulta antes de abrir el pedido: dos toques no abren dos. */
+  readonly preparando = signal(false);
+
+  /**
+   * El vale que se mandó y no se sabe si llegó.
+   *
+   * Repetir el mismo pedido usa la misma clave, y el central devuelve el vale
+   * que ya creó en vez de crear otro.
+   */
+  private valeSinConfirmar: { pedido: SolicitudResultado; clave: string } | null = null;
 
   /** La acción del pie depende del segmento: no hay una sola para toda la pantalla. */
   readonly accion = computed<{ tipo: TipoSolicitud; etiqueta: string } | null>(() => {
@@ -328,6 +341,25 @@ export class MiTrabajoPage {
       return;
     }
 
+    let motivos: MotivoVale[] = [];
+    if (tipo === 'vale') {
+      if (this.preparando()) {
+        return;
+      }
+      this.preparando.set(true);
+      try {
+        if (!(await this.datosCompletos())) {
+          return;
+        }
+        motivos = (await firstValueFrom(this.rrhh.motivosVale())) ?? [];
+      } catch {
+        // El aviso ya lo mostró la capa de datos.
+        return;
+      } finally {
+        this.preparando.set(false);
+      }
+    }
+
     const resultado = await this.dialogo.abrir<
       SolicitudDialogComponent,
       SolicitudData,
@@ -335,6 +367,8 @@ export class MiTrabajoPage {
     >(SolicitudDialogComponent, {
       tipo,
       diasDisponibles: this.resumen()?.saldoVacacionesDias,
+      motivos,
+      inicial: tipo === 'vale' ? this.valeSinConfirmar?.pedido : undefined,
     });
 
     if (!resultado) {
@@ -349,14 +383,46 @@ export class MiTrabajoPage {
     };
 
     if (tipo === 'vale') {
+      const previo = this.valeSinConfirmar;
+      const repetido =
+        previo != null && JSON.stringify(previo.pedido) === JSON.stringify(resultado);
+      const clave = repetido ? previo.clave : generateUUID();
+      this.valeSinConfirmar = { pedido: resultado, clave };
       this.rrhh
-        .solicitarVale(usuarioId, resultado.monto ?? 0, resultado.esAdelanto ?? false)
-        .subscribe({ next: alGuardar, error: () => undefined });
+        .solicitarVale(
+          usuarioId,
+          resultado.monto ?? 0,
+          resultado.esAdelanto ?? false,
+          resultado.motivoId,
+          clave,
+        )
+        .subscribe({
+          next: () => {
+            this.valeSinConfirmar = null;
+            alGuardar();
+          },
+          error: () => undefined,
+        });
     } else {
       this.rrhh
         .solicitarVacacion(usuarioId, resultado.desde ?? '', resultado.hasta ?? '')
         .subscribe({ next: alGuardar, error: () => undefined });
     }
+  }
+
+  /**
+   * `true` si se puede pedir el vale. Con datos faltantes abre el formulario,
+   * también cuando el central todavía no los exige: así se completan antes.
+   */
+  private async datosCompletos(): Promise<boolean> {
+    let datos: MisDatos | undefined = await firstValueFrom(this.rrhh.misDatos());
+    if (datos.faltantes.length) {
+      datos = await this.dialogo.abrir<DatosDialogComponent, DatosDialogData, MisDatos>(
+        DatosDialogComponent,
+        { datos, soloFaltantes: true },
+      );
+    }
+    return datos != null && datos.faltantes.length === 0;
   }
 
   private cargarResumen(): void {

@@ -712,17 +712,19 @@ guardar. Con un usuario que no es funcionario el botón no aparece.
 3. Completar todo (foto con la cámara frontal, ciudad desde la lista) y guardar
 
 **Esperado:** 1, la tarjeta **Completá tus datos** dice qué falta. 2, lleva a
-Mi cuenta, con el mismo aviso y el botón. 3, la foto se ve en Mi cuenta (tamaño
-carnet) y en el legajo del escritorio; la tarjeta de Inicio desaparece. Contra
+Mi cuenta, con el mismo aviso y el botón. 3, la foto se ve redonda en Mi
+cuenta y en el legajo del escritorio, y **Ocultar foto** la esconde hasta
+tocar **Ver mi foto** (sigue así al recargar, no después de cerrar sesión); la tarjeta de Inicio desaparece. Contra
 un central sin estos datos la tarjeta no aparece.
 
 ### 8.11 · Marcar la casa en el mapa
 1. Tocar **No estoy en mi casa: marcarla en el mapa**
-2. Buscar el barrio o la ciudad y elegir un resultado
+2. Escribir el barrio o la ciudad, **sin** tocar buscar en el teclado, y elegir un resultado
 3. Arrastrar el mapa (o tocar un punto) hasta dejar el pin sobre la casa
 4. Tocar **Esta es mi casa** y guardar
 
-**Esperado:** abre a pantalla completa, en lo ya cargado o en la sucursal. Lejos
+**Esperado:** abre a pantalla completa, en lo ya cargado o en la sucursal. Los
+resultados aparecen solos un par de segundos después de dejar de escribir. Lejos
 (zoom bajo) **Esta es mi casa** está deshabilitado y pide acercar. El aviso
 dice **Ubicación marcada en el mapa. Revisala antes de guardar.**, y el legajo
 del escritorio dice **Marcada a mano en el mapa** con la fecha.

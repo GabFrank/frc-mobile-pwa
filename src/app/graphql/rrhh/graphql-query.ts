@@ -21,7 +21,7 @@ export const misRecibosMobileQuery = gql`
 export const misValesMobileQuery = gql`
   query ($usuarioId: ID!, $page: Int, $size: Int) {
     data: misValesMobile(usuarioId: $usuarioId, page: $page, size: $size) {
-      id monto fecha estado esAdelanto motivo { id }
+      id monto fecha estado motivo { id }
     }
   }
 `;
@@ -39,9 +39,45 @@ export const imprimirReciboLiquidacionQuery = gql`
 `;
 
 export const solicitarValeMobileMutation = gql`
-  mutation ($usuarioId: ID!, $motivoId: ID, $monto: Float!, $esAdelanto: Boolean) {
-    data: solicitarValeMobile(usuarioId: $usuarioId, motivoId: $motivoId, monto: $monto, esAdelanto: $esAdelanto) {
+  mutation ($usuarioId: ID!, $motivoId: ID, $monto: Float!, $esAdelanto: Boolean, $claveIdempotencia: String) {
+    data: solicitarValeMobile(usuarioId: $usuarioId, motivoId: $motivoId, monto: $monto, esAdelanto: $esAdelanto, claveIdempotencia: $claveIdempotencia) {
       id monto estado
+    }
+  }
+`;
+
+export const motivosValeActivosQuery = gql`
+  query { data: motivosValeActivos { id nombre } }
+`;
+
+export const misDatosMobileQuery = gql`
+  query {
+    data: misDatosMobile {
+      documento nacimiento sexo direccion ciudad { id descripcion } telefono email contactoEmergenciaNombre contactoEmergenciaTelefono tieneFoto ubicacionUrl faltantes
+    }
+  }
+`;
+
+/** Aparte de misDatosMobile: esa corre en Inicio y antes de cada vale, y no tiene que cargar la foto. */
+export const miFotoPerfilMobileQuery = gql`
+  query {
+    data: miFotoPerfilMobile
+  }
+`;
+
+/** Desde 2 letras: con el texto vacío el central falla. */
+export const ciudadesSearchQuery = gql`
+  query ($texto: String) {
+    data: ciudadesSearch(texto: $texto) {
+      id descripcion
+    }
+  }
+`;
+
+export const guardarMisDatosMobileMutation = gql`
+  mutation ($input: MisDatosMobileInput!) {
+    data: guardarMisDatosMobile(input: $input) {
+      documento nacimiento sexo direccion ciudad { id descripcion } telefono email contactoEmergenciaNombre contactoEmergenciaTelefono tieneFoto ubicacionUrl faltantes
     }
   }
 `;
@@ -57,7 +93,7 @@ export const solicitarVacacionMobileMutation = gql`
 export const valesPendientesAprobacionMobileQuery = gql`
   query {
     data: valesPendientesAprobacionMobile {
-      id monto fecha esAdelanto funcionario { id persona { id nombre } }
+      id monto fecha funcionario { id persona { id nombre } }
     }
   }
 `;

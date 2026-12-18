@@ -11,7 +11,11 @@ import { ServerConfigService } from 'src/app/core/config/server-config.service';
 import { Tema, TemaService } from 'src/app/core/tema/tema.service';
 import { DialogoService } from 'src/app/core/ui/dialogo.service';
 import { NotificacionService } from 'src/app/core/ui/notificacion.service';
+import { faltantesLegibles, MisDatos } from 'src/app/domains/rrhh/rrhh.model';
 import { fechaLegible } from 'src/app/generic/utils/dateUtils';
+import { DatosDialogComponent, DatosDialogData } from 'src/app/pages/mi-trabajo/datos-dialog.component';
+import { RrhhService } from 'src/app/pages/mi-trabajo/rrhh.service';
+import { IconoComponent } from 'src/app/shared/icono/icono.component';
 import { DatoComponent } from 'src/app/shared/layout/dato.component';
 import { PaginaComponent } from 'src/app/shared/layout/pagina.component';
 import { SeccionComponent } from 'src/app/shared/layout/seccion.component';
@@ -26,6 +30,7 @@ import { OpcionSeleccion, SelectorComponent } from 'src/app/shared/selector/sele
     DatoComponent,
     SelectorComponent,
     MatButtonModule,
+    IconoComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -37,20 +42,56 @@ import { OpcionSeleccion, SelectorComponent } from 'src/app/shared/selector/sele
       </frc-seccion>
 
       <!--
-        Los datos de la persona son de solo lectura, y es una decisión: en
-        frc-mobile esta pantalla mostraba campos editables cuyo botón
-        «Actualizar» solo cambiaba la foto de perfil. Editarlos de verdad es
-        del legajo de RRHH, no del autoservicio.
+        Dirección, sexo, ciudad, contacto de emergencia y ubicación los corrige
+        la persona. Teléfono, nacimiento, correo y foto solo se completan si
+        están vacíos: una vez cargados, como el documento, son del legajo de
+        RRHH. Quien no es funcionario no tiene «Editar»: el central no le
+        responde misDatosMobile.
       -->
       @if (persona(); as p) {
         <frc-seccion titulo="Mis datos" [panel]="true">
-          <frc-dato etiqueta="Documento" [valor]="p.documento || '—'" />
+          @if (misDatos(); as d) {
+            @if (faltan(); as que) {
+              <p class="aviso-datos">Te falta cargar {{ que }}. Con todo completo vas a poder pedir vales.</p>
+              <button matButton="filled" (click)="editarDatos(d)">Completar mis datos</button>
+            }
+            @if (foto(); as f) {
+              <div class="foto-fila">
+                @if (fotoVisible()) {
+                  <img class="foto" [src]="f" alt="Tu foto de perfil" />
+                }
+                <button matButton type="button" [attr.aria-pressed]="fotoVisible()" (click)="alternarFoto()">
+                  <span class="con-icono">
+                    <frc-icono [nombre]="fotoVisible() ? 'ocultar' : 'ver'" [tamano]="20" />
+                    {{ fotoVisible() ? 'Ocultar foto' : 'Ver mi foto' }}
+                  </span>
+                </button>
+              </div>
+            }
+          }
+          <frc-dato etiqueta="Documento" [valor]="misDatos()?.documento || p.documento || '—'" />
           <frc-dato etiqueta="Apodo" [valor]="p.apodo || '—'" />
-          <frc-dato etiqueta="Teléfono" [valor]="p.telefono || '—'" />
-          <frc-dato etiqueta="Email" [valor]="p.email || auth.usuario()?.email || '—'" />
+          <frc-dato etiqueta="Teléfono" [valor]="misDatos()?.telefono || p.telefono || '—'" />
+          <frc-dato etiqueta="Email" [valor]="misDatos()?.email || p.email || auth.usuario()?.email || '—'" />
           <frc-dato etiqueta="Nacimiento" [valor]="nacimiento()" />
           <!-- Ciudad lleva descripcion, no nombre, a diferencia de Sucursal. -->
-          <frc-dato etiqueta="Ciudad" [valor]="p.ciudad?.descripcion || '—'" />
+          <frc-dato etiqueta="Ciudad" [valor]="misDatos()?.ciudad?.descripcion || p.ciudad?.descripcion || '—'" />
+          @if (misDatos(); as d) {
+            <frc-dato etiqueta="Sexo" [valor]="d.sexo === 'F' ? 'Femenino' : d.sexo === 'M' ? 'Masculino' : '—'" />
+            <frc-dato etiqueta="Dirección" [valor]="d.direccion || '—'" />
+            <frc-dato etiqueta="Contacto de emergencia"
+              [valor]="d.contactoEmergenciaNombre ? d.contactoEmergenciaNombre + ' · ' + (d.contactoEmergenciaTelefono || '—') : '—'" />
+            <frc-dato etiqueta="Ubicación de tu casa">
+              @if (d.ubicacionUrl) {
+                <a matButton [href]="d.ubicacionUrl" target="_blank" rel="noopener">Ver en el mapa</a>
+              } @else {
+                <span class="estado-nota">Sin cargar</span>
+              }
+            </frc-dato>
+            @if (!faltan()) {
+              <button matButton (click)="editarDatos(d)">Editar mis datos</button>
+            }
+          }
         </frc-seccion>
       }
 
@@ -167,6 +208,17 @@ import { OpcionSeleccion, SelectorComponent } from 'src/app/shared/selector/sele
     .salir { align-self: stretch; margin-top: var(--sp-4); }
     .estado-ok { font-size: var(--fs-label); color: var(--ok); }
     .estado-nota { font-size: var(--fs-caption); color: var(--text-mute); text-align: right; }
+    .aviso-datos { margin: 0; color: var(--warn); }
+    /* Sin esto el ícono se apoya en la línea base del texto y queda más arriba. */
+    .con-icono { display: inline-flex; align-items: center; gap: var(--sp-1); }
+    .foto-fila { display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); }
+    /* Círculo recortado al centro: la cámara entrega 3:4. */
+    .foto {
+      width: calc(var(--sp-12) * 3);
+      aspect-ratio: 1;
+      object-fit: cover;
+      border-radius: var(--radius-full);
+    }
   `,
 })
 export class CuentaPage {
@@ -180,6 +232,7 @@ export class CuentaPage {
   private readonly sesionDispositivo = inject(SesionDispositivoService);
   private readonly notificacion = inject(NotificacionService);
   private readonly router = inject(Router);
+  private readonly rrhh = inject(RrhhService);
 
   readonly buscando = signal(false);
   readonly aplicando = signal(false);
@@ -195,8 +248,47 @@ export class CuentaPage {
 
   /** Sin hora: una fecha de nacimiento es un día, no un instante. */
   readonly nacimiento = computed(
-    () => fechaLegible(this.persona()?.nacimiento, { conHora: false }) ?? '—',
+    () =>
+      fechaLegible(this.misDatos()?.nacimiento ?? this.persona()?.nacimiento, { conHora: false }) ??
+      '—',
   );
+
+  /** `null` mientras carga, si falla o si el usuario no es funcionario. */
+  readonly misDatos = signal<MisDatos | null>(null);
+  /** Data URI de la foto de perfil, si tiene. */
+  readonly foto = signal<string | null>(null);
+  /** Arranca siempre oculta: se muestra solo si la persona la pide. */
+  readonly fotoVisible = signal(false);
+  /** Lo que falta para pedir vales, para leer; vacío si está todo. */
+  readonly faltan = computed(() => faltantesLegibles(this.misDatos()?.faltantes ?? []));
+
+  constructor() {
+    this.rrhh.misDatos(false).subscribe({
+      next: (d) => this.mostrar(d),
+      error: () => undefined,
+    });
+  }
+
+  private mostrar(d: MisDatos): void {
+    this.misDatos.set(d);
+    if (d.tieneFoto && !this.foto()) {
+      this.rrhh.miFoto().subscribe({ next: (f) => this.foto.set(f), error: () => undefined });
+    }
+  }
+
+  alternarFoto(): void {
+    this.fotoVisible.update((v) => !v);
+  }
+
+  async editarDatos(datos: MisDatos): Promise<void> {
+    const guardado = await this.dialogo.abrir<DatosDialogComponent, DatosDialogData, MisDatos>(
+      DatosDialogComponent,
+      { datos, soloFaltantes: false },
+    );
+    if (guardado) {
+      this.mostrar(guardado);
+    }
+  }
 
   cambiarTema(valor: unknown): void {
     this.tema.establecer(valor as Tema);

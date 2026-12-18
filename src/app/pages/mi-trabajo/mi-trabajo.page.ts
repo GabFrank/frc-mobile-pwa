@@ -135,7 +135,7 @@ const SEGMENTOS: readonly { clave: Segmento; etiqueta: string }[] = [
           @case ('vales') {
             @for (v of vales(); track v.id) {
               <frc-card
-                [titulo]="v.esAdelanto ? 'Adelanto' : 'Vale'"
+                titulo="Vale"
                 [subtitulo]="fecha(v.fecha) ?? ''"
                 icono="dinero"
                 [clickable]="false"
@@ -146,7 +146,7 @@ const SEGMENTOS: readonly { clave: Segmento; etiqueta: string }[] = [
             } @empty {
               <frc-estado-vacio
                 titulo="No tenés vales"
-                detalle="Solicitá un vale o un adelanto con el botón de abajo."
+                detalle="Solicitá un vale con el botón de abajo."
                 icono="dinero"
               />
             }

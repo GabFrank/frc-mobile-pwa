@@ -21,7 +21,7 @@ export const misRecibosMobileQuery = gql`
 export const misValesMobileQuery = gql`
   query ($usuarioId: ID!, $page: Int, $size: Int) {
     data: misValesMobile(usuarioId: $usuarioId, page: $page, size: $size) {
-      id monto fecha estado esAdelanto motivo { id }
+      id monto fecha estado motivo { id }
     }
   }
 `;
@@ -77,7 +77,7 @@ export const solicitarVacacionMobileMutation = gql`
 export const valesPendientesAprobacionMobileQuery = gql`
   query {
     data: valesPendientesAprobacionMobile {
-      id monto fecha esAdelanto funcionario { id persona { id nombre } }
+      id monto fecha funcionario { id persona { id nombre } }
     }
   }
 `;

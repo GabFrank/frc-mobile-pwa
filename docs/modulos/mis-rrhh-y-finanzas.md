@@ -51,7 +51,7 @@ Es la contraparte mobile del módulo RRHH del backend `central` (ver la skill `r
 | `onSolicitarVale(usuarioId, monto, motivoId?)` | |
 | `onSolicitarVacacion(usuarioId, desde, hasta)` | |
 
-> **Todo vale pedido desde la app va como adelanto de sueldo (`esAdelanto: true`).** El descuento es el mismo que el de un vale común (entero en la próxima liquidación, o en cuotas si RRHH lo arma así); solo cambia el nombre en el recibo y la columna en los reportes de RRHH. Casi todos los vales se cargaban así y la casilla repetía el motivo, así que se sacó (Franco, 18/12/2026).
+> **En la app todo se llama «vale»** (diálogo, aviso, lista y aprobaciones). Por dentro, todo vale pedido desde la app va con `esAdelanto: true`, que es como RRHH carga casi todos: solo cambia el nombre del descuento en el recibo («ADELANTO DE SUELDO»), no el descuento, que es entero en la próxima liquidación o en cuotas si RRHH lo arma así. La casilla que lo elegía repetía el motivo y se sacó (Franco, 18/12/2026).
 
 ## Bandeja de aprobaciones
 

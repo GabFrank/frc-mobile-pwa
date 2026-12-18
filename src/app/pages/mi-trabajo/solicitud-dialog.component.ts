@@ -43,7 +43,7 @@ function diasEntre(desde: string, hasta: string): number {
 }
 
 /**
- * Pide un vale/adelanto o unas vacaciones.
+ * Pide un vale o unas vacaciones.
  *
  * Un solo diálogo para las dos cosas: comparten forma —un pedido corto que se
  * manda a aprobación— y separarlos duplicaría la validación y el manejo del
@@ -62,7 +62,7 @@ function diasEntre(desde: string, hasta: string): number {
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <h2 mat-dialog-title>{{ esVale() ? 'Pedir vale o adelanto' : 'Pedir vacaciones' }}</h2>
+    <h2 mat-dialog-title>{{ esVale() ? 'Pedir vale' : 'Pedir vacaciones' }}</h2>
 
     <mat-dialog-content>
       @if (esVale()) {
@@ -84,7 +84,7 @@ function diasEntre(desde: string, hasta: string): number {
           />
         }
 
-        <!-- Todo pedido de la app es un adelanto de sueldo (decidido por Franco, 18/12): la casilla repetía el motivo. -->
+        <!-- Sin casilla de adelanto: todo vale de la app se registra como adelanto de sueldo (Franco, 18/12). -->
         <p class="ayuda">
           Se descuenta entero de tu próxima liquidación, salvo que RRHH lo pase a cuotas.
         </p>

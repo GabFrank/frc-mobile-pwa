@@ -128,9 +128,9 @@ export class RrhhService {
   // ─────────────────────────────────────────────────────────── Solicitudes ──
 
   /**
-   * Pide un adelanto de sueldo. Todo vale pedido desde la app va marcado
-   * como adelanto, que es como RRHH carga casi todos: el motivo ya dice para
-   * qué es.
+   * Pide un vale. En la app se dice «vale» siempre; por dentro va marcado
+   * como adelanto de sueldo, que es como RRHH carga casi todos, y así figura
+   * en el recibo.
    *
    * `claveIdempotencia`: reintentar el mismo pedido con la misma clave no crea
    * un segundo vale.
@@ -144,7 +144,7 @@ export class RrhhService {
     return this.datos.mutar<Vale>(
       this.solicitarValeGQL,
       { usuarioId, monto, esAdelanto: true, motivoId: motivoId ?? null, claveIdempotencia },
-      { mensajeExito: 'Adelanto solicitado' },
+      { mensajeExito: 'Vale solicitado' },
     );
   }
 

@@ -649,8 +649,8 @@ es lo correcto, no un bug.
 1. Vales → **Solicitar vale** (ocupa todo el ancho)
 2. Cargar monto y motivo, confirmar
 
-**Esperado:** aparece en la lista como **Adelanto**, **Solicitado**: todo
-pedido de la app va como adelanto de sueldo y no hay casilla para elegirlo.
+**Esperado:** el diálogo se llama **Pedir vale**, sin casilla de adelanto; avisa
+**Vale solicitado** y aparece en la lista como **Vale**, **Solicitado**.
 El campo de importe muestra `₲` sin pisar la etiqueta. Sin motivo,
 **Solicitar** queda deshabilitado.
 

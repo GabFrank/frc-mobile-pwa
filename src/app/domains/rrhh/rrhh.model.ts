@@ -80,18 +80,14 @@ export interface MotivoVale {
 }
 
 /**
- * Vale o adelanto.
- *
- * `esAdelanto` solo cambia el nombre del descuento en el recibo («ADELANTO DE
- * SUELDO» o «VALE»); el descuento es el mismo. Lo pedido desde la app va
- * siempre como adelanto.
+ * Vale. La app no distingue adelantos: el central marca como adelanto todo
+ * lo pedido desde acá, y eso solo cambia el nombre del descuento en el recibo.
  */
 export interface Vale {
   id?: number;
   monto?: number;
   fecha?: string;
   estado?: ValeEstado;
-  esAdelanto?: boolean;
   motivo?: MotivoVale;
   funcionario?: Funcionario;
 }

@@ -211,7 +211,13 @@ export function telefonoValido(texto: string): boolean {
     mat-form-field { width: 100%; }
     .grupo { display: flex; flex-direction: column; gap: var(--sp-3); }
     .titulo { margin: 0; font-weight: var(--fw-medium); }
-    .foto { width: min(50%, calc(var(--sp-12) * 3)); align-self: center; border-radius: var(--radius-md); }
+    .foto {
+      width: calc(var(--sp-12) * 3);
+      aspect-ratio: 1;
+      object-fit: cover;
+      align-self: center;
+      border-radius: var(--radius-full);
+    }
     .ayuda { margin: 0; color: var(--text-soft); font-size: var(--fs-label); }
     .aviso { margin: 0; color: var(--warn); font-size: var(--fs-label); }
   `,

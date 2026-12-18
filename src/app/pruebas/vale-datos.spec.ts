@@ -17,7 +17,12 @@ import {
   DatosDialogData,
   telefonoValido,
 } from '../pages/mi-trabajo/datos-dialog.component';
-import { nombreCorto, puntoDeEnlace } from '../pages/mi-trabajo/mapa-casa-dialog.component';
+import {
+  MapaCasaDialogComponent,
+  nombreCorto,
+  PAUSA_AL_ESCRIBIR_MS,
+  puntoDeEnlace,
+} from '../pages/mi-trabajo/mapa-casa-dialog.component';
 import { AvisoDatosComponent } from '../pages/inicio/aviso-datos.component';
 import { MiTrabajoPage } from '../pages/mi-trabajo/mi-trabajo.page';
 import { RrhhService } from '../pages/mi-trabajo/rrhh.service';
@@ -223,6 +228,49 @@ describe('Formulario de datos', () => {
     expect(f.componentInstance.valido()).toBe(false);
     f.componentInstance.email.set('ana@correo.com');
     expect(f.componentInstance.cambios()).toEqual({ email: 'ana@correo.com' });
+  });
+});
+
+describe('Buscador del mapa', () => {
+  it('busca solo después de una pausa al escribir, y no repite la misma búsqueda', async () => {
+    vi.useFakeTimers();
+    const fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => [{ lat: '-24.06', lon: '-54.30', display_name: 'Barrio San Pedro, Salto del Guairá, Canindeyú' }],
+    });
+    vi.stubGlobal('fetch', fetch);
+    try {
+      TestBed.configureTestingModule({
+        providers: [
+          { provide: MAT_DIALOG_DATA, useValue: { inicio: null } },
+          { provide: MatDialogRef, useValue: { close: vi.fn() } },
+        ],
+      });
+      // Sin detectChanges: no monta Leaflet, que no hace falta para buscar.
+      const c = TestBed.createComponent(MapaCasaDialogComponent).componentInstance;
+
+      c.escribir('Sa');
+      c.escribir('San Pe');
+      c.escribir('San Pedro');
+      await vi.advanceTimersByTimeAsync(PAUSA_AL_ESCRIBIR_MS - 100);
+      expect(fetch).not.toHaveBeenCalled();
+
+      await vi.advanceTimersByTimeAsync(200);
+      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(String(fetch.mock.calls[0][0])).toContain('q=San+Pedro');
+      expect(c.resultados()[0].nombre).toBe('Barrio San Pedro, Salto del Guairá, Canindeyú');
+
+      c.escribir('San Pedro ');
+      await vi.advanceTimersByTimeAsync(PAUSA_AL_ESCRIBIR_MS + 100);
+      expect(fetch).toHaveBeenCalledTimes(1);
+
+      c.escribir('Sa');
+      await vi.advanceTimersByTimeAsync(PAUSA_AL_ESCRIBIR_MS + 100);
+      expect(fetch).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
   });
 });
 

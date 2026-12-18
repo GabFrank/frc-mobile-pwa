@@ -6,6 +6,7 @@ import { ActualizacionService } from 'src/app/core/actualizacion/actualizacion.s
 import { InstalacionService } from 'src/app/core/actualizacion/instalacion.service';
 import { PushService } from 'src/app/core/notificaciones/push.service';
 import { AuthService } from 'src/app/core/auth/auth.service';
+import { FOTO_VISIBLE_KEY, guardarBandera, leerBandera } from 'src/app/core/auth/auth.tokens';
 import { SesionDispositivoService } from 'src/app/core/auth/sesion-dispositivo.service';
 import { ServerConfigService } from 'src/app/core/config/server-config.service';
 import { Tema, TemaService } from 'src/app/core/tema/tema.service';
@@ -15,6 +16,7 @@ import { faltantesLegibles, MisDatos } from 'src/app/domains/rrhh/rrhh.model';
 import { fechaLegible } from 'src/app/generic/utils/dateUtils';
 import { DatosDialogComponent, DatosDialogData } from 'src/app/pages/mi-trabajo/datos-dialog.component';
 import { RrhhService } from 'src/app/pages/mi-trabajo/rrhh.service';
+import { IconoComponent } from 'src/app/shared/icono/icono.component';
 import { DatoComponent } from 'src/app/shared/layout/dato.component';
 import { PaginaComponent } from 'src/app/shared/layout/pagina.component';
 import { SeccionComponent } from 'src/app/shared/layout/seccion.component';
@@ -29,6 +31,7 @@ import { OpcionSeleccion, SelectorComponent } from 'src/app/shared/selector/sele
     DatoComponent,
     SelectorComponent,
     MatButtonModule,
+    IconoComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -54,7 +57,15 @@ import { OpcionSeleccion, SelectorComponent } from 'src/app/shared/selector/sele
               <button matButton="filled" (click)="editarDatos(d)">Completar mis datos</button>
             }
             @if (foto(); as f) {
-              <img class="foto" [src]="f" alt="Tu foto de perfil" />
+              <div class="foto-fila">
+                @if (fotoVisible()) {
+                  <img class="foto" [src]="f" alt="Tu foto de perfil" />
+                }
+                <button matButton type="button" [attr.aria-pressed]="fotoVisible()" (click)="alternarFoto()">
+                  <frc-icono [nombre]="fotoVisible() ? 'ocultar' : 'ver'" [tamano]="20" />
+                  {{ fotoVisible() ? 'Ocultar foto' : 'Ver mi foto' }}
+                </button>
+              </div>
             }
           }
           <frc-dato etiqueta="Documento" [valor]="misDatos()?.documento || p.documento || '—'" />
@@ -197,8 +208,14 @@ import { OpcionSeleccion, SelectorComponent } from 'src/app/shared/selector/sele
     .estado-ok { font-size: var(--fs-label); color: var(--ok); }
     .estado-nota { font-size: var(--fs-caption); color: var(--text-mute); text-align: right; }
     .aviso-datos { margin: 0; color: var(--warn); }
-    /* Tamaño de foto carnet: en pantalla ancha el 40% sería enorme. */
-    .foto { width: min(40%, calc(var(--sp-12) * 3)); align-self: center; border-radius: var(--radius-md); }
+    .foto-fila { display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); }
+    /* Círculo recortado al centro: la cámara entrega 3:4. */
+    .foto {
+      width: calc(var(--sp-12) * 3);
+      aspect-ratio: 1;
+      object-fit: cover;
+      border-radius: var(--radius-full);
+    }
   `,
 })
 export class CuentaPage {
@@ -237,6 +254,7 @@ export class CuentaPage {
   readonly misDatos = signal<MisDatos | null>(null);
   /** Data URI de la foto de perfil, si tiene. */
   readonly foto = signal<string | null>(null);
+  readonly fotoVisible = signal(leerBandera(FOTO_VISIBLE_KEY));
   /** Lo que falta para pedir vales, para leer; vacío si está todo. */
   readonly faltan = computed(() => faltantesLegibles(this.misDatos()?.faltantes ?? []));
 
@@ -252,6 +270,12 @@ export class CuentaPage {
     if (d.tieneFoto && !this.foto()) {
       this.rrhh.miFoto().subscribe({ next: (f) => this.foto.set(f), error: () => undefined });
     }
+  }
+
+  alternarFoto(): void {
+    const nuevo = !this.fotoVisible();
+    this.fotoVisible.set(nuevo);
+    guardarBandera(FOTO_VISIBLE_KEY, nuevo);
   }
 
   async editarDatos(datos: MisDatos): Promise<void> {

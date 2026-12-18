@@ -37,6 +37,8 @@ const PARAGUAY: Punto = { latitud: -23.44, longitud: -58.44 };
 const NOMINATIM = 'https://nominatim.openstreetmap.org/search';
 /** La política de uso de Nominatim pide una búsqueda por segundo como máximo. */
 const ESPERA_ENTRE_BUSQUEDAS_MS = 1100;
+/** Busca sola cuando se deja de escribir este tiempo: no hace falta el botón del teclado. */
+export const PAUSA_AL_ESCRIBIR_MS = 2000;
 
 /** Las coordenadas del enlace que arma el central (`…/maps?q=lat,lng`), o null. */
 export function puntoDeEnlace(url: string | null | undefined): Punto | null {
@@ -63,11 +65,11 @@ export function nombreCorto(nombreCompleto: string): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="pantalla">
-      <form class="buscador" role="search" (submit)="buscar($event)">
+      <form class="buscador" role="search" (submit)="$event.preventDefault(); buscarYa()">
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Buscar barrio, calle o lugar</mat-label>
           <input matInput autocomplete="off" enterkeyhint="search"
-            [value]="texto()" (input)="texto.set($any($event.target).value)" />
+            [value]="texto()" (input)="escribir($any($event.target).value)" />
         </mat-form-field>
         <button matIconButton type="submit" aria-label="Buscar"
           [disabled]="texto().trim().length < 3 || buscando()">
@@ -164,10 +166,16 @@ export class MapaCasaDialogComponent {
 
   private mapa: Leaflet.Map | null = null;
   private ultimaBusqueda = 0;
+  /** El último texto buscado: no se repite la misma búsqueda. */
+  private buscado = '';
+  private pausa: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
     afterNextRender(() => void this.montar());
-    inject(DestroyRef).onDestroy(() => this.mapa?.remove());
+    inject(DestroyRef).onDestroy(() => {
+      clearTimeout(this.pausa);
+      this.mapa?.remove();
+    });
   }
 
   private async montar(): Promise<void> {
@@ -197,12 +205,25 @@ export class MapaCasaDialogComponent {
     }
   }
 
-  async buscar(evento: Event): Promise<void> {
-    evento.preventDefault();
+  escribir(valor: string): void {
+    this.texto.set(valor);
+    clearTimeout(this.pausa);
+    this.pausa = setTimeout(() => void this.buscar(), PAUSA_AL_ESCRIBIR_MS);
+  }
+
+  /** Enter o la lupa: sin esperar la pausa. */
+  buscarYa(): void {
+    clearTimeout(this.pausa);
+    this.buscado = '';
+    void this.buscar();
+  }
+
+  async buscar(): Promise<void> {
     const q = this.texto().trim();
-    if (q.length < 3 || this.buscando()) {
+    if (q.length < 3 || this.buscando() || q === this.buscado) {
       return;
     }
+    this.buscado = q;
     const espera = this.ultimaBusqueda + ESPERA_ENTRE_BUSQUEDAS_MS - Date.now();
     if (espera > 0) {
       await new Promise((r) => setTimeout(r, espera));
@@ -239,10 +260,15 @@ export class MapaCasaDialogComponent {
         this.aviso.set('No encontramos ese lugar. Probá con el barrio o la ciudad, o mové el mapa a mano.');
       }
     } catch {
+      this.buscado = '';
       this.resultados.set([]);
       this.aviso.set('No se pudo buscar. Mové el mapa a mano hasta tu casa.');
     } finally {
       this.buscando.set(false);
+      // Si siguió escribiendo mientras buscaba, busca lo nuevo.
+      if (this.texto().trim() !== q) {
+        void this.buscar();
+      }
     }
   }
 

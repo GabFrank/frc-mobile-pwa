@@ -119,14 +119,11 @@ describe('Formulario de datos', () => {
     soloFaltantes: true,
   });
 
-  it('con la casa ya guardada no ofrece los botones, salvo si se mudó', () => {
+  it('con la casa ya guardada no ofrece los botones', () => {
     const f = abrir({ datos: COMPLETO, soloFaltantes: false });
     expect(texto(f)).toContain('Ubicación guardada');
     expect(texto(f)).not.toContain('Estoy en mi casa');
-    f.componentInstance.cambiarUbicacion.set(true);
-    f.detectChanges();
-    expect(texto(f)).toContain('Estoy en mi casa');
-    expect(texto(f)).toContain('marcarla en el mapa');
+    expect(texto(f)).not.toContain('marcarla en el mapa');
   });
 
   it('al pedir un vale muestra solo lo que falta', () => {

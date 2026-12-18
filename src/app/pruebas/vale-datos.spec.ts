@@ -10,6 +10,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from '../core/auth/auth.service';
 import { GeoService } from '../core/dispositivo/geo.service';
 import { DialogoService } from '../core/ui/dialogo.service';
+import { NotificacionService } from '../core/ui/notificacion.service';
 import { type DatoPersonal, faltantesLegibles, type MisDatos } from '../domains/rrhh/rrhh.model';
 import { ShellComponent } from '../shell/shell.component';
 import { APOLLO_DE_PRUEBA } from './apollo-de-prueba';
@@ -80,12 +81,14 @@ describe('Formulario de datos', () => {
   let geo: { posicionActual: ReturnType<typeof vi.fn> };
   let ref: { close: ReturnType<typeof vi.fn>; disableClose?: boolean };
   let dialog: { open: ReturnType<typeof vi.fn> };
+  let notificacion: { ok: ReturnType<typeof vi.fn> };
 
   const abrir = (data: DatosDialogData) => {
     rrhh = { guardarMisDatos: vi.fn(() => of(COMPLETO)), ciudades: vi.fn(() => of([])) };
     geo = { posicionActual: vi.fn(async () => null) };
     ref = { close: vi.fn() };
     dialog = { open: vi.fn(() => ({ afterClosed: () => of(undefined) })) };
+    notificacion = { ok: vi.fn() };
     TestBed.configureTestingModule({
       providers: [
         { provide: MAT_DIALOG_DATA, useValue: data },
@@ -94,6 +97,7 @@ describe('Formulario de datos', () => {
         { provide: GeoService, useValue: geo },
         { provide: AuthService, useValue: { sucursal: signal({ localizacion: '-24.1,-54.2' }) } },
         { provide: MatDialog, useValue: dialog },
+        { provide: NotificacionService, useValue: notificacion },
       ],
     });
     const f = TestBed.createComponent(DatosDialogComponent);
@@ -128,10 +132,9 @@ describe('Formulario de datos', () => {
     geo.posicionActual.mockResolvedValue({ latitud: -24.06, longitud: -54.3, precision: 9, lecturas: 2 });
     await f.componentInstance.usarGps();
     f.detectChanges();
-    // Avisa a la vista que se tomó y que todavía falta Guardar.
-    const estado = (f.nativeElement as HTMLElement).querySelector('.estado.t-ok');
-    expect(estado?.textContent).toContain('Ubicación tomada con el GPS (±9 m)');
-    expect(estado?.textContent).toContain('tocá Guardar para terminar');
+    // Tomada bien: snack, y nada pendiente dentro del diálogo.
+    expect(notificacion.ok).toHaveBeenCalledWith('Ubicación detectada correctamente');
+    expect((f.nativeElement as HTMLElement).querySelector('.estado')).toBeNull();
     f.componentInstance.guardar();
     expect(rrhh.guardarMisDatos).toHaveBeenCalledWith({
       latitud: -24.06,

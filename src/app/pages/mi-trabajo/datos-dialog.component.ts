@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
 import {
@@ -14,6 +14,7 @@ import { MatInputModule } from '@angular/material/input';
 import { firstValueFrom } from 'rxjs';
 
 import { AuthService } from 'src/app/core/auth/auth.service';
+import { NotificacionService } from 'src/app/core/ui/notificacion.service';
 import { IconoComponent } from 'src/app/shared/icono/icono.component';
 import { GeoService } from 'src/app/core/dispositivo/geo.service';
 import { fotoADataUri } from 'src/app/core/dispositivo/imagen';
@@ -183,14 +184,9 @@ export function telefonoValido(texto: string): boolean {
             No estoy en mi casa: marcarla en el mapa
           </button>
           @if (avisoUbicacion(); as aviso) {
-            <div #estadoUbicacion [class]="'estado t-' + aviso.tono" role="status">
-              <frc-icono [nombre]="aviso.tono === 'ok' ? 'check' : aviso.tono === 'error' ? 'alerta' : 'reloj'" [tamano]="20" />
-              <div>
-                <p class="estado-titulo">{{ aviso.texto }}</p>
-                @if (aviso.tono === 'ok') {
-                  <p class="estado-detalle">Todavía no está guardada: tocá <strong>Guardar</strong> para terminar.</p>
-                }
-              </div>
+            <div [class]="'estado t-' + aviso.tono" role="status">
+              <frc-icono [nombre]="aviso.tono === 'error' ? 'alerta' : 'reloj'" [tamano]="20" />
+              <p>{{ aviso.texto }}</p>
             </div>
           }
           @if (mapa(); as url) {
@@ -239,8 +235,6 @@ export function telefonoValido(texto: string): boolean {
       font-size: var(--fs-label);
     }
     .estado p { margin: 0; color: var(--text); }
-    .estado-titulo { font-weight: var(--fw-bold); }
-    .estado.t-ok { color: var(--ok); background: var(--ok-bg); }
     .estado.t-error { color: var(--warn); background: var(--warn-bg); }
     .estado.t-info { color: var(--info); background: var(--info-bg); }
     .aviso { margin: 0; color: var(--warn); font-size: var(--fs-label); }
@@ -252,6 +246,7 @@ export class DatosDialogComponent {
     inject<MatDialogRef<DatosDialogComponent, MisDatos | undefined>>(MatDialogRef);
   private readonly rrhh = inject(RrhhService);
   private readonly geo = inject(GeoService);
+  private readonly notificacion = inject(NotificacionService);
   private readonly dialog = inject(MatDialog);
   private readonly auth = inject(AuthService);
 
@@ -278,9 +273,8 @@ export class DatosDialogComponent {
 
   readonly procesandoFoto = signal(false);
   readonly buscando = signal(false);
-  /** Qué pasó con la ubicación: ok = tomada (falta Guardar), info = buscando, error = no se pudo. */
-  readonly avisoUbicacion = signal<{ texto: string; tono: 'ok' | 'info' | 'error' } | null>(null);
-  private readonly estadoUbicacion = viewChild<ElementRef<HTMLElement>>('estadoUbicacion');
+  /** Mientras se busca o si falla; tomada bien se avisa con un snack. */
+  readonly avisoUbicacion = signal<{ texto: string; tono: 'info' | 'error' } | null>(null);
   readonly guardando = signal(false);
 
   private esperaCiudad: ReturnType<typeof setTimeout> | undefined;
@@ -405,16 +399,15 @@ export class DatosDialogComponent {
     this.buscando.set(false);
     if (p) {
       this.ubicacion.set({ latitud: p.latitud, longitud: p.longitud, origen: 'GPS', precision: p.precision });
-      this.avisoTomada(`Ubicación tomada con el GPS (±${Math.round(p.precision)} m)`);
+      this.avisoTomada('Ubicación detectada correctamente');
     } else if (this.avisoUbicacion()?.tono !== 'error') {
       this.avisoUbicacion.set({ texto: 'No se pudo obtener la ubicación. Revisá el permiso.', tono: 'error' });
     }
   }
 
-  /** Verde y a la vista: en el teléfono el aviso puede quedar abajo del todo. */
   private avisoTomada(texto: string): void {
-    this.avisoUbicacion.set({ texto, tono: 'ok' });
-    setTimeout(() => this.estadoUbicacion()?.nativeElement.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }));
+    this.avisoUbicacion.set(null);
+    this.notificacion.ok(texto);
   }
 
   async marcarEnMapa(): Promise<void> {
@@ -437,7 +430,7 @@ export class DatosDialogComponent {
     const punto = await firstValueFrom(ref.afterClosed());
     if (punto) {
       this.ubicacion.set({ ...punto, origen: 'MAPA' });
-      this.avisoTomada('Ubicación marcada en el mapa');
+      this.avisoTomada('Ubicación marcada correctamente');
     }
   }
 

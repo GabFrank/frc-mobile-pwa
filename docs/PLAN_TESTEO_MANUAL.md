@@ -687,9 +687,9 @@ emergencia, foto de perfil y ubicación; el correo es opcional.
 2. Repetir con el permiso negado
 3. Repetir lejos de una ventana, con el GPS marcando más de 80 m
 
-**Esperado:** 1, mientras busca muestra un recuadro con el avance; al tomarla,
-un recuadro verde «Ubicación tomada con el GPS (±N m)» que avisa que falta
-tocar **Guardar** (queda a la vista), y **Ver en el mapa** abre el punto.
+**Esperado:** 1, mientras busca muestra un recuadro con el avance (aunque
+tardes en aceptar el permiso, no se agota); al tomarla, un snack **Ubicación
+detectada correctamente**, y **Ver en el mapa** abre el punto.
 2, dice que revises el permiso y ofrece marcarla en el mapa. 3, el central la
 rechaza y pide esperar unos segundos o acercarse a una ventana.
 
@@ -732,7 +732,7 @@ el teléfono (si ya moviste el mapa, no salta). Sin permiso de ubicación avisa
 que escribas el barrio arriba. Los
 resultados aparecen solos un par de segundos después de dejar de escribir. Lejos
 (zoom bajo) **Esta es mi casa** está deshabilitado y pide acercar. El aviso
-dice **Ubicación marcada en el mapa. Revisala antes de guardar.**, y el legajo
+sale el snack **Ubicación marcada correctamente**, y el legajo
 del escritorio dice **Marcada a mano en el mapa** con la fecha.
 
 ---

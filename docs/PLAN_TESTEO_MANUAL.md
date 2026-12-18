@@ -711,10 +711,11 @@ guardar. Con un usuario que no es funcionario el botón no aparece.
 2. Tocar **Completar mis datos**
 3. Completar todo (foto con la cámara frontal, ciudad desde la lista) y guardar
 
-**Esperado:** 1, la tarjeta **Completá tus datos** dice qué falta. 2, lleva a
+**Esperado:** 1, la tarjeta **Completá tus datos**, en amarillo de alerta, dice
+qué falta, y **Cuenta** (barra de abajo o riel) lleva un punto rojo. 2, lleva a
 Mi cuenta, con el mismo aviso y el botón. 3, la foto se ve redonda en Mi
 cuenta y en el legajo del escritorio, y **Ocultar foto** la esconde hasta
-tocar **Ver mi foto** (sigue así al recargar, no después de cerrar sesión); la tarjeta de Inicio desaparece. Contra
+tocar **Ver mi foto** (sigue así al recargar, no después de cerrar sesión); la tarjeta de Inicio y el punto de Cuenta desaparecen apenas se guarda. Contra
 un central sin estos datos la tarjeta no aparece.
 
 ### 8.11 · Marcar la casa en el mapa

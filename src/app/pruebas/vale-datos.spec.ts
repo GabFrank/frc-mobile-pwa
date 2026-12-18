@@ -10,7 +10,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from '../core/auth/auth.service';
 import { GeoService } from '../core/dispositivo/geo.service';
 import { DialogoService } from '../core/ui/dialogo.service';
-import { faltantesLegibles, type MisDatos } from '../domains/rrhh/rrhh.model';
+import { type DatoPersonal, faltantesLegibles, type MisDatos } from '../domains/rrhh/rrhh.model';
+import { ShellComponent } from '../shell/shell.component';
+import { APOLLO_DE_PRUEBA } from './apollo-de-prueba';
 import { Usuario } from '../domains/personas/usuario.model';
 import {
   DatosDialogComponent,
@@ -275,25 +277,52 @@ describe('Buscador del mapa', () => {
 });
 
 describe('Aviso de datos en Inicio', () => {
-  const montar = (respuesta: Observable<MisDatos>) => {
+  const montar = (faltantes: DatoPersonal[]) => {
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: RrhhService, useValue: { misDatos: vi.fn(() => respuesta) } }],
+      providers: [provideRouter([]), { provide: RrhhService, useValue: { faltantes: signal(faltantes) } }],
     });
     const f = TestBed.createComponent(AvisoDatosComponent);
     f.detectChanges();
-    return (f.nativeElement as HTMLElement).textContent ?? '';
+    return f.nativeElement as HTMLElement;
   };
 
-  it('invita a completar lo que falta', () => {
-    expect(montar(of({ ...COMPLETO, faltantes: ['FOTO_PERFIL', 'UBICACION'] }))).toContain(
-      'te falta cargar foto de perfil y ubicación de tu casa',
-    );
+  it('invita a completar lo que falta, como alerta', () => {
+    const el = montar(['FOTO_PERFIL', 'UBICACION']);
+    expect(el.textContent).toContain('te falta cargar foto de perfil y ubicación de tu casa');
+    expect(el.querySelector('.alerta')).not.toBeNull();
   });
 
-  it('con todo completo, o si la consulta falla, no muestra nada', () => {
-    expect(montar(of(COMPLETO)).trim()).toBe('');
-    TestBed.resetTestingModule();
-    expect(montar(throwError(() => new Error('no es funcionario'))).trim()).toBe('');
+  it('con todo completo, o sin datos del legajo, no muestra nada', () => {
+    expect(montar([]).textContent?.trim()).toBe('');
+  });
+});
+
+describe('Punto de aviso en Cuenta', () => {
+  it('aparece mientras falten datos y se va al completarlos', async () => {
+    const faltantes = signal<DatoPersonal[]>(['UBICACION']);
+    const refrescarFaltantes = vi.fn();
+    TestBed.configureTestingModule({
+      imports: APOLLO_DE_PRUEBA,
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        { provide: RrhhService, useValue: { faltantes, refrescarFaltantes } },
+      ],
+    });
+    const f = TestBed.createComponent(ShellComponent);
+    f.detectChanges();
+    const cuenta = () =>
+      [...(f.nativeElement as HTMLElement).querySelectorAll('a.destino')].find((a) => a.textContent?.includes('Cuenta'))!;
+
+    expect(refrescarFaltantes).toHaveBeenCalledTimes(1);
+    expect(cuenta().querySelector('.punto')).not.toBeNull();
+    expect(cuenta().getAttribute('aria-label')).toBe('Cuenta, datos por completar');
+
+    faltantes.set([]);
+    f.detectChanges();
+    expect(cuenta().querySelector('.punto')).toBeNull();
+    expect(cuenta().getAttribute('aria-label')).toBeNull();
   });
 });
 

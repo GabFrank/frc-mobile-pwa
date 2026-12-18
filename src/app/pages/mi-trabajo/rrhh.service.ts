@@ -1,8 +1,9 @@
-import { inject, Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { inject, Injectable, signal } from '@angular/core';
+import { Observable, tap } from 'rxjs';
 
 import { DatosService } from 'src/app/core/graphql/datos.service';
 import {
+  DatoPersonal,
   Jornada,
   MisDatos,
   MisDatosInput,
@@ -117,15 +118,28 @@ export class RrhhService {
    * esperable: tampoco muestra la barra de carga, porque es de fondo.
    */
   misDatos(avisar = true): Observable<MisDatos> {
-    return this.datos.consultar<MisDatos>(this.misDatosGQL, {}, { notificarError: avisar, mostrarCarga: avisar });
+    return this.datos
+      .consultar<MisDatos>(this.misDatosGQL, {}, { notificarError: avisar, mostrarCarga: avisar })
+      .pipe(tap((d) => this._faltantes.set(d?.faltantes ?? [])));
   }
 
   guardarMisDatos(input: MisDatosInput): Observable<MisDatos> {
-    return this.datos.mutar<MisDatos>(
-      this.guardarMisDatosGQL,
-      { input },
-      { mensajeExito: 'Datos guardados' },
-    );
+    return this.datos
+      .mutar<MisDatos>(this.guardarMisDatosGQL, { input }, { mensajeExito: 'Datos guardados' })
+      .pipe(tap((d) => this._faltantes.set(d?.faltantes ?? [])));
+  }
+
+  /**
+   * Lo que le falta cargar a quien está en sesión, según la última consulta o
+   * guardado. Lo leen la tarjeta de Inicio y el punto de Cuenta.
+   */
+  private readonly _faltantes = signal<DatoPersonal[]>([]);
+  readonly faltantes = this._faltantes.asReadonly();
+
+  /** Al entrar con sesión. Vacía antes de preguntar: no hereda lo del usuario anterior. */
+  refrescarFaltantes(): void {
+    this._faltantes.set([]);
+    this.misDatos(false).subscribe({ error: () => undefined });
   }
 
   /** Data URI, o `null` sin foto. */

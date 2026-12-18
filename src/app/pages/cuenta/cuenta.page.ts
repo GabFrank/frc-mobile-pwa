@@ -62,8 +62,10 @@ import { OpcionSeleccion, SelectorComponent } from 'src/app/shared/selector/sele
                   <img class="foto" [src]="f" alt="Tu foto de perfil" />
                 }
                 <button matButton type="button" [attr.aria-pressed]="fotoVisible()" (click)="alternarFoto()">
-                  <frc-icono [nombre]="fotoVisible() ? 'ocultar' : 'ver'" [tamano]="20" />
-                  {{ fotoVisible() ? 'Ocultar foto' : 'Ver mi foto' }}
+                  <span class="con-icono">
+                    <frc-icono [nombre]="fotoVisible() ? 'ocultar' : 'ver'" [tamano]="20" />
+                    {{ fotoVisible() ? 'Ocultar foto' : 'Ver mi foto' }}
+                  </span>
                 </button>
               </div>
             }
@@ -208,6 +210,8 @@ import { OpcionSeleccion, SelectorComponent } from 'src/app/shared/selector/sele
     .estado-ok { font-size: var(--fs-label); color: var(--ok); }
     .estado-nota { font-size: var(--fs-caption); color: var(--text-mute); text-align: right; }
     .aviso-datos { margin: 0; color: var(--warn); }
+    /* Sin esto el ícono se apoya en la línea base del texto y queda más arriba. */
+    .con-icono { display: inline-flex; align-items: center; gap: var(--sp-1); }
     .foto-fila { display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); }
     /* Círculo recortado al centro: la cámara entrega 3:4. */
     .foto {

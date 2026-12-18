@@ -127,6 +127,11 @@ describe('Formulario de datos', () => {
     const f = abrir(falta('UBICACION'));
     geo.posicionActual.mockResolvedValue({ latitud: -24.06, longitud: -54.3, precision: 9, lecturas: 2 });
     await f.componentInstance.usarGps();
+    f.detectChanges();
+    // Avisa a la vista que se tomó y que todavía falta Guardar.
+    const estado = (f.nativeElement as HTMLElement).querySelector('.estado.t-ok');
+    expect(estado?.textContent).toContain('Ubicación tomada con el GPS (±9 m)');
+    expect(estado?.textContent).toContain('tocá Guardar para terminar');
     f.componentInstance.guardar();
     expect(rrhh.guardarMisDatos).toHaveBeenCalledWith({
       latitud: -24.06,
@@ -140,6 +145,10 @@ describe('Formulario de datos', () => {
     const f = abrir(falta('UBICACION'));
     await f.componentInstance.usarGps();
     expect(f.componentInstance.valido()).toBe(false);
+    f.detectChanges();
+    expect((f.nativeElement as HTMLElement).querySelector('.estado.t-error')?.textContent).toContain(
+      'No se pudo obtener la ubicación',
+    );
     dialog.open.mockReturnValue({ afterClosed: () => of({ latitud: -24.07, longitud: -54.31 }) });
     await f.componentInstance.marcarEnMapa();
     // Sin casa cargada: arranca en la sucursal y se acerca solo a donde está el teléfono.

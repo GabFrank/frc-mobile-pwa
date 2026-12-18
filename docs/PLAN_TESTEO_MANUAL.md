@@ -687,7 +687,9 @@ emergencia, foto de perfil y ubicación; el correo es opcional.
 2. Repetir con el permiso negado
 3. Repetir lejos de una ventana, con el GPS marcando más de 80 m
 
-**Esperado:** 1, dice la precisión (±N m) y **Ver en el mapa** abre el punto.
+**Esperado:** 1, mientras busca muestra un recuadro con el avance; al tomarla,
+un recuadro verde «Ubicación tomada con el GPS (±N m)» que avisa que falta
+tocar **Guardar** (queda a la vista), y **Ver en el mapa** abre el punto.
 2, dice que revises el permiso y ofrece marcarla en el mapa. 3, el central la
 rechaza y pide esperar unos segundos o acercarse a una ventana.
 

@@ -81,10 +81,11 @@ describe('Formulario de datos', () => {
   let geo: { posicionActual: ReturnType<typeof vi.fn> };
   let ref: { close: ReturnType<typeof vi.fn>; disableClose?: boolean };
   let dialog: { open: ReturnType<typeof vi.fn> };
+  let rrhhCiudades: { id: string; descripcion: string }[] = [];
   let notificacion: { ok: ReturnType<typeof vi.fn> };
 
   const abrir = (data: DatosDialogData) => {
-    rrhh = { guardarMisDatos: vi.fn(() => of(COMPLETO)), ciudades: vi.fn(() => of([])) };
+    rrhh = { guardarMisDatos: vi.fn(() => of(COMPLETO)), ciudades: vi.fn(() => of(rrhhCiudades)) };
     geo = { posicionActual: vi.fn(async () => null) };
     ref = { close: vi.fn() };
     dialog = { open: vi.fn(() => ({ afterClosed: () => of(undefined) })) };
@@ -116,6 +117,16 @@ describe('Formulario de datos', () => {
       faltantes,
     },
     soloFaltantes: true,
+  });
+
+  it('con la casa ya guardada no ofrece los botones, salvo si se mudó', () => {
+    const f = abrir({ datos: COMPLETO, soloFaltantes: false });
+    expect(texto(f)).toContain('Ubicación guardada');
+    expect(texto(f)).not.toContain('Estoy en mi casa');
+    f.componentInstance.cambiarUbicacion.set(true);
+    f.detectChanges();
+    expect(texto(f)).toContain('Estoy en mi casa');
+    expect(texto(f)).toContain('marcarla en el mapa');
   });
 
   it('al pedir un vale muestra solo lo que falta', () => {
@@ -200,11 +211,19 @@ describe('Formulario de datos', () => {
     });
   });
 
-  it('escribir en la ciudad suelta la elegida', () => {
+  it('la ciudad se elige de una lista, sin escribir', () => {
+    rrhhCiudades = [
+      { id: '3', descripcion: 'KATUETE' },
+      { id: '1', descripcion: 'SALTO DEL GUAIRA' },
+    ];
     const f = abrir(falta('CIUDAD'));
-    f.componentInstance.ciudad.set({ id: 9 });
-    f.componentInstance.escribirCiudad({ target: { value: 'K' } } as unknown as Event);
-    expect(f.componentInstance.ciudad()).toBeNull();
+    expect(rrhh.ciudades).toHaveBeenCalledWith('');
+    expect(f.componentInstance.opcionesCiudad().map((o) => o.texto)).toEqual(['KATUETE', 'SALTO DEL GUAIRA']);
+    expect(f.componentInstance.valido()).toBe(false);
+    f.componentInstance.elegirCiudad('1');
+    expect(f.componentInstance.valido()).toBe(true);
+    expect(f.componentInstance.cambios()).toEqual({ ciudadId: '1' });
+    rrhhCiudades = [];
   });
 
   it('un dato que esta versión no conoce no traba el guardado', () => {

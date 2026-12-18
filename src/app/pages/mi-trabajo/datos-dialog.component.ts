@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
 import {
   MAT_DIALOG_DATA,
@@ -79,7 +78,6 @@ export function telefonoValido(texto: string): boolean {
     MatFormFieldModule,
     MatInputModule,
     MatButtonModule,
-    MatAutocompleteModule,
     CampoFechaComponent,
     SelectorComponent,
   ],
@@ -143,17 +141,13 @@ export function telefonoValido(texto: string): boolean {
         </mat-form-field>
       }
       @if (muestra('CIUDAD')) {
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <mat-label>Ciudad</mat-label>
-          <input matInput autocomplete="off" [value]="textoCiudadInicial"
-            [matAutocomplete]="ciudades" (input)="escribirCiudad($event)" />
-          <mat-autocomplete #ciudades [displayWith]="nombreCiudad" (optionSelected)="ciudad.set($event.option.value)">
-            @for (c of opcionesCiudad(); track c.id) {
-              <mat-option [value]="c">{{ c.descripcion }}</mat-option>
-            }
-          </mat-autocomplete>
-          <mat-hint>{{ ciudad() ? '' : 'Escribí y elegí tu ciudad de la lista' }}</mat-hint>
-        </mat-form-field>
+        <!-- Lista para tocar, sin teclado: el autocompletado de Chrome llenaba un
+             texto libre («Saltos Del Guairá») que no era ninguna ciudad. -->
+        <frc-selector etiqueta="Ciudad" [opciones]="opcionesCiudad()"
+          [valor]="ciudad()?.id ?? null" (valorChange)="elegirCiudad($event)" />
+        @if (errorCiudades()) {
+          <p class="aviso">No se pudieron cargar las ciudades. Cerrá y volvé a abrir.</p>
+        }
       }
       @if (muestra('EMERGENCIA_NOMBRE') || muestra('EMERGENCIA_TELEFONO')) {
         <section class="grupo" aria-label="Contacto de emergencia">
@@ -177,12 +171,17 @@ export function telefonoValido(texto: string): boolean {
       @if (muestra('UBICACION')) {
         <section class="grupo" aria-label="Ubicación de tu casa">
           <p class="titulo">Ubicación de tu casa</p>
-          <button matButton="outlined" [disabled]="buscando()" (click)="usarGps()">
-            {{ buscando() ? 'Buscando…' : 'Estoy en mi casa: usar mi ubicación' }}
-          </button>
-          <button matButton="outlined" [disabled]="buscando()" (click)="marcarEnMapa()">
-            No estoy en mi casa: marcarla en el mapa
-          </button>
+          @if (ubicacionGuardada && !cambiarUbicacion()) {
+            <p class="guardada"><frc-icono nombre="check" [tamano]="20" /> Ubicación guardada</p>
+            <button matButton type="button" (click)="cambiarUbicacion.set(true)">Me mudé: cambiar la ubicación</button>
+          } @else {
+            <button matButton="outlined" [disabled]="buscando()" (click)="usarGps()">
+              {{ buscando() ? 'Buscando…' : 'Estoy en mi casa: usar mi ubicación' }}
+            </button>
+            <button matButton="outlined" [disabled]="buscando()" (click)="marcarEnMapa()">
+              No estoy en mi casa: marcarla en el mapa
+            </button>
+          }
           @if (avisoUbicacion(); as aviso) {
             <div [class]="'estado t-' + aviso.tono" role="status">
               <frc-icono [nombre]="aviso.tono === 'error' ? 'alerta' : 'reloj'" [tamano]="20" />
@@ -235,6 +234,14 @@ export function telefonoValido(texto: string): boolean {
       font-size: var(--fs-label);
     }
     .estado p { margin: 0; color: var(--text); }
+    .guardada {
+      display: flex;
+      align-items: center;
+      gap: var(--sp-2);
+      margin: 0;
+      color: var(--ok);
+      font-weight: var(--fw-bold);
+    }
     .estado.t-error { color: var(--warn); background: var(--warn-bg); }
     .estado.t-info { color: var(--info); background: var(--info-bg); }
     .aviso { margin: 0; color: var(--warn); font-size: var(--fs-label); }
@@ -257,14 +264,23 @@ export class DatosDialogComponent {
   ];
   /** Opcional y de la cuenta: solo desde Mi cuenta, y solo si todavía no tiene. */
   readonly muestraEmail = !this.data.soloFaltantes && !this.data.datos.email;
-  readonly textoCiudadInicial = this.data.datos.ciudad?.descripcion ?? '';
 
   readonly nacimiento = signal<string | null>(null);
   readonly telefono = signal('');
   readonly sexo = signal<string | null>(this.data.datos.sexo ?? null);
   readonly direccion = signal(this.data.datos.direccion ?? '');
   readonly ciudad = signal<Ciudad | null>(this.data.datos.ciudad ?? null);
-  readonly opcionesCiudad = signal<Ciudad[]>([]);
+  private readonly ciudades = signal<Ciudad[]>([]);
+  readonly errorCiudades = signal(false);
+  readonly opcionesCiudad = computed<OpcionSeleccion[]>(() => {
+    const lista = [...this.ciudades()];
+    // La ya cargada aparece aunque la lista no haya llegado.
+    const actual = this.data.datos.ciudad;
+    if (actual && !lista.some((c) => String(c.id) === String(actual.id))) lista.push(actual);
+    return lista
+      .map((c) => ({ valor: c.id, texto: c.descripcion ?? '' }))
+      .sort((a, b) => a.texto.localeCompare(b.texto, 'es'));
+  });
   readonly email = signal('');
   readonly emergenciaNombre = signal(this.data.datos.contactoEmergenciaNombre ?? '');
   readonly emergenciaTelefono = signal(this.data.datos.contactoEmergenciaTelefono ?? '');
@@ -276,9 +292,19 @@ export class DatosDialogComponent {
   /** Mientras se busca o si falla; tomada bien se avisa con un snack. */
   readonly avisoUbicacion = signal<{ texto: string; tono: 'info' | 'error' } | null>(null);
   readonly guardando = signal(false);
+  /** Ya tiene casa: se muestra como hecha y los botones solo si se mudó. */
+  readonly ubicacionGuardada = !!this.data.datos.ubicacionUrl;
+  readonly cambiarUbicacion = signal(false);
 
-  private esperaCiudad: ReturnType<typeof setTimeout> | undefined;
-  private busquedaCiudad = 0;
+  constructor() {
+    if (this.muestra('CIUDAD')) {
+      // Son pocas (6 en bodega, 5 en farmacia): se traen todas una vez.
+      this.rrhh.ciudades('').subscribe({
+        next: (lista) => this.ciudades.set(lista ?? []),
+        error: () => this.errorCiudades.set(true),
+      });
+    }
+  }
 
   /** Solo lo que cambió: lo ya cargado no se vuelve a mandar. */
   readonly cambios = computed<MisDatosInput>(() => {
@@ -351,29 +377,8 @@ export class DatosDialogComponent {
     return (evento.target as HTMLInputElement).value;
   }
 
-  nombreCiudad(c: Ciudad | null): string {
-    return c?.descripcion ?? '';
-  }
-
-  /** Escribir descarta la ciudad elegida: vale solo lo que se elige de la lista. */
-  escribirCiudad(evento: Event): void {
-    const texto = this.texto(evento).trim();
-    this.ciudad.set(null);
-    clearTimeout(this.esperaCiudad);
-    const esta = ++this.busquedaCiudad;
-    if (texto.length < 2) {
-      this.opcionesCiudad.set([]);
-      return;
-    }
-    this.esperaCiudad = setTimeout(() => {
-      this.rrhh.ciudades(texto).subscribe({
-        // Una respuesta vieja no pisa a la de lo último que se escribió.
-        next: (lista) => {
-          if (esta === this.busquedaCiudad) this.opcionesCiudad.set((lista ?? []).slice(0, 8));
-        },
-        error: () => undefined,
-      });
-    }, 300);
+  elegirCiudad(id: unknown): void {
+    this.ciudad.set(this.ciudades().find((c) => String(c.id) === String(id)) ?? null);
   }
 
   async elegirFoto(evento: Event): Promise<void> {

@@ -702,8 +702,11 @@ rechaza y pide esperar unos segundos o acercarse a una ventana.
 ### 8.9 · Corregir mis datos
 1. Mi cuenta → Mis datos → **Editar mis datos**
 
-**Esperado:** deja cambiar sexo, dirección, ciudad, contacto de emergencia y
-ubicación. No ofrece **Sacar foto** si ya hay foto, ni el correo si ya hay uno:
+**Esperado:** deja cambiar sexo, dirección, ciudad (una lista para tocar, sin
+escribir; abre con la guardada), contacto de emergencia y ubicación. Con la casa
+ya guardada dice **Ubicación guardada** y los botones del GPS y del mapa
+aparecen recién con **Me mudé: cambiar la ubicación**. Sin cambios, **Guardar**
+queda deshabilitado. No ofrece **Sacar foto** si ya hay foto, ni el correo si ya hay uno:
 los cambia RRHH. Tampoco el documento, ni el teléfono y el nacimiento ya
 cargados. Un teléfono de emergencia de menos de 6 números avisa y no deja
 guardar. Con un usuario que no es funcionario el botón no aparece.
@@ -711,7 +714,7 @@ guardar. Con un usuario que no es funcionario el botón no aparece.
 ### 8.10 · El aviso de datos incompletos
 1. Con un funcionario al que le falta algo, abrir **Inicio**
 2. Tocar **Completar mis datos**
-3. Completar todo (foto con la cámara frontal, ciudad desde la lista) y guardar
+3. Completar todo (foto con la cámara frontal, ciudad tocándola en la lista) y guardar
 
 **Esperado:** 1, la tarjeta **Completá tus datos**, en amarillo de alerta, dice
 qué falta, y **Cuenta** (barra de abajo o riel) lleva un punto rojo. 2, lleva a

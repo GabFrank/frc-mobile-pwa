@@ -212,6 +212,8 @@ export class GeoService {
     });
 
     return new Promise<Posicion | null>((resolver) => {
+      // El permiso por contestar, si lo hay; se sabe un instante después.
+      let pendiente: PermissionStatus | null = null;
       const lecturas: GeolocationPosition[] = [];
       // Con el GPS ya encendido, el calentamiento se cuenta desde que se
       // encendió: si ya pasó, no hay nada que descartar.
@@ -234,6 +236,7 @@ export class GeoService {
         terminado = true;
         soltar();
         clearTimeout(limite);
+        pendiente?.removeEventListener('change', alCambiarPermiso);
         alAvanzar?.({
           estado,
           precisionActual: resultado?.precision ?? descartada ?? undefined,
@@ -248,6 +251,7 @@ export class GeoService {
         if (terminado) {
           return;
         }
+        arrancarReloj();
         const precision = posicion.coords.accuracy;
         // Una lectura así no dice dónde está la persona: no se acumula ni
         // para el caso de que no llegue nada mejor. Se anota aunque caiga
@@ -296,34 +300,6 @@ export class GeoService {
         }
       };
 
-      let soltar: () => void;
-      if (v) {
-        const oyente: OyenteGeo = { lectura: alLeer, error: alFallar };
-        v.oyentes.add(oyente);
-        soltar = () => v.oyentes.delete(oyente);
-        // ⚠️ **Además se pide una lectura ya.** iOS puede no avisar nada al
-        // watch mientras la persona está quieta; sin este pedido se
-        // esperaría el tope entero teniendo el GPS encendido.
-        navigator.geolocation.getCurrentPosition?.((posicion) => alLeer(posicion), alFallar, {
-          enableHighAccuracy: true,
-          maximumAge: 0,
-          timeout: TIEMPO_MAXIMO_MS,
-        });
-        // Lo que llegó mientras tanto —típicamente durante la verificación
-        // facial— cuenta: es lo que ahorra la espera.
-        const ahora = Date.now();
-        for (const r of v.recientes.filter((r) => ahora - r.en <= VENTANA_RECIENTE_MS)) {
-          alLeer(r.posicion, r.en);
-        }
-      } else {
-        const id = navigator.geolocation.watchPosition(alLeer, alFallar, {
-          enableHighAccuracy: true,
-          maximumAge: 0,
-          timeout: TIEMPO_MAXIMO_MS,
-        });
-        soltar = () => navigator.geolocation.clearWatch(id);
-      }
-
       const alAgotarse = (esSegundaVentana: boolean) => {
         // Se agotó el tiempo: vale más una posición aproximada —con su
         // precisión registrada— que ninguna. Quien mira la evidencia después
@@ -354,11 +330,75 @@ export class GeoService {
         );
       };
 
-      // Con lecturas recientes suficientes ya se resolvió: no dejar un reloj vivo.
-      if (!terminado) {
-        limite = setTimeout(() => alAgotarse(false), TIEMPO_MAXIMO_MS);
+      /** Una sola vez; con lecturas recientes suficientes ya se resolvió y no hace falta. */
+      function arrancarReloj(): void {
+        if (!terminado && limite === undefined) {
+          limite = setTimeout(() => alAgotarse(false), TIEMPO_MAXIMO_MS);
+        }
       }
+      function alCambiarPermiso(): void {
+        if (pendiente?.state === 'granted') {
+          arrancarReloj();
+        }
+      }
+
+      let soltar: () => void;
+      if (v) {
+        const oyente: OyenteGeo = { lectura: alLeer, error: alFallar };
+        v.oyentes.add(oyente);
+        soltar = () => v.oyentes.delete(oyente);
+        // ⚠️ **Además se pide una lectura ya.** iOS puede no avisar nada al
+        // watch mientras la persona está quieta; sin este pedido se
+        // esperaría el tope entero teniendo el GPS encendido.
+        navigator.geolocation.getCurrentPosition?.((posicion) => alLeer(posicion), alFallar, {
+          enableHighAccuracy: true,
+          maximumAge: 0,
+          timeout: TIEMPO_MAXIMO_MS,
+        });
+        // Lo que llegó mientras tanto —típicamente durante la verificación
+        // facial— cuenta: es lo que ahorra la espera.
+        const ahora = Date.now();
+        for (const r of v.recientes.filter((r) => ahora - r.en <= VENTANA_RECIENTE_MS)) {
+          alLeer(r.posicion, r.en);
+        }
+      } else {
+        const id = navigator.geolocation.watchPosition(alLeer, alFallar, {
+          enableHighAccuracy: true,
+          maximumAge: 0,
+          timeout: TIEMPO_MAXIMO_MS,
+        });
+        soltar = () => navigator.geolocation.clearWatch(id);
+      }
+
+      // Con el permiso por contestar, el reloj espera a que se conceda o a la
+      // primera lectura: el cartel no tiene que comerse el tiempo del GPS.
+      // El GPS ya arrancó arriba; esto solo decide desde cuándo se cuenta.
+      void this.permisoPendiente().then((p) => {
+        if (terminado) {
+          return;
+        }
+        if (!p) {
+          arrancarReloj();
+          return;
+        }
+        pendiente = p;
+        p.addEventListener('change', alCambiarPermiso);
+        alCambiarPermiso();
+      });
     });
+  }
+
+  /**
+   * El permiso de ubicación todavía por contestar, o `null` si ya está dado,
+   * negado o el navegador no lo informa (ahí todo sigue como antes).
+   */
+  private async permisoPendiente(): Promise<PermissionStatus | null> {
+    try {
+      const estado = await navigator.permissions?.query({ name: 'geolocation' });
+      return estado?.state === 'prompt' ? estado : null;
+    } catch {
+      return null;
+    }
   }
 
   private promediar(lecturas: GeolocationPosition[]): Posicion {

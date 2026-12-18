@@ -171,8 +171,9 @@ export function telefonoValido(texto: string): boolean {
       @if (muestra('UBICACION')) {
         <section class="grupo" aria-label="Ubicación de tu casa">
           <p class="titulo">Ubicación de tu casa</p>
-          @if (ubicacionGuardada) {
+          @if (ubicacionGuardada && !cambiarUbicacion()) {
             <p class="guardada"><frc-icono nombre="check" [tamano]="20" /> Ubicación guardada</p>
+            <button matButton type="button" (click)="cambiarUbicacion.set(true)">Cambiar mi ubicación</button>
           } @else {
             <button matButton="outlined" [disabled]="buscando()" (click)="usarGps()">
               {{ buscando() ? 'Buscando…' : 'Estoy en mi casa: usar mi ubicación' }}
@@ -291,8 +292,9 @@ export class DatosDialogComponent {
   /** Mientras se busca o si falla; tomada bien se avisa con un snack. */
   readonly avisoUbicacion = signal<{ texto: string; tono: 'info' | 'error' } | null>(null);
   readonly guardando = signal(false);
-  /** Ya tiene casa: se muestra como hecha, sin los botones. */
+  /** Ya tiene casa: se muestra como hecha y los botones solo con Cambiar mi ubicación. */
   readonly ubicacionGuardada = !!this.data.datos.ubicacionUrl;
+  readonly cambiarUbicacion = signal(false);
 
   constructor() {
     if (this.muestra('CIUDAD')) {

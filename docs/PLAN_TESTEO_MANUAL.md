@@ -704,8 +704,9 @@ rechaza y pide esperar unos segundos o acercarse a una ventana.
 
 **Esperado:** deja cambiar sexo, dirección, ciudad (una lista para tocar, sin
 escribir; abre con la guardada), contacto de emergencia y ubicación. Con la casa
-ya guardada dice **Ubicación guardada**, sin los botones del GPS ni del mapa.
-Sin cambios, **Guardar** queda deshabilitado. No ofrece **Sacar foto** si ya hay foto, ni el correo si ya hay uno:
+ya guardada dice **Ubicación guardada** y los botones del GPS y del mapa
+aparecen recién con **Cambiar mi ubicación**. Sin cambios, **Guardar**
+queda deshabilitado. No ofrece **Sacar foto** si ya hay foto, ni el correo si ya hay uno:
 los cambia RRHH. Tampoco el documento, ni el teléfono y el nacimiento ya
 cargados. Un teléfono de emergencia de menos de 6 números avisa y no deja
 guardar. Con un usuario que no es funcionario el botón no aparece.

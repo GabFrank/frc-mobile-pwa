@@ -48,10 +48,10 @@ Es la contraparte mobile del módulo RRHH del backend `central` (ver la skill `r
 
 | Método | Parámetros |
 |---|---|
-| `onSolicitarVale(usuarioId, monto, esAdelanto, motivoId?)` | |
+| `onSolicitarVale(usuarioId, monto, motivoId?)` | |
 | `onSolicitarVacacion(usuarioId, desde, hasta)` | |
 
-> **Regla clave — `esAdelanto` distingue dos cosas distintas.** Un **adelanto** es dinero del sueldo del mes en curso; un **vale** común se descuenta entero en la próxima liquidación, salvo que RRHH lo pase a cuotas. El tratamiento en la liquidación es diferente. El flag es obligatorio, no un detalle de UI.
+> **Todo vale pedido desde la app va como adelanto de sueldo (`esAdelanto: true`).** El descuento es el mismo que el de un vale común (entero en la próxima liquidación, o en cuotas si RRHH lo arma así); solo cambia el nombre en el recibo y la columna en los reportes de RRHH. Casi todos los vales se cargaban así y la casilla repetía el motivo, así que se sacó (Franco, 18/12/2026).
 
 ## Bandeja de aprobaciones
 

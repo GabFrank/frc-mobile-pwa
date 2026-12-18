@@ -392,7 +392,6 @@ export class MiTrabajoPage {
         .solicitarVale(
           usuarioId,
           resultado.monto ?? 0,
-          resultado.esAdelanto ?? false,
           resultado.motivoId,
           clave,
         )

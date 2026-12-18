@@ -128,11 +128,9 @@ export class RrhhService {
   // ─────────────────────────────────────────────────────────── Solicitudes ──
 
   /**
-   * Pide un vale o un adelanto.
-   *
-   * ⚠️ `esAdelanto` es obligatorio en la decisión, no opcional en el sentido
-   * de "da igual": un adelanto sale del sueldo del mes en curso y un vale se
-   * descuenta en la próxima liquidación, o en cuotas si RRHH lo decide.
+   * Pide un adelanto de sueldo. Todo vale pedido desde la app va marcado
+   * como adelanto, que es como RRHH carga casi todos: el motivo ya dice para
+   * qué es.
    *
    * `claveIdempotencia`: reintentar el mismo pedido con la misma clave no crea
    * un segundo vale.
@@ -140,14 +138,13 @@ export class RrhhService {
   solicitarVale(
     usuarioId: number,
     monto: number,
-    esAdelanto: boolean,
     motivoId: number | undefined,
     claveIdempotencia: string,
   ): Observable<Vale> {
     return this.datos.mutar<Vale>(
       this.solicitarValeGQL,
-      { usuarioId, monto, esAdelanto, motivoId: motivoId ?? null, claveIdempotencia },
-      { mensajeExito: esAdelanto ? 'Adelanto solicitado' : 'Vale solicitado' },
+      { usuarioId, monto, esAdelanto: true, motivoId: motivoId ?? null, claveIdempotencia },
+      { mensajeExito: 'Adelanto solicitado' },
     );
   }
 

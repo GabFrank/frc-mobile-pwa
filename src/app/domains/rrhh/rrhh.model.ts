@@ -82,9 +82,9 @@ export interface MotivoVale {
 /**
  * Vale o adelanto.
  *
- * ⚠️ **`esAdelanto` distingue dos cosas distintas, no es un detalle de UI.**
- * Un adelanto es dinero del sueldo del mes en curso; un vale común se
- * descuenta entero en la próxima liquidación, salvo que RRHH lo pase a cuotas.
+ * `esAdelanto` solo cambia el nombre del descuento en el recibo («ADELANTO DE
+ * SUELDO» o «VALE»); el descuento es el mismo. Lo pedido desde la app va
+ * siempre como adelanto.
  */
 export interface Vale {
   id?: number;

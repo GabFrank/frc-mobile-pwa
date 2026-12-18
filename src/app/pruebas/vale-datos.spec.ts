@@ -139,7 +139,7 @@ describe('Pedir un vale', () => {
   let rrhh: Record<string, ReturnType<typeof vi.fn>>;
   let dialogo: { abrir: ReturnType<typeof vi.fn> };
   const motivos = [{ id: 1, nombre: 'OTRO' }];
-  const pedido = { monto: 1000, esAdelanto: false, motivoId: 1 };
+  const pedido = { monto: 1000, motivoId: 1 };
 
   beforeEach(() => {
     localStorage.clear();
@@ -175,7 +175,7 @@ describe('Pedir un vale', () => {
     await pagina().solicitar('vale');
     expect(dialogo.abrir).toHaveBeenCalledTimes(1);
     expect(dialogo.abrir.mock.calls[0]![0]).toBe(SolicitudDialogComponent);
-    expect(rrhh['solicitarVale']).toHaveBeenCalledWith(7, 1000, false, 1, expect.any(String));
+    expect(rrhh['solicitarVale']).toHaveBeenCalledWith(7, 1000, 1, expect.any(String));
   });
 
   it('con datos faltantes abre el formulario, y al guardar sigue', async () => {
@@ -211,7 +211,7 @@ describe('Pedir un vale', () => {
     await p.solicitar('vale');
     dialogo.abrir.mockResolvedValue({ ...pedido, monto: 2000 });
     await p.solicitar('vale');
-    const claves = rrhh['solicitarVale']!.mock.calls.map((c) => c[4]);
+    const claves = rrhh['solicitarVale']!.mock.calls.map((c) => c[3]);
     expect(claves[1]).toBe(claves[0]);
     expect(claves[2]).not.toBe(claves[0]);
     expect(dialogo.abrir.mock.calls[1]![1]).toMatchObject({ inicial: pedido });

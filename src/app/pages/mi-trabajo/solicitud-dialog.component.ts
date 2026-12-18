@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -23,7 +22,6 @@ export interface SolicitudData {
 
 export interface SolicitudResultado {
   monto?: number;
-  esAdelanto?: boolean;
   motivoId?: number;
   desde?: string;
   hasta?: string;
@@ -59,7 +57,6 @@ function diasEntre(desde: string, hasta: string): number {
     MatFormFieldModule,
     MatInputModule,
     MatButtonModule,
-    MatCheckboxModule,
     CampoImporteComponent,
     SelectorComponent,
   ],
@@ -87,20 +84,9 @@ function diasEntre(desde: string, hasta: string): number {
           />
         }
 
-        <mat-checkbox [checked]="esAdelanto()" (change)="esAdelanto.set($event.checked)">
-          Es un adelanto de sueldo
-        </mat-checkbox>
-        <!--
-          No es una casilla más: un adelanto sale del sueldo del mes en curso
-          y un vale común, de la próxima liquidación o en cuotas. La
-          diferencia se explica en vez de darse por sabida.
-        -->
+        <!-- Todo pedido de la app es un adelanto de sueldo (decidido por Franco, 18/12): la casilla repetía el motivo. -->
         <p class="ayuda">
-          {{
-            esAdelanto()
-              ? 'Se descuenta completo de tu próximo sueldo.'
-              : 'Se descuenta entero de tu próxima liquidación, salvo que RRHH lo pase a cuotas.'
-          }}
+          Se descuenta entero de tu próxima liquidación, salvo que RRHH lo pase a cuotas.
         </p>
       } @else {
         <mat-form-field appearance="outline" class="campo">
@@ -170,7 +156,6 @@ export class SolicitudDialogComponent {
 
   readonly monto = signal<number | null>(this.data.inicial?.monto ?? null);
   readonly motivoId = signal<number | null>(this.data.inicial?.motivoId ?? null);
-  readonly esAdelanto = signal(this.data.inicial?.esAdelanto ?? false);
   readonly desde = signal(hoyIso());
   readonly hasta = signal(hoyIso());
 
@@ -212,7 +197,6 @@ export class SolicitudDialogComponent {
       this.esVale()
         ? {
             monto: this.monto() ?? 0,
-            esAdelanto: this.esAdelanto(),
             motivoId: this.motivoId() ?? undefined,
           }
         : { desde: this.desde(), hasta: this.hasta() },

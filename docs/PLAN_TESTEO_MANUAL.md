@@ -649,9 +649,10 @@ es lo correcto, no un bug.
 1. Vales → **Solicitar vale** (ocupa todo el ancho)
 2. Cargar monto y motivo, confirmar
 
-**Esperado:** el vale aparece en la lista como **Solicitado**. El campo de
-importe muestra `₲` sin pisar la etiqueta. Sin motivo, **Solicitar** queda
-deshabilitado.
+**Esperado:** aparece en la lista como **Adelanto**, **Solicitado**: todo
+pedido de la app va como adelanto de sueldo y no hay casilla para elegirlo.
+El campo de importe muestra `₲` sin pisar la etiqueta. Sin motivo,
+**Solicitar** queda deshabilitado.
 
 ### 8.4 · Solicitar vacaciones
 1. Vacaciones → **Solicitar vacaciones**, elegir un rango

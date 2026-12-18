@@ -48,10 +48,10 @@ Es la contraparte mobile del módulo RRHH del backend `central` (ver la skill `r
 
 | Método | Parámetros |
 |---|---|
-| `onSolicitarVale(usuarioId, monto, esAdelanto, motivoId?)` | |
+| `onSolicitarVale(usuarioId, monto, motivoId?)` | |
 | `onSolicitarVacacion(usuarioId, desde, hasta)` | |
 
-> **Regla clave — `esAdelanto` distingue dos cosas distintas.** Un **adelanto** es dinero del sueldo del mes en curso; un **vale** común es un préstamo que se descuenta en cuotas. El tratamiento en la liquidación es diferente. El flag es obligatorio, no un detalle de UI.
+> **En la app todo se llama «vale»** (diálogo, aviso, lista y aprobaciones). Por dentro, todo vale pedido desde la app va con `esAdelanto: true`, que es como RRHH carga casi todos: solo cambia el nombre del descuento en el recibo («ADELANTO DE SUELDO»), no el descuento, que es entero en la próxima liquidación o en cuotas si RRHH lo arma así. La casilla que lo elegía repetía el motivo y se sacó (Franco, 18/12/2026).
 
 ## Bandeja de aprobaciones
 
@@ -137,6 +137,34 @@ módulo del backend, no algo que el empleado reconozca como suyo.
 llevaba a la lista de convenios y la otra abría el escáner; con el escáner
 todavía sin portar, quedaba una pantalla intermedia con un solo destino. La
 lista **es** la pantalla.
+
+## Mis datos, y pedir un vale
+
+`DatosDialogComponent` tiene dos usos: al pedir un vale muestra **solo lo que
+falta** y todo es obligatorio; desde Mi cuenta deja corregir sexo, dirección,
+ciudad, contacto de emergencia y ubicación. Qué falta lo dice el central
+(`misDatosMobile.faltantes`); la PWA lo traduce con `faltantesLegibles()` y
+omite un código que no conoce. Inicio (`frc-aviso-datos`) y Mi cuenta avisan
+mientras falte algo.
+
+- **Se abre aunque el central no lo exija** (`VALE_EXIGIR_DATOS` apagado): así
+  los datos se completan antes de activarlo.
+- **El documento no se carga acá**: identifica a la persona en todo el sistema
+  y lo carga RRHH. Teléfono y nacimiento, solo si están vacíos.
+- **Foto y correo, una sola vez.** La foto se saca con la cámara frontal, se
+  achica a 800 px y va como JPEG; si ya hay una, el central la ignora. El correo
+  sirve para recuperar la contraseña: se carga solo si la cuenta no tiene, y
+  después lo cambia RRHH.
+- **La ubicación** es el GPS (estando en la casa, con su margen: más de 80 m se
+  rechaza) o un punto marcado en el mapa (`mapa-casa-dialog`: Leaflet con
+  OpenStreetMap y el buscador Nominatim, una búsqueda por segundo y solo al
+  confirmar). Viaja `origenUbicacion` (`GPS`/`MAPA`); el enlace lo arma el
+  central. Leaflet se carga con `import()`, así que no pesa en el arranque.
+- **Repetir un pedido que no se sabe si llegó** usa la misma clave de
+  idempotencia: el central devuelve el vale que ya creó.
+
+**El central se despliega antes que la PWA**: contra uno sin `misDatosMobile`
+no se pueden pedir vales.
 
 ## El crédito en la otra empresa
 

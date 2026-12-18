@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 
+import { MotivoVale } from 'src/app/domains/rrhh/rrhh.model';
 import { CampoImporteComponent } from 'src/app/shared/campos/campo-importe.component';
+import { OpcionSeleccion, SelectorComponent } from 'src/app/shared/selector/selector.component';
 
 export type TipoSolicitud = 'vale' | 'vacacion';
 
@@ -13,11 +14,15 @@ export interface SolicitudData {
   tipo: TipoSolicitud;
   /** Días disponibles, para avisar si el pedido los excede. */
   diasDisponibles?: number;
+  /** Motivos entre los que elegir. Sin ninguno cargado, no se pide. */
+  motivos?: MotivoVale[];
+  /** El pedido que no llegó a mandarse, para no volver a escribirlo. */
+  inicial?: SolicitudResultado;
 }
 
 export interface SolicitudResultado {
   monto?: number;
-  esAdelanto?: boolean;
+  motivoId?: number;
   desde?: string;
   hasta?: string;
 }
@@ -38,7 +43,7 @@ function diasEntre(desde: string, hasta: string): number {
 }
 
 /**
- * Pide un vale/adelanto o unas vacaciones.
+ * Pide un vale o unas vacaciones.
  *
  * Un solo diálogo para las dos cosas: comparten forma —un pedido corto que se
  * manda a aprobación— y separarlos duplicaría la validación y el manejo del
@@ -52,12 +57,12 @@ function diasEntre(desde: string, hasta: string): number {
     MatFormFieldModule,
     MatInputModule,
     MatButtonModule,
-    MatCheckboxModule,
     CampoImporteComponent,
+    SelectorComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <h2 mat-dialog-title>{{ esVale() ? 'Pedir vale o adelanto' : 'Pedir vacaciones' }}</h2>
+    <h2 mat-dialog-title>{{ esVale() ? 'Pedir vale' : 'Pedir vacaciones' }}</h2>
 
     <mat-dialog-content>
       @if (esVale()) {
@@ -70,21 +75,18 @@ function diasEntre(desde: string, hasta: string): number {
           ayuda="El guaraní no lleva decimales: se redondea al salir del campo."
         />
 
-        <mat-checkbox [checked]="esAdelanto()" (change)="esAdelanto.set($event.checked)">
-          Es un adelanto de sueldo
-        </mat-checkbox>
-        <!--
-          No es una casilla más: un adelanto sale del sueldo del mes en curso
-          y un vale común se descuenta en cuotas. La liquidación los trata
-          distinto, así que la diferencia se explica en vez de darse por
-          sabida.
-        -->
+        @if (motivos.length) {
+          <frc-selector
+            etiqueta="Motivo"
+            [opciones]="motivos"
+            [valor]="motivoId()"
+            (valorChange)="motivoId.set($any($event))"
+          />
+        }
+
+        <!-- Sin casilla de adelanto: todo vale de la app se registra como adelanto de sueldo (Franco, 18/12). -->
         <p class="ayuda">
-          {{
-            esAdelanto()
-              ? 'Se descuenta completo de tu próximo sueldo.'
-              : 'Se descuenta en cuotas, según lo que defina administración.'
-          }}
+          Se descuenta entero de tu próxima liquidación, salvo que RRHH lo pase a cuotas.
         </p>
       } @else {
         <mat-form-field appearance="outline" class="campo">
@@ -147,8 +149,13 @@ export class SolicitudDialogComponent {
 
   readonly esVale = computed(() => this.data.tipo === 'vale');
 
-  readonly monto = signal<number | null>(null);
-  readonly esAdelanto = signal(false);
+  readonly motivos: OpcionSeleccion[] = (this.data.motivos ?? []).map((m) => ({
+    valor: m.id,
+    texto: m.nombre ?? '',
+  }));
+
+  readonly monto = signal<number | null>(this.data.inicial?.monto ?? null);
+  readonly motivoId = signal<number | null>(this.data.inicial?.motivoId ?? null);
   readonly desde = signal(hoyIso());
   readonly hasta = signal(hoyIso());
 
@@ -164,7 +171,9 @@ export class SolicitudDialogComponent {
    * quien decide es administración. Se avisa y se deja mandar.
    */
   readonly valido = computed(() =>
-    this.esVale() ? (this.monto() ?? 0) > 0 : !this.rangoInvalido(),
+    this.esVale()
+      ? (this.monto() ?? 0) > 0 && (!this.motivos.length || this.motivoId() != null)
+      : !this.rangoInvalido(),
   );
 
   fijarDesde(evento: Event): void {
@@ -186,7 +195,10 @@ export class SolicitudDialogComponent {
     }
     this.ref.close(
       this.esVale()
-        ? { monto: this.monto() ?? 0, esAdelanto: this.esAdelanto() }
+        ? {
+            monto: this.monto() ?? 0,
+            motivoId: this.motivoId() ?? undefined,
+          }
         : { desde: this.desde(), hasta: this.hasta() },
     );
   }

@@ -343,9 +343,16 @@ Todo este bloque en `http://localhost:4300/design-system` (solo en desarrollo).
 
 **Esperado:** se redondea a `1.235` — el guaraní no lleva decimales.
 
-2. Escribir `10.50` y salir
+2. En un campo en **dólares** (Gastos → nueva solicitud, moneda dólar),
+   escribir `10.50` y salir
 
 **Esperado:** se interpreta como **diez con cincuenta**, no como mil cincuenta.
+
+3. En guaraníes, escribir `1500000` sin puntos
+
+**Esperado:** mientras se escribe se ve `1.500.000`, con el cursor al final, y
+el teclado del teléfono es el numérico, sin punto. Escribir o borrar un dígito
+en el medio deja el cursor en su lugar. En dólares no se reformatea hasta salir.
 
 > ⚠️ **Probalo también en el teléfono**, con el teclado numérico del sistema. Es donde el bug aparecía: los teclados insertan `.` según el idioma del sistema, no el de la app. **Si el teléfono está en inglés, mejor** — es el caso que fallaba.
 
@@ -649,8 +656,10 @@ es lo correcto, no un bug.
 1. Vales → **Solicitar vale** (ocupa todo el ancho)
 2. Cargar monto y motivo, confirmar
 
-**Esperado:** el vale aparece en la lista como **Solicitado**. El campo de
-importe muestra `₲` sin pisar la etiqueta.
+**Esperado:** el diálogo se llama **Pedir vale**, sin casilla de adelanto; avisa
+**Vale solicitado** y aparece en la lista como **Vale**, **Solicitado**.
+El campo de importe muestra `₲` sin pisar la etiqueta. Sin motivo,
+**Solicitar** queda deshabilitado.
 
 ### 8.4 · Solicitar vacaciones
 1. Vacaciones → **Solicitar vacaciones**, elegir un rango
@@ -661,6 +670,73 @@ importe muestra `₲` sin pisar la etiqueta.
 1. Recibos → tocar un recibo pagado
 
 **Esperado:** abre el PDF. Solo se listan los **pagados**.
+
+### 8.6 · Pedir un vale con datos sin cargar
+1. Con un funcionario sin contacto de emergencia ni ubicación, Vales → **Solicitar vale**
+2. Completar y guardar
+
+**Esperado:** antes del pedido se abre **Completá tus datos**, solo con lo que
+falta (lo ya cargado viene puesto). **Guardar** se habilita recién con todo
+cargado, y al guardar sigue con el pedido del vale. Cancelar no pide nada.
+Pasa aunque el central tenga `VALE_EXIGIR_DATOS` apagado. Los obligatorios son
+documento, teléfono, nacimiento, sexo, dirección, ciudad, nombre y teléfono de
+emergencia, foto de perfil y ubicación; el correo es opcional.
+
+### 8.7 · La ubicación con el GPS (también en iPhone)
+1. Tocar **Estoy en mi casa: usar mi ubicación** y aceptar el permiso
+2. Repetir con el permiso negado
+3. Repetir lejos de una ventana, con el GPS marcando más de 80 m
+
+**Esperado:** 1, mientras busca muestra un recuadro con el avance (aunque
+tardes en aceptar el permiso, no se agota); al tomarla, un snack **Ubicación
+detectada correctamente**, y **Ver en el mapa** abre el punto.
+2, dice que revises el permiso y ofrece marcarla en el mapa. 3, el central la
+rechaza y pide esperar unos segundos o acercarse a una ventana.
+
+### 8.8 · El vale pedido con la red cortada
+1. Pedir un vale y cortar la red al tocar **Solicitar**
+2. Volver la red, tocar **Solicitar vale** y mandar lo mismo
+
+**Esperado:** el pedido vuelve cargado y en la lista queda **un solo** vale.
+
+### 8.9 · Corregir mis datos
+1. Mi cuenta → Mis datos → **Editar mis datos**
+
+**Esperado:** deja cambiar sexo, dirección, ciudad (una lista para tocar, sin
+escribir; abre con la guardada), contacto de emergencia y ubicación. Con la casa
+ya guardada dice **Ubicación guardada** y los botones del GPS y del mapa
+aparecen recién con **Cambiar mi ubicación**. Sin cambios, **Guardar**
+queda deshabilitado. No ofrece **Sacar foto** si ya hay foto, ni el correo si ya hay uno:
+los cambia RRHH. Tampoco el documento, ni el teléfono y el nacimiento ya
+cargados. Un teléfono de emergencia de menos de 6 números avisa y no deja
+guardar. Con un usuario que no es funcionario el botón no aparece.
+
+### 8.10 · El aviso de datos incompletos
+1. Con un funcionario al que le falta algo, abrir **Inicio**
+2. Tocar **Completar mis datos**
+3. Completar todo (foto con la cámara frontal, ciudad tocándola en la lista) y guardar
+
+**Esperado:** 1, la tarjeta **Completá tus datos**, en amarillo de alerta, dice
+qué falta, y **Cuenta** (barra de abajo o riel) lleva un punto rojo. 2, lleva a
+Mi cuenta, con el mismo aviso y el botón. 3, la foto se ve redonda en Mi
+cuenta y en el legajo del escritorio. En Mi cuenta arranca **siempre oculta**:
+**Ver mi foto** la muestra y **Ocultar foto** la vuelve a esconder; la tarjeta de Inicio y el punto de Cuenta desaparecen apenas se guarda. Contra
+un central sin estos datos la tarjeta no aparece.
+
+### 8.11 · Marcar la casa en el mapa
+1. Tocar **No estoy en mi casa: marcarla en el mapa**
+2. Escribir el barrio o la ciudad, **sin** tocar buscar en el teclado, y elegir un resultado
+3. Arrastrar el mapa (o tocar un punto) hasta dejar el pin sobre la casa
+4. Tocar **Esta es mi casa** y guardar
+
+**Esperado:** abre a pantalla completa. Con la casa ya cargada arranca ahí; sin
+casa dice **Buscando dónde estás…** y se acerca solo a las calles de donde está
+el teléfono (si ya moviste el mapa, no salta). Sin permiso de ubicación avisa
+que escribas el barrio arriba. Los
+resultados aparecen solos un par de segundos después de dejar de escribir. Lejos
+(zoom bajo) **Esta es mi casa** está deshabilitado y pide acercar. El aviso
+sale el snack **Ubicación marcada correctamente**, y el legajo
+del escritorio dice **Marcada a mano en el mapa** con la fecha.
 
 ---
 
@@ -9599,7 +9675,7 @@ el precio en su moneda.
 | 5 · PWA | 7 | 6 | 1 | |
 | 6 · Accesibilidad | 5 | | | |
 | 7 · Abrir y cerrar caja | 9 | | | |
-| 8 · Mi trabajo | 5 | | | |
+| 8 · Mi trabajo | 11 | | | |
 | 9 · Mis finanzas | 7 | | | |
 | 10 · Escáner, vía ZXing (Safari en Mac) | 6 | 6 | | |
 | 11 · iOS real *(necesita dispositivo)* | 7 | | | |
@@ -9712,7 +9788,7 @@ el precio en su moneda.
 | 118 · Inventario: los pesables con los gramos | 3 | | | |
 | 119 · El nombre de la empresa en el login | 3 | | | |
 | 120 · Kiosco: un precio en dólares cargado con la sesión abierta | 6 | 6 | | |
-| **Total** | **951** | | | |
+| **Total** | **957** | | | |
 
 > El total se recalcula **sumando la columna «Casos»**, no arrastrando el
 > número anterior. Al 2026-09-04 la tabla venía diciendo **494** cuando las

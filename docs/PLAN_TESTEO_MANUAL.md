@@ -343,9 +343,16 @@ Todo este bloque en `http://localhost:4300/design-system` (solo en desarrollo).
 
 **Esperado:** se redondea a `1.235` — el guaraní no lleva decimales.
 
-2. Escribir `10.50` y salir
+2. En un campo en **dólares** (Gastos → nueva solicitud, moneda dólar),
+   escribir `10.50` y salir
 
 **Esperado:** se interpreta como **diez con cincuenta**, no como mil cincuenta.
+
+3. En guaraníes, escribir `1500000` sin puntos
+
+**Esperado:** mientras se escribe se ve `1.500.000`, con el cursor al final, y
+el teclado del teléfono es el numérico, sin punto. Escribir o borrar un dígito
+en el medio deja el cursor en su lugar. En dólares no se reformatea hasta salir.
 
 > ⚠️ **Probalo también en el teléfono**, con el teclado numérico del sistema. Es donde el bug aparecía: los teclados insertan `.` según el idioma del sistema, no el de la app. **Si el teléfono está en inglés, mejor** — es el caso que fallaba.
 

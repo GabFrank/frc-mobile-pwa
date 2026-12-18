@@ -6,7 +6,6 @@ import { ActualizacionService } from 'src/app/core/actualizacion/actualizacion.s
 import { InstalacionService } from 'src/app/core/actualizacion/instalacion.service';
 import { PushService } from 'src/app/core/notificaciones/push.service';
 import { AuthService } from 'src/app/core/auth/auth.service';
-import { FOTO_VISIBLE_KEY, guardarBandera, leerBandera } from 'src/app/core/auth/auth.tokens';
 import { SesionDispositivoService } from 'src/app/core/auth/sesion-dispositivo.service';
 import { ServerConfigService } from 'src/app/core/config/server-config.service';
 import { Tema, TemaService } from 'src/app/core/tema/tema.service';
@@ -258,7 +257,8 @@ export class CuentaPage {
   readonly misDatos = signal<MisDatos | null>(null);
   /** Data URI de la foto de perfil, si tiene. */
   readonly foto = signal<string | null>(null);
-  readonly fotoVisible = signal(leerBandera(FOTO_VISIBLE_KEY));
+  /** Arranca siempre oculta: se muestra solo si la persona la pide. */
+  readonly fotoVisible = signal(false);
   /** Lo que falta para pedir vales, para leer; vacío si está todo. */
   readonly faltan = computed(() => faltantesLegibles(this.misDatos()?.faltantes ?? []));
 
@@ -277,9 +277,7 @@ export class CuentaPage {
   }
 
   alternarFoto(): void {
-    const nuevo = !this.fotoVisible();
-    this.fotoVisible.set(nuevo);
-    guardarBandera(FOTO_VISIBLE_KEY, nuevo);
+    this.fotoVisible.update((v) => !v);
   }
 
   async editarDatos(datos: MisDatos): Promise<void> {

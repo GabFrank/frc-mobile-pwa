@@ -20,6 +20,8 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
     .fila {
       display: flex;
       justify-content: space-between;
+      /* La etiqueta a la altura del texto del valor, también si es un botón (más alto). */
+      align-items: baseline;
       gap: var(--sp-3);
       font-size: var(--fs-label);
       padding: var(--sp-2) 0;

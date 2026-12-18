@@ -53,16 +53,12 @@ export function guardarSesion(token: string, usuarioId: number): void {
  */
 export const CREDITO_VISIBLE_KEY = 'frc.credito.visible';
 
-/** «Ver mi foto» de Mi cuenta: igual que el crédito, se borra con la sesión. */
-export const FOTO_VISIBLE_KEY = 'frc.foto.visible';
-
 export function limpiarSesion(): void {
   for (const almacen of [localStorage, sessionStorage]) {
     almacen.removeItem(AUTH_TOKEN_KEY);
     almacen.removeItem(AUTH_USER_ID_KEY);
   }
   localStorage.removeItem(CREDITO_VISIBLE_KEY);
-  localStorage.removeItem(FOTO_VISIBLE_KEY);
 }
 
 /**

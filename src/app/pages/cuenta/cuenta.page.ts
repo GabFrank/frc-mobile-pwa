@@ -11,7 +11,7 @@ import { ServerConfigService } from 'src/app/core/config/server-config.service';
 import { Tema, TemaService } from 'src/app/core/tema/tema.service';
 import { DialogoService } from 'src/app/core/ui/dialogo.service';
 import { NotificacionService } from 'src/app/core/ui/notificacion.service';
-import { MisDatos } from 'src/app/domains/rrhh/rrhh.model';
+import { faltantesLegibles, MisDatos } from 'src/app/domains/rrhh/rrhh.model';
 import { fechaLegible } from 'src/app/generic/utils/dateUtils';
 import { DatosDialogComponent, DatosDialogData } from 'src/app/pages/mi-trabajo/datos-dialog.component';
 import { RrhhService } from 'src/app/pages/mi-trabajo/rrhh.service';
@@ -40,23 +40,35 @@ import { OpcionSeleccion, SelectorComponent } from 'src/app/shared/selector/sele
       </frc-seccion>
 
       <!--
-        Dirección, sexo y ubicación los corrige la persona. Teléfono y
-        nacimiento solo se completan si están vacíos: una vez cargados, como
-        el documento, son del legajo de RRHH. Quien no es funcionario no tiene
-        «Editar»: el central no le responde misDatosMobile.
+        Dirección, sexo, ciudad, contacto de emergencia y ubicación los corrige
+        la persona. Teléfono, nacimiento, correo y foto solo se completan si
+        están vacíos: una vez cargados, como el documento, son del legajo de
+        RRHH. Quien no es funcionario no tiene «Editar»: el central no le
+        responde misDatosMobile.
       -->
       @if (persona(); as p) {
         <frc-seccion titulo="Mis datos" [panel]="true">
+          @if (misDatos(); as d) {
+            @if (faltan(); as que) {
+              <p class="aviso-datos">Te falta cargar {{ que }}. Con todo completo vas a poder pedir vales.</p>
+              <button matButton="filled" (click)="editarDatos(d)">Completar mis datos</button>
+            }
+            @if (foto(); as f) {
+              <img class="foto" [src]="f" alt="Tu foto de perfil" />
+            }
+          }
           <frc-dato etiqueta="Documento" [valor]="misDatos()?.documento || p.documento || '—'" />
           <frc-dato etiqueta="Apodo" [valor]="p.apodo || '—'" />
           <frc-dato etiqueta="Teléfono" [valor]="misDatos()?.telefono || p.telefono || '—'" />
-          <frc-dato etiqueta="Email" [valor]="p.email || auth.usuario()?.email || '—'" />
+          <frc-dato etiqueta="Email" [valor]="misDatos()?.email || p.email || auth.usuario()?.email || '—'" />
           <frc-dato etiqueta="Nacimiento" [valor]="nacimiento()" />
           <!-- Ciudad lleva descripcion, no nombre, a diferencia de Sucursal. -->
-          <frc-dato etiqueta="Ciudad" [valor]="p.ciudad?.descripcion || '—'" />
+          <frc-dato etiqueta="Ciudad" [valor]="misDatos()?.ciudad?.descripcion || p.ciudad?.descripcion || '—'" />
           @if (misDatos(); as d) {
             <frc-dato etiqueta="Sexo" [valor]="d.sexo === 'F' ? 'Femenino' : d.sexo === 'M' ? 'Masculino' : '—'" />
             <frc-dato etiqueta="Dirección" [valor]="d.direccion || '—'" />
+            <frc-dato etiqueta="Contacto de emergencia"
+              [valor]="d.contactoEmergenciaNombre ? d.contactoEmergenciaNombre + ' · ' + (d.contactoEmergenciaTelefono || '—') : '—'" />
             <frc-dato etiqueta="Ubicación de tu casa">
               @if (d.ubicacionUrl) {
                 <a matButton [href]="d.ubicacionUrl" target="_blank" rel="noopener">Ver en el mapa</a>
@@ -64,7 +76,9 @@ import { OpcionSeleccion, SelectorComponent } from 'src/app/shared/selector/sele
                 <span class="estado-nota">Sin cargar</span>
               }
             </frc-dato>
-            <button matButton (click)="editarDatos(d)">Editar mis datos</button>
+            @if (!faltan()) {
+              <button matButton (click)="editarDatos(d)">Editar mis datos</button>
+            }
           }
         </frc-seccion>
       }
@@ -182,6 +196,9 @@ import { OpcionSeleccion, SelectorComponent } from 'src/app/shared/selector/sele
     .salir { align-self: stretch; margin-top: var(--sp-4); }
     .estado-ok { font-size: var(--fs-label); color: var(--ok); }
     .estado-nota { font-size: var(--fs-caption); color: var(--text-mute); text-align: right; }
+    .aviso-datos { margin: 0; color: var(--warn); }
+    /* Tamaño de foto carnet: en pantalla ancha el 40% sería enorme. */
+    .foto { width: min(40%, calc(var(--sp-12) * 3)); align-self: center; border-radius: var(--radius-md); }
   `,
 })
 export class CuentaPage {
@@ -218,12 +235,23 @@ export class CuentaPage {
 
   /** `null` mientras carga, si falla o si el usuario no es funcionario. */
   readonly misDatos = signal<MisDatos | null>(null);
+  /** Data URI de la foto de perfil, si tiene. */
+  readonly foto = signal<string | null>(null);
+  /** Lo que falta para pedir vales, para leer; vacío si está todo. */
+  readonly faltan = computed(() => faltantesLegibles(this.misDatos()?.faltantes ?? []));
 
   constructor() {
     this.rrhh.misDatos(false).subscribe({
-      next: (d) => this.misDatos.set(d),
+      next: (d) => this.mostrar(d),
       error: () => undefined,
     });
+  }
+
+  private mostrar(d: MisDatos): void {
+    this.misDatos.set(d);
+    if (d.tieneFoto && !this.foto()) {
+      this.rrhh.miFoto().subscribe({ next: (f) => this.foto.set(f), error: () => undefined });
+    }
   }
 
   async editarDatos(datos: MisDatos): Promise<void> {
@@ -232,7 +260,7 @@ export class CuentaPage {
       { datos, soloFaltantes: false },
     );
     if (guardado) {
-      this.misDatos.set(guardado);
+      this.mostrar(guardado);
     }
   }
 

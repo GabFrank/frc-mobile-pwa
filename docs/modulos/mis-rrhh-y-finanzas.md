@@ -141,15 +141,25 @@ lista **es** la pantalla.
 ## Mis datos, y pedir un vale
 
 `DatosDialogComponent` tiene dos usos: al pedir un vale muestra **solo lo que
-falta** y todo es obligatorio; desde Mi cuenta deja corregir sexo, dirección y
-ubicación. Qué falta lo dice el central (`misDatosMobile.faltantes`).
+falta** y todo es obligatorio; desde Mi cuenta deja corregir sexo, dirección,
+ciudad, contacto de emergencia y ubicación. Qué falta lo dice el central
+(`misDatosMobile.faltantes`); la PWA lo traduce con `faltantesLegibles()` y
+omite un código que no conoce. Inicio (`frc-aviso-datos`) y Mi cuenta avisan
+mientras falte algo.
 
 - **Se abre aunque el central no lo exija** (`VALE_EXIGIR_DATOS` apagado): así
   los datos se completan antes de activarlo.
 - **El documento no se carga acá**: identifica a la persona en todo el sistema
   y lo carga RRHH. Teléfono y nacimiento, solo si están vacíos.
-- **La ubicación** es el GPS o un enlace de Google Maps. Con el GPS viajan las
-  coordenadas y el enlace lo arma el central.
+- **Foto y correo, una sola vez.** La foto se saca con la cámara frontal, se
+  achica a 800 px y va como JPEG; si ya hay una, el central la ignora. El correo
+  sirve para recuperar la contraseña: se carga solo si la cuenta no tiene, y
+  después lo cambia RRHH.
+- **La ubicación** es el GPS (estando en la casa, con su margen: más de 80 m se
+  rechaza) o un punto marcado en el mapa (`mapa-casa-dialog`: Leaflet con
+  OpenStreetMap y el buscador Nominatim, una búsqueda por segundo y solo al
+  confirmar). Viaja `origenUbicacion` (`GPS`/`MAPA`); el enlace lo arma el
+  central. Leaflet se carga con `import()`, así que no pesa en el arranque.
 - **Repetir un pedido que no se sabe si llegó** usa la misma clave de
   idempotencia: el central devuelve el vale que ya creó.
 

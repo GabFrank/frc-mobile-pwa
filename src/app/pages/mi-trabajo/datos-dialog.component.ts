@@ -1,14 +1,27 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
-import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import {
+  MAT_DIALOG_DATA,
+  MatDialog,
+  MatDialogActions,
+  MatDialogContent,
+  MatDialogRef,
+  MatDialogTitle,
+} from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
+import { firstValueFrom } from 'rxjs';
 
-import { GeoService, Posicion } from 'src/app/core/dispositivo/geo.service';
-import { DatoPersonal, MisDatos, MisDatosInput } from 'src/app/domains/rrhh/rrhh.model';
+import { AuthService } from 'src/app/core/auth/auth.service';
+import { GeoService } from 'src/app/core/dispositivo/geo.service';
+import { fotoADataUri } from 'src/app/core/dispositivo/imagen';
+import { DatoPersonal, MisDatos, MisDatosInput, OrigenUbicacion } from 'src/app/domains/rrhh/rrhh.model';
+import { coordenadasDe } from 'src/app/pages/marcacion/deteccion-sucursal.util';
 import { CampoFechaComponent } from 'src/app/shared/campos/campo-fecha.component';
 import { aIso } from 'src/app/shared/campos/fecha-py';
 import { OpcionSeleccion, SelectorComponent } from 'src/app/shared/selector/selector.component';
+import { MapaCasaData, MapaCasaDialogComponent, Punto, puntoDeEnlace } from './mapa-casa-dialog.component';
 import { RrhhService } from './rrhh.service';
 
 export interface DatosDialogData {
@@ -17,12 +30,33 @@ export interface DatosDialogData {
   soloFaltantes: boolean;
 }
 
-/** Lo que la persona puede corregir aunque ya esté cargado. El resto lo corrige RRHH. */
-const CORREGIBLES: readonly DatoPersonal[] = ['SEXO', 'DIRECCION', 'UBICACION'];
+interface Ciudad {
+  id: number;
+  descripcion?: string | null;
+}
 
-/** Google Maps comparte «Mi casa https://maps.app.goo.gl/…»: sirve solo el enlace. */
-export function enlaceDe(texto: string): string {
-  return /https:\/\/\S+/i.exec(texto)?.[0] ?? texto.trim();
+interface UbicacionElegida extends Punto {
+  origen: OrigenUbicacion;
+  precision?: number;
+}
+
+/** Lo que la persona puede corregir aunque ya esté cargado. El resto lo corrige RRHH. */
+const CORREGIBLES: readonly DatoPersonal[] = [
+  'SEXO',
+  'DIRECCION',
+  'CIUDAD',
+  'EMERGENCIA_NOMBRE',
+  'EMERGENCIA_TELEFONO',
+  'UBICACION',
+];
+
+const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+/** Una cara se reconoce de sobra a este tamaño, y la foto pesa ~100 KB. */
+const LADO_FOTO = 800;
+
+/** Mismo mínimo que el central para un teléfono. */
+export function telefonoValido(texto: string): boolean {
+  return texto.replace(/\D/g, '').length >= 6;
 }
 
 /**
@@ -34,11 +68,15 @@ export function enlaceDe(texto: string): string {
 @Component({
   selector: 'frc-datos-dialog',
   standalone: true,
+  // Las directivas y no MatDialogModule: el módulo trae su propio MatDialog, y el mapa se abre con el de la app.
   imports: [
-    MatDialogModule,
+    MatDialogTitle,
+    MatDialogContent,
+    MatDialogActions,
     MatFormFieldModule,
     MatInputModule,
     MatButtonModule,
+    MatAutocompleteModule,
     CampoFechaComponent,
     SelectorComponent,
   ],
@@ -53,6 +91,19 @@ export function enlaceDe(texto: string): string {
 
       @if (muestra('DOCUMENTO')) {
         <p class="aviso">Falta tu número de cédula. Lo carga RRHH: avisales para poder pedir el vale.</p>
+      }
+      @if (muestra('FOTO_PERFIL')) {
+        <section class="grupo" aria-label="Foto de perfil">
+          <p class="titulo">Foto de perfil</p>
+          @if (foto(); as f) {
+            <img class="foto" [src]="f" alt="Tu foto" />
+          }
+          <input #camara type="file" accept="image/*" capture="user" hidden (change)="elegirFoto($event)" />
+          <button matButton="outlined" [disabled]="procesandoFoto()" (click)="camara.click()">
+            {{ foto() ? 'Sacar otra' : 'Sacar foto' }}
+          </button>
+          <p class="ayuda">De frente, con buena luz. Después solo la puede cambiar RRHH.</p>
+        </section>
       }
       @if (muestra('NACIMIENTO')) {
         <frc-campo-fecha etiqueta="Fecha de nacimiento" [maximo]="hoy"
@@ -70,6 +121,16 @@ export function enlaceDe(texto: string): string {
           <mat-hint>Revisalo bien: después solo lo puede cambiar RRHH.</mat-hint>
         </mat-form-field>
       }
+      @if (muestraEmail) {
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Correo (opcional)</mat-label>
+          <input matInput type="email" autocomplete="email" maxlength="150" autocapitalize="off"
+            [value]="email()" (input)="email.set(texto($event))" />
+          <mat-hint [class.aviso]="emailInvalido()">
+            {{ emailInvalido() ? 'Revisá el correo: falta algo' : 'Sirve para recuperar tu contraseña. Después solo lo puede cambiar RRHH.' }}
+          </mat-hint>
+        </mat-form-field>
+      }
       @if (muestra('DIRECCION')) {
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Dirección</mat-label>
@@ -78,21 +139,50 @@ export function enlaceDe(texto: string): string {
           <mat-hint>Calle, número y barrio</mat-hint>
         </mat-form-field>
       }
+      @if (muestra('CIUDAD')) {
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Ciudad</mat-label>
+          <input matInput autocomplete="off" [value]="textoCiudadInicial"
+            [matAutocomplete]="ciudades" (input)="escribirCiudad($event)" />
+          <mat-autocomplete #ciudades [displayWith]="nombreCiudad" (optionSelected)="ciudad.set($event.option.value)">
+            @for (c of opcionesCiudad(); track c.id) {
+              <mat-option [value]="c">{{ c.descripcion }}</mat-option>
+            }
+          </mat-autocomplete>
+          <mat-hint>{{ ciudad() ? '' : 'Escribí y elegí tu ciudad de la lista' }}</mat-hint>
+        </mat-form-field>
+      }
+      @if (muestra('EMERGENCIA_NOMBRE') || muestra('EMERGENCIA_TELEFONO')) {
+        <section class="grupo" aria-label="Contacto de emergencia">
+          <p class="titulo">Contacto de emergencia</p>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Nombre</mat-label>
+            <input matInput autocomplete="off" maxlength="150"
+              [value]="emergenciaNombre()" (input)="emergenciaNombre.set(texto($event))" />
+            <mat-hint>A quién avisar si te pasa algo</mat-hint>
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Teléfono</mat-label>
+            <input matInput type="tel" autocomplete="off" maxlength="50"
+              [value]="emergenciaTelefono()" (input)="emergenciaTelefono.set(texto($event))" />
+            @if (emergenciaTelefono().trim() && !telefonoValido(emergenciaTelefono())) {
+              <mat-hint class="aviso">Tiene que tener al menos 6 números</mat-hint>
+            }
+          </mat-form-field>
+        </section>
+      }
       @if (muestra('UBICACION')) {
-        <section class="ubicacion" aria-label="Ubicación de tu casa">
+        <section class="grupo" aria-label="Ubicación de tu casa">
           <p class="titulo">Ubicación de tu casa</p>
           <button matButton="outlined" [disabled]="buscando()" (click)="usarGps()">
             {{ buscando() ? 'Buscando…' : 'Estoy en mi casa: usar mi ubicación' }}
           </button>
-          @if (avisoGps(); as aviso) {
+          <button matButton="outlined" [disabled]="buscando()" (click)="marcarEnMapa()">
+            No estoy en mi casa: marcarla en el mapa
+          </button>
+          @if (avisoUbicacion(); as aviso) {
             <p class="ayuda" role="status">{{ aviso }}</p>
           }
-          <mat-form-field appearance="outline" subscriptSizing="dynamic">
-            <mat-label>O pegá el enlace de Google Maps</mat-label>
-            <input matInput inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false"
-              [value]="enlace()" (input)="escribirEnlace($event)" />
-            <mat-hint>En Google Maps, tocá tu casa → Compartir → Copiar</mat-hint>
-          </mat-form-field>
           @if (mapa(); as url) {
             <a matButton [href]="url" target="_blank" rel="noopener">Ver en el mapa</a>
           }
@@ -119,8 +209,9 @@ export function enlaceDe(texto: string): string {
     */
     mat-dialog-content > :first-child { margin-top: var(--sp-2); }
     mat-form-field { width: 100%; }
-    .ubicacion { display: flex; flex-direction: column; gap: var(--sp-3); }
+    .grupo { display: flex; flex-direction: column; gap: var(--sp-3); }
     .titulo { margin: 0; font-weight: var(--fw-medium); }
+    .foto { width: min(50%, calc(var(--sp-12) * 3)); align-self: center; border-radius: var(--radius-md); }
     .ayuda { margin: 0; color: var(--text-soft); font-size: var(--fs-label); }
     .aviso { margin: 0; color: var(--warn); font-size: var(--fs-label); }
   `,
@@ -131,23 +222,37 @@ export class DatosDialogComponent {
     inject<MatDialogRef<DatosDialogComponent, MisDatos | undefined>>(MatDialogRef);
   private readonly rrhh = inject(RrhhService);
   private readonly geo = inject(GeoService);
+  private readonly dialog = inject(MatDialog);
+  private readonly auth = inject(AuthService);
 
   readonly hoy = aIso(new Date());
   readonly sexos: OpcionSeleccion[] = [
     { valor: 'F', texto: 'Femenino' },
     { valor: 'M', texto: 'Masculino' },
   ];
+  /** Opcional y de la cuenta: solo desde Mi cuenta, y solo si todavía no tiene. */
+  readonly muestraEmail = !this.data.soloFaltantes && !this.data.datos.email;
+  readonly textoCiudadInicial = this.data.datos.ciudad?.descripcion ?? '';
 
   readonly nacimiento = signal<string | null>(null);
   readonly telefono = signal('');
   readonly sexo = signal<string | null>(this.data.datos.sexo ?? null);
   readonly direccion = signal(this.data.datos.direccion ?? '');
-  readonly enlace = signal('');
-  readonly posicion = signal<Posicion | null>(null);
+  readonly ciudad = signal<Ciudad | null>(this.data.datos.ciudad ?? null);
+  readonly opcionesCiudad = signal<Ciudad[]>([]);
+  readonly email = signal('');
+  readonly emergenciaNombre = signal(this.data.datos.contactoEmergenciaNombre ?? '');
+  readonly emergenciaTelefono = signal(this.data.datos.contactoEmergenciaTelefono ?? '');
+  readonly foto = signal<string | null>(null);
+  readonly ubicacion = signal<UbicacionElegida | null>(null);
 
+  readonly procesandoFoto = signal(false);
   readonly buscando = signal(false);
-  readonly avisoGps = signal<string | null>(null);
+  readonly avisoUbicacion = signal<string | null>(null);
   readonly guardando = signal(false);
+
+  private esperaCiudad: ReturnType<typeof setTimeout> | undefined;
+  private busquedaCiudad = 0;
 
   /** Solo lo que cambió: lo ya cargado no se vuelve a mandar. */
   readonly cambios = computed<MisDatosInput>(() => {
@@ -158,40 +263,54 @@ export class DatosDialogComponent {
     if (this.sexo() && this.sexo() !== datos.sexo) r.sexo = this.sexo()!;
     const direccion = this.direccion().trim();
     if (direccion && direccion !== datos.direccion) r.direccion = direccion;
-    const p = this.posicion();
-    if (p) {
-      r.latitud = p.latitud;
-      r.longitud = p.longitud;
-    } else if (this.enlace().trim()) {
-      r.ubicacionUrl = enlaceDe(this.enlace());
+    const ciudad = this.ciudad();
+    if (ciudad && ciudad.id !== datos.ciudad?.id) r.ciudadId = ciudad.id;
+    if (this.email().trim()) r.email = this.email().trim();
+    const nombre = this.emergenciaNombre().trim();
+    if (nombre && nombre !== datos.contactoEmergenciaNombre) r.contactoEmergenciaNombre = nombre;
+    const tel = this.emergenciaTelefono().trim();
+    if (tel && tel !== datos.contactoEmergenciaTelefono) r.contactoEmergenciaTelefono = tel;
+    if (this.foto()) r.fotoBase64 = this.foto()!;
+    const u = this.ubicacion();
+    if (u) {
+      r.latitud = u.latitud;
+      r.longitud = u.longitud;
+      r.origenUbicacion = u.origen;
+      if (u.precision != null) r.precision = u.precision;
     }
     return r;
   });
 
+  readonly telefonoValido = telefonoValido;
+  readonly emailInvalido = computed(() => !!this.email().trim() && !EMAIL.test(this.email().trim()));
+
   readonly valido = computed(() => {
     const c = this.cambios();
-    if (!this.data.soloFaltantes) {
-      return Object.keys(c).length > 0;
-    }
-    const cargado: Record<DatoPersonal, boolean> = {
+    if (Object.keys(c).length === 0) return false;
+    if (c.email != null && !EMAIL.test(c.email)) return false;
+    if (c.contactoEmergenciaTelefono != null && !telefonoValido(c.contactoEmergenciaTelefono)) return false;
+    if (!this.data.soloFaltantes) return true;
+    const cargado: Partial<Record<DatoPersonal, boolean>> = {
       // No se carga acá: no tiene que impedir guardar el resto.
       DOCUMENTO: true,
       NACIMIENTO: c.nacimiento != null,
       SEXO: c.sexo != null,
       DIRECCION: c.direccion != null,
+      CIUDAD: c.ciudadId != null,
       TELEFONO: c.telefono != null,
-      UBICACION: c.latitud != null || c.ubicacionUrl != null,
+      EMERGENCIA_NOMBRE: c.contactoEmergenciaNombre != null,
+      EMERGENCIA_TELEFONO: c.contactoEmergenciaTelefono != null,
+      FOTO_PERFIL: c.fotoBase64 != null,
+      UBICACION: c.latitud != null,
     };
-    return Object.keys(c).length > 0 && this.data.datos.faltantes.every((f) => cargado[f]);
+    // Un código que esta versión no conoce no la deja trabada: lo pide el central.
+    return this.data.datos.faltantes.every((f) => cargado[f] ?? true);
   });
 
   /** Para que la persona confirme que el punto es su casa antes de guardarlo. */
   readonly mapa = computed(() => {
-    const { latitud, longitud, ubicacionUrl } = this.cambios();
-    const url =
-      latitud != null
-        ? `https://www.google.com/maps?q=${latitud},${longitud}`
-        : (ubicacionUrl ?? this.data.datos.ubicacionUrl);
+    const u = this.ubicacion();
+    const url = u ? `https://www.google.com/maps?q=${u.latitud},${u.longitud}` : this.data.datos.ubicacionUrl;
     return url?.startsWith('https://') ? url : null;
   });
 
@@ -206,22 +325,79 @@ export class DatosDialogComponent {
     return (evento.target as HTMLInputElement).value;
   }
 
-  /** Escribir un enlace descarta el punto del GPS: vale lo último que se eligió. */
-  escribirEnlace(evento: Event): void {
-    this.enlace.set(this.texto(evento));
-    this.posicion.set(null);
-    this.avisoGps.set(null);
+  nombreCiudad(c: Ciudad | null): string {
+    return c?.descripcion ?? '';
+  }
+
+  /** Escribir descarta la ciudad elegida: vale solo lo que se elige de la lista. */
+  escribirCiudad(evento: Event): void {
+    const texto = this.texto(evento).trim();
+    this.ciudad.set(null);
+    clearTimeout(this.esperaCiudad);
+    const esta = ++this.busquedaCiudad;
+    if (texto.length < 2) {
+      this.opcionesCiudad.set([]);
+      return;
+    }
+    this.esperaCiudad = setTimeout(() => {
+      this.rrhh.ciudades(texto).subscribe({
+        // Una respuesta vieja no pisa a la de lo último que se escribió.
+        next: (lista) => {
+          if (esta === this.busquedaCiudad) this.opcionesCiudad.set((lista ?? []).slice(0, 8));
+        },
+        error: () => undefined,
+      });
+    }, 300);
+  }
+
+  async elegirFoto(evento: Event): Promise<void> {
+    const input = evento.target as HTMLInputElement;
+    const archivo = input.files?.[0];
+    input.value = '';
+    if (!archivo) return;
+    this.procesandoFoto.set(true);
+    try {
+      this.foto.set(await fotoADataUri(archivo, { ladoMaximo: LADO_FOTO, calidad: 0.8 }));
+    } catch {
+      this.foto.set(null);
+    } finally {
+      this.procesandoFoto.set(false);
+    }
   }
 
   async usarGps(): Promise<void> {
     this.buscando.set(true);
-    this.posicion.set(null);
-    const p = await this.geo.posicionActual((avance) => this.avisoGps.set(avance.mensaje));
+    const p = await this.geo.posicionActual((avance) => this.avisoUbicacion.set(avance.mensaje));
     this.buscando.set(false);
     if (p) {
-      this.enlace.set('');
-      this.posicion.set(p);
-      this.avisoGps.set(`Ubicación tomada (±${Math.round(p.precision)} m). Revisala en el mapa.`);
+      this.ubicacion.set({ latitud: p.latitud, longitud: p.longitud, origen: 'GPS', precision: p.precision });
+      this.avisoUbicacion.set(`Ubicación tomada (±${Math.round(p.precision)} m). Revisala en el mapa.`);
+    }
+  }
+
+  async marcarEnMapa(): Promise<void> {
+    const sucursal = coordenadasDe(this.auth.sucursal()?.localizacion);
+    const inicio =
+      this.ubicacion() ??
+      puntoDeEnlace(this.data.datos.ubicacionUrl) ??
+      (sucursal ? { latitud: sucursal.lat, longitud: sucursal.lng } : null);
+    const ref = this.dialog.open<MapaCasaDialogComponent, MapaCasaData, Punto | undefined>(
+      MapaCasaDialogComponent,
+      {
+        data: { inicio },
+        width: '100vw',
+        maxWidth: '100vw',
+        height: '100dvh',
+        maxHeight: '100dvh',
+        panelClass: 'frc-mapa-panel',
+        autoFocus: 'first-tabbable',
+        restoreFocus: true,
+      },
+    );
+    const punto = await firstValueFrom(ref.afterClosed());
+    if (punto) {
+      this.ubicacion.set({ ...punto, origen: 'MAPA' });
+      this.avisoUbicacion.set('Ubicación marcada en el mapa. Revisala antes de guardar.');
     }
   }
 

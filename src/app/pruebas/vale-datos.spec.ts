@@ -2,21 +2,23 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../core/auth/auth.service';
 import { GeoService } from '../core/dispositivo/geo.service';
 import { DialogoService } from '../core/ui/dialogo.service';
-import type { MisDatos } from '../domains/rrhh/rrhh.model';
+import { faltantesLegibles, type MisDatos } from '../domains/rrhh/rrhh.model';
 import { Usuario } from '../domains/personas/usuario.model';
 import {
   DatosDialogComponent,
   DatosDialogData,
-  enlaceDe,
+  telefonoValido,
 } from '../pages/mi-trabajo/datos-dialog.component';
+import { nombreCorto, puntoDeEnlace } from '../pages/mi-trabajo/mapa-casa-dialog.component';
+import { AvisoDatosComponent } from '../pages/inicio/aviso-datos.component';
 import { MiTrabajoPage } from '../pages/mi-trabajo/mi-trabajo.page';
 import { RrhhService } from '../pages/mi-trabajo/rrhh.service';
 import { SolicitudDialogComponent } from '../pages/mi-trabajo/solicitud-dialog.component';
@@ -26,36 +28,65 @@ const COMPLETO: MisDatos = {
   nacimiento: '1990-05-20',
   sexo: 'F',
   direccion: 'CALLE 1',
+  ciudad: { id: 5, descripcion: 'SALTO DEL GUAIRA' },
   telefono: '0981123456',
-  ubicacionUrl: 'https://maps.app.goo.gl/AbC',
+  email: 'ana@correo.com',
+  contactoEmergenciaNombre: 'MARIA',
+  contactoEmergenciaTelefono: '0981654321',
+  tieneFoto: true,
+  ubicacionUrl: 'https://www.google.com/maps?q=-24.06,-54.3',
   faltantes: [],
 };
 
-describe('Enlace de Google Maps', () => {
-  it('saca el enlace del texto que comparte Google Maps', () => {
-    expect(enlaceDe('Mi casa https://maps.app.goo.gl/AbC?g_st=ic')).toBe(
-      'https://maps.app.goo.gl/AbC?g_st=ic',
+describe('Ayudas de los datos', () => {
+  it('lee las coordenadas del enlace que arma el central', () => {
+    expect(puntoDeEnlace('https://www.google.com/maps?q=-24.0612,-54.3')).toEqual({
+      latitud: -24.0612,
+      longitud: -54.3,
+    });
+    expect(puntoDeEnlace('https://maps.app.goo.gl/AbC')).toBeNull();
+    expect(puntoDeEnlace(null)).toBeNull();
+  });
+
+  it('recorta el nombre del buscador del mapa', () => {
+    expect(nombreCorto('Calle 1, San Pedro, Salto del Guairá, Canindeyú, Paraguay')).toBe(
+      'Calle 1, San Pedro, Salto del Guairá',
     );
-    expect(enlaceDe('Casa\nhttps://maps.app.goo.gl/AbC\n')).toBe('https://maps.app.goo.gl/AbC');
-    expect(enlaceDe(' mi casa ')).toBe('mi casa');
+  });
+
+  it('nombra lo que falta y omite lo que no conoce', () => {
+    expect(faltantesLegibles(['FOTO_PERFIL', 'CIUDAD', 'UBICACION'])).toBe(
+      'foto de perfil, ciudad y ubicación de tu casa',
+    );
+    expect(faltantesLegibles(['CIUDAD', 'OTRO_DATO'])).toBe('ciudad');
+    expect(faltantesLegibles([])).toBe('');
+  });
+
+  it('pide al menos 6 dígitos en un teléfono', () => {
+    expect(telefonoValido('0981 123')).toBe(true);
+    expect(telefonoValido('12-34')).toBe(false);
   });
 });
 
 describe('Formulario de datos', () => {
-  let rrhh: { guardarMisDatos: ReturnType<typeof vi.fn> };
+  let rrhh: { guardarMisDatos: ReturnType<typeof vi.fn>; ciudades: ReturnType<typeof vi.fn> };
   let geo: { posicionActual: ReturnType<typeof vi.fn> };
   let ref: { close: ReturnType<typeof vi.fn>; disableClose?: boolean };
+  let dialog: { open: ReturnType<typeof vi.fn> };
 
   const abrir = (data: DatosDialogData) => {
-    rrhh = { guardarMisDatos: vi.fn(() => of(COMPLETO)) };
+    rrhh = { guardarMisDatos: vi.fn(() => of(COMPLETO)), ciudades: vi.fn(() => of([])) };
     geo = { posicionActual: vi.fn(async () => null) };
     ref = { close: vi.fn() };
+    dialog = { open: vi.fn(() => ({ afterClosed: () => of(undefined) })) };
     TestBed.configureTestingModule({
       providers: [
         { provide: MAT_DIALOG_DATA, useValue: data },
         { provide: MatDialogRef, useValue: ref },
         { provide: RrhhService, useValue: rrhh },
         { provide: GeoService, useValue: geo },
+        { provide: AuthService, useValue: { sucursal: signal({ localizacion: '-24.1,-54.2' }) } },
+        { provide: MatDialog, useValue: dialog },
       ],
     });
     const f = TestBed.createComponent(DatosDialogComponent);
@@ -63,49 +94,98 @@ describe('Formulario de datos', () => {
     return f;
   };
   const texto = (f: { nativeElement: HTMLElement }) => f.nativeElement.textContent ?? '';
+  const falta = (...faltantes: MisDatos['faltantes']): DatosDialogData => ({
+    datos: {
+      ...COMPLETO,
+      ciudad: null,
+      contactoEmergenciaNombre: null,
+      contactoEmergenciaTelefono: null,
+      ubicacionUrl: null,
+      tieneFoto: false,
+      faltantes,
+    },
+    soloFaltantes: true,
+  });
 
   it('al pedir un vale muestra solo lo que falta', () => {
-    const f = abrir({
-      datos: { ...COMPLETO, ubicacionUrl: null, faltantes: ['UBICACION'] },
-      soloFaltantes: true,
-    });
-    expect(texto(f)).toContain('Ubicación de tu casa');
+    const f = abrir(falta('UBICACION'));
+    expect(texto(f)).toContain('Estoy en mi casa');
+    expect(texto(f)).toContain('marcarla en el mapa');
     expect(texto(f)).not.toContain('Dirección');
-    expect(texto(f)).not.toContain('Teléfono');
+    expect(texto(f)).not.toContain('Correo');
     expect(f.componentInstance.valido()).toBe(false);
   });
 
-  it('con el GPS denegado se puede pegar el enlace', async () => {
-    const f = abrir({
-      datos: { ...COMPLETO, ubicacionUrl: null, faltantes: ['UBICACION'] },
-      soloFaltantes: true,
-    });
-    await f.componentInstance.usarGps();
-    expect(f.componentInstance.valido()).toBe(false);
-    f.componentInstance.enlace.set('Mi casa https://maps.app.goo.gl/AbC');
-    f.componentInstance.guardar();
-    expect(rrhh.guardarMisDatos).toHaveBeenCalledWith({
-      ubicacionUrl: 'https://maps.app.goo.gl/AbC',
-    });
-    expect(ref.close).toHaveBeenCalledWith(COMPLETO);
-  });
-
-  it('con el GPS manda las coordenadas y no un enlace', async () => {
-    const f = abrir({
-      datos: { ...COMPLETO, ubicacionUrl: null, faltantes: ['UBICACION'] },
-      soloFaltantes: true,
-    });
+  it('con el GPS manda las coordenadas, el origen y el margen', async () => {
+    const f = abrir(falta('UBICACION'));
     geo.posicionActual.mockResolvedValue({ latitud: -24.06, longitud: -54.3, precision: 9, lecturas: 2 });
     await f.componentInstance.usarGps();
     f.componentInstance.guardar();
-    expect(rrhh.guardarMisDatos).toHaveBeenCalledWith({ latitud: -24.06, longitud: -54.3 });
+    expect(rrhh.guardarMisDatos).toHaveBeenCalledWith({
+      latitud: -24.06,
+      longitud: -54.3,
+      origenUbicacion: 'GPS',
+      precision: 9,
+    });
+  });
+
+  it('con el GPS denegado se puede marcar en el mapa, que arranca en la sucursal', async () => {
+    const f = abrir(falta('UBICACION'));
+    await f.componentInstance.usarGps();
+    expect(f.componentInstance.valido()).toBe(false);
+    dialog.open.mockReturnValue({ afterClosed: () => of({ latitud: -24.07, longitud: -54.31 }) });
+    await f.componentInstance.marcarEnMapa();
+    expect(dialog.open.mock.calls[0][1].data).toEqual({ inicio: { latitud: -24.1, longitud: -54.2 } });
+    f.componentInstance.guardar();
+    expect(rrhh.guardarMisDatos).toHaveBeenCalledWith({
+      latitud: -24.07,
+      longitud: -54.31,
+      origenUbicacion: 'MAPA',
+    });
+  });
+
+  it('cancelar el mapa no carga nada', async () => {
+    const f = abrir(falta('UBICACION'));
+    await f.componentInstance.marcarEnMapa();
+    expect(f.componentInstance.ubicacion()).toBeNull();
+  });
+
+  it('la foto, la ciudad y el contacto de emergencia completan lo que falta', () => {
+    const f = abrir(falta('FOTO_PERFIL', 'CIUDAD', 'EMERGENCIA_NOMBRE', 'EMERGENCIA_TELEFONO'));
+    const c = f.componentInstance;
+    expect(texto(f)).toContain('Sacar foto');
+    expect(texto(f)).toContain('Contacto de emergencia');
+    c.foto.set('data:image/jpeg;base64,AAA');
+    c.ciudad.set({ id: 9, descripcion: 'KATUETE' });
+    c.emergenciaNombre.set('Juana');
+    expect(c.valido()).toBe(false);
+    c.emergenciaTelefono.set('12');
+    expect(c.valido()).toBe(false);
+    c.emergenciaTelefono.set('0981 111222');
+    expect(c.valido()).toBe(true);
+    expect(c.cambios()).toEqual({
+      fotoBase64: 'data:image/jpeg;base64,AAA',
+      ciudadId: 9,
+      contactoEmergenciaNombre: 'Juana',
+      contactoEmergenciaTelefono: '0981 111222',
+    });
+  });
+
+  it('escribir en la ciudad suelta la elegida', () => {
+    const f = abrir(falta('CIUDAD'));
+    f.componentInstance.ciudad.set({ id: 9 });
+    f.componentInstance.escribirCiudad({ target: { value: 'K' } } as unknown as Event);
+    expect(f.componentInstance.ciudad()).toBeNull();
+  });
+
+  it('un dato que esta versión no conoce no traba el guardado', () => {
+    const f = abrir(falta('SEXO', 'DATO_NUEVO' as never));
+    f.componentInstance.sexo.set('M');
+    expect(f.componentInstance.valido()).toBe(true);
   });
 
   it('si el central rechaza, queda abierto con lo escrito', () => {
-    const f = abrir({
-      datos: { ...COMPLETO, direccion: null, faltantes: ['DIRECCION'] },
-      soloFaltantes: true,
-    });
+    const f = abrir(falta('DIRECCION'));
     rrhh.guardarMisDatos.mockReturnValue(throwError(() => new Error('no')));
     f.componentInstance.direccion.set('Calle 2');
     f.componentInstance.guardar();
@@ -125,13 +205,47 @@ describe('Formulario de datos', () => {
     expect(f.componentInstance.valido()).toBe(true);
   });
 
-  it('desde Mi cuenta solo manda lo que cambió', () => {
+  it('desde Mi cuenta solo manda lo que cambió y no ofrece lo que corrige RRHH', () => {
     const f = abrir({ datos: COMPLETO, soloFaltantes: false });
     expect(texto(f)).not.toContain('cédula');
-    expect(texto(f)).not.toContain('Teléfono');
+    expect(texto(f)).not.toContain('Fecha de nacimiento');
+    expect(texto(f)).not.toContain('Sacar foto');
+    expect(texto(f)).not.toContain('Correo');
     expect(f.componentInstance.valido()).toBe(false);
     f.componentInstance.sexo.set('M');
     expect(f.componentInstance.cambios()).toEqual({ sexo: 'M' });
+  });
+
+  it('el correo se ofrece en Mi cuenta solo si no tiene, y tiene que ser válido', () => {
+    const f = abrir({ datos: { ...COMPLETO, email: null }, soloFaltantes: false });
+    expect(texto(f)).toContain('Correo (opcional)');
+    f.componentInstance.email.set('ana@');
+    expect(f.componentInstance.valido()).toBe(false);
+    f.componentInstance.email.set('ana@correo.com');
+    expect(f.componentInstance.cambios()).toEqual({ email: 'ana@correo.com' });
+  });
+});
+
+describe('Aviso de datos en Inicio', () => {
+  const montar = (respuesta: Observable<MisDatos>) => {
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), { provide: RrhhService, useValue: { misDatos: vi.fn(() => respuesta) } }],
+    });
+    const f = TestBed.createComponent(AvisoDatosComponent);
+    f.detectChanges();
+    return (f.nativeElement as HTMLElement).textContent ?? '';
+  };
+
+  it('invita a completar lo que falta', () => {
+    expect(montar(of({ ...COMPLETO, faltantes: ['FOTO_PERFIL', 'UBICACION'] }))).toContain(
+      'te falta cargar foto de perfil y ubicación de tu casa',
+    );
+  });
+
+  it('con todo completo, o si la consulta falla, no muestra nada', () => {
+    expect(montar(of(COMPLETO)).trim()).toBe('');
+    TestBed.resetTestingModule();
+    expect(montar(throwError(() => new Error('no es funcionario'))).trim()).toBe('');
   });
 });
 

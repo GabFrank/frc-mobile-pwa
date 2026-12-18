@@ -53,7 +53,23 @@ export const motivosValeActivosQuery = gql`
 export const misDatosMobileQuery = gql`
   query {
     data: misDatosMobile {
-      documento nacimiento sexo direccion telefono ubicacionUrl faltantes
+      documento nacimiento sexo direccion ciudad { id descripcion } telefono email contactoEmergenciaNombre contactoEmergenciaTelefono tieneFoto ubicacionUrl faltantes
+    }
+  }
+`;
+
+/** Aparte de misDatosMobile: esa corre en Inicio y antes de cada vale, y no tiene que cargar la foto. */
+export const miFotoPerfilMobileQuery = gql`
+  query {
+    data: miFotoPerfilMobile
+  }
+`;
+
+/** Desde 2 letras: con el texto vacío el central falla. */
+export const ciudadesSearchQuery = gql`
+  query ($texto: String) {
+    data: ciudadesSearch(texto: $texto) {
+      id descripcion
     }
   }
 `;
@@ -61,7 +77,7 @@ export const misDatosMobileQuery = gql`
 export const guardarMisDatosMobileMutation = gql`
   mutation ($input: MisDatosMobileInput!) {
     data: guardarMisDatosMobile(input: $input) {
-      documento nacimiento sexo direccion telefono ubicacionUrl faltantes
+      documento nacimiento sexo direccion ciudad { id descripcion } telefono email contactoEmergenciaNombre contactoEmergenciaTelefono tieneFoto ubicacionUrl faltantes
     }
   }
 `;

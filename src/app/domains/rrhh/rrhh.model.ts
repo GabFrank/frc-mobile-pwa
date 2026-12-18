@@ -45,8 +45,31 @@ export type DatoPersonal =
   | 'NACIMIENTO'
   | 'SEXO'
   | 'DIRECCION'
+  | 'CIUDAD'
   | 'TELEFONO'
+  | 'EMERGENCIA_NOMBRE'
+  | 'EMERGENCIA_TELEFONO'
+  | 'FOTO_PERFIL'
   | 'UBICACION';
+
+const ETIQUETA_DATO: Record<DatoPersonal, string> = {
+  DOCUMENTO: 'cédula',
+  NACIMIENTO: 'fecha de nacimiento',
+  SEXO: 'sexo',
+  DIRECCION: 'dirección',
+  CIUDAD: 'ciudad',
+  TELEFONO: 'teléfono',
+  EMERGENCIA_NOMBRE: 'contacto de emergencia',
+  EMERGENCIA_TELEFONO: 'teléfono de emergencia',
+  FOTO_PERFIL: 'foto de perfil',
+  UBICACION: 'ubicación de tu casa',
+};
+
+/** «foto de perfil, ciudad y ubicación de tu casa». Un código que esta versión no conoce se omite. */
+export function faltantesLegibles(faltantes: readonly string[]): string {
+  const nombres = faltantes.map((f) => ETIQUETA_DATO[f as DatoPersonal]).filter(Boolean);
+  return nombres.length > 1 ? `${nombres.slice(0, -1).join(', ')} y ${nombres.at(-1)}` : (nombres[0] ?? '');
+}
 
 /** Datos propios del funcionario en sesión. Los decide y valida el central. */
 export interface MisDatos {
@@ -55,21 +78,40 @@ export interface MisDatos {
   nacimiento?: string | null;
   sexo?: string | null;
   direccion?: string | null;
+  /** Ciudad lleva `descripcion`, no `nombre`. */
+  ciudad?: { id: number; descripcion?: string | null } | null;
   telefono?: string | null;
+  /** El de la cuenta: a ese llega el código para recuperar la contraseña. */
+  email?: string | null;
+  contactoEmergenciaNombre?: string | null;
+  contactoEmergenciaTelefono?: string | null;
+  tieneFoto?: boolean;
   ubicacionUrl?: string | null;
+  /** Puede traer códigos que esta versión no conoce: no se exigen. */
   faltantes: DatoPersonal[];
 }
 
-/** Solo se guarda lo que viene. El documento lo carga RRHH. Con coordenadas, el enlace lo arma el central. */
+/** Solo se guarda lo que viene. El documento lo carga RRHH. La ubicación va en coordenadas: el enlace lo arma el central. */
 export interface MisDatosInput {
   nacimiento?: string;
   sexo?: string;
   direccion?: string;
   telefono?: string;
-  ubicacionUrl?: string;
+  ciudadId?: number;
+  email?: string;
+  contactoEmergenciaNombre?: string;
+  contactoEmergenciaTelefono?: string;
+  /** Data URI JPEG. Si ya hay foto, el central la ignora. */
+  fotoBase64?: string;
   latitud?: number;
   longitud?: number;
+  origenUbicacion?: OrigenUbicacion;
+  /** Margen del GPS en metros: solo con `GPS`. */
+  precision?: number;
 }
+
+/** GPS: tomada en la casa. MAPA: marcada a mano en el mapa de la app. */
+export type OrigenUbicacion = 'GPS' | 'MAPA';
 
 export type ValeEstado = 'SOLICITADO' | 'CONFIRMADO' | 'DESCONTADO' | 'ANULADO';
 

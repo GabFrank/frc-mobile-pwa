@@ -13,6 +13,8 @@ import {
   VacacionPeriodo,
   Vale,
 } from 'src/app/domains/rrhh/rrhh.model';
+import { CiudadesSearchGQL } from 'src/app/graphql/rrhh/CiudadesSearch';
+import { MiFotoPerfilMobileGQL } from 'src/app/graphql/rrhh/MiFotoPerfilMobile';
 import { AprobarVacacionMobileGQL } from 'src/app/graphql/rrhh/AprobarVacacionMobile';
 import { GuardarMisDatosMobileGQL } from 'src/app/graphql/rrhh/GuardarMisDatosMobile';
 import { ImprimirReciboLiquidacionGQL } from 'src/app/graphql/rrhh/ImprimirReciboLiquidacion';
@@ -65,6 +67,8 @@ export class RrhhService {
   private readonly solicitarVacacionGQL = inject(SolicitarVacacionMobileGQL);
   private readonly misDatosGQL = inject(MisDatosMobileGQL);
   private readonly guardarMisDatosGQL = inject(GuardarMisDatosMobileGQL);
+  private readonly miFotoGQL = inject(MiFotoPerfilMobileGQL);
+  private readonly ciudadesGQL = inject(CiudadesSearchGQL);
   private readonly motivosValeGQL = inject(MotivosValeActivosGQL);
   private readonly valesPendientesGQL = inject(ValesPendientesAprobacionMobileGQL);
   private readonly vacacionesPendientesGQL = inject(VacacionesPendientesAprobacionMobileGQL);
@@ -108,9 +112,12 @@ export class RrhhService {
 
   // ──────────────────────────────────────────────────────────── Mis datos ──
 
-  /** Falla para un usuario que no es funcionario. `avisar: false` si eso es esperable. */
+  /**
+   * Falla para un usuario que no es funcionario. `avisar: false` si eso es
+   * esperable: tampoco muestra la barra de carga, porque es de fondo.
+   */
   misDatos(avisar = true): Observable<MisDatos> {
-    return this.datos.consultar<MisDatos>(this.misDatosGQL, {}, { notificarError: avisar });
+    return this.datos.consultar<MisDatos>(this.misDatosGQL, {}, { notificarError: avisar, mostrarCarga: avisar });
   }
 
   guardarMisDatos(input: MisDatosInput): Observable<MisDatos> {
@@ -119,6 +126,15 @@ export class RrhhService {
       { input },
       { mensajeExito: 'Datos guardados' },
     );
+  }
+
+  /** Data URI, o `null` sin foto. */
+  miFoto(): Observable<string | null> {
+    return this.datos.consultar<string | null>(this.miFotoGQL, {}, { notificarError: false, mostrarCarga: false });
+  }
+
+  ciudades(texto: string): Observable<{ id: number; descripcion?: string | null }[]> {
+    return this.datos.consultar(this.ciudadesGQL, { texto }, { notificarError: false, mostrarCarga: false });
   }
 
   motivosVale(): Observable<MotivoVale[]> {

@@ -9,6 +9,7 @@ import { NotificacionesService } from 'src/app/pages/notificaciones/notificacion
 import { IconoComponent } from 'src/app/shared/icono/icono.component';
 import { PaginaComponent } from 'src/app/shared/layout/pagina.component';
 import { SeccionComponent } from 'src/app/shared/layout/seccion.component';
+import { AvisoDatosComponent } from './aviso-datos.component';
 import { AvisoPushComponent } from './aviso-push.component';
 import { CreditoResumenComponent } from './credito-resumen.component';
 
@@ -25,11 +26,19 @@ interface AccesoRapido {
 @Component({
   selector: 'frc-inicio',
   standalone: true,
-  imports: [PaginaComponent, SeccionComponent, IconoComponent, AvisoPushComponent, CreditoResumenComponent],
+  imports: [
+    PaginaComponent,
+    SeccionComponent,
+    IconoComponent,
+    AvisoPushComponent,
+    AvisoDatosComponent,
+    CreditoResumenComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <frc-pagina [titulo]="saludo()">
       <frc-aviso-push />
+      <frc-aviso-datos />
       <frc-credito-resumen />
 
       <frc-seccion titulo="Accesos rápidos">

@@ -383,14 +383,12 @@ export class DatosDialogComponent {
 
   async marcarEnMapa(): Promise<void> {
     const sucursal = coordenadasDe(this.auth.sucursal()?.localizacion);
-    const inicio =
-      this.ubicacion() ??
-      puntoDeEnlace(this.data.datos.ubicacionUrl) ??
-      (sucursal ? { latitud: sucursal.lat, longitud: sucursal.lng } : null);
+    const casa = this.ubicacion() ?? puntoDeEnlace(this.data.datos.ubicacionUrl);
+    const inicio = casa ?? (sucursal ? { latitud: sucursal.lat, longitud: sucursal.lng } : null);
     const ref = this.dialog.open<MapaCasaDialogComponent, MapaCasaData, Punto | undefined>(
       MapaCasaDialogComponent,
       {
-        data: { inicio },
+        data: { inicio, irAMiUbicacion: !casa },
         width: '100vw',
         maxWidth: '100vw',
         height: '100dvh',

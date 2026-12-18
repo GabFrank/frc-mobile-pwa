@@ -14,6 +14,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import type * as Leaflet from 'leaflet';
 
+import { GeoService } from 'src/app/core/dispositivo/geo.service';
 import { IconoComponent } from 'src/app/shared/icono/icono.component';
 
 export interface Punto {
@@ -24,6 +25,8 @@ export interface Punto {
 export interface MapaCasaData {
   /** Dónde arranca el mapa: lo ya cargado o la sucursal. Sin nada, todo el país. */
   inicio: Punto | null;
+  /** Sin casa cargada: se acerca solo a donde está el teléfono, para no arrancar en el país entero. */
+  irAMiUbicacion?: boolean;
 }
 
 /** Un resultado del buscador, con el nombre ya recortado para la pantalla. */
@@ -164,7 +167,10 @@ export class MapaCasaDialogComponent {
   readonly cargando = signal(true);
   readonly zoom = signal(0);
 
+  private readonly geo = inject(GeoService);
   private mapa: Leaflet.Map | null = null;
+  /** Ya movió el mapa o buscó: la ubicación del teléfono no lo saca de ahí. */
+  private tocado = false;
   private ultimaBusqueda = 0;
   /** El último texto buscado: no se repite la misma búsqueda. */
   private buscado = '';
@@ -175,6 +181,7 @@ export class MapaCasaDialogComponent {
     inject(DestroyRef).onDestroy(() => {
       clearTimeout(this.pausa);
       this.mapa?.remove();
+      this.mapa = null;
     });
   }
 
@@ -194,10 +201,14 @@ export class MapaCasaDialogComponent {
       // Tocar un punto lo lleva bajo el pin.
       mapa.on('click', (e: Leaflet.LeafletMouseEvent) => mapa.panTo(e.latlng));
       mapa.on('zoomend', () => this.zoom.set(mapa.getZoom()));
+      mapa.on('dragstart zoomstart', () => (this.tocado = true));
       this.zoom.set(mapa.getZoom());
       this.mapa = mapa;
       // El diálogo termina de abrirse después: sin esto, Leaflet mide 0 y deja teselas grises.
       setTimeout(() => mapa.invalidateSize(), 300);
+      if (this.data.irAMiUbicacion) {
+        void this.irAMiUbicacion(mapa);
+      }
     } catch {
       this.aviso.set('No se pudo cargar el mapa. Revisá la conexión y volvé a abrirlo.');
     } finally {
@@ -205,7 +216,26 @@ export class MapaCasaDialogComponent {
     }
   }
 
+  private async irAMiUbicacion(mapa: Leaflet.Map): Promise<void> {
+    const buscando = 'Buscando dónde estás…';
+    this.aviso.set(buscando);
+    const p = await this.geo.posicionAproximada();
+    if (this.aviso() === buscando) {
+      this.aviso.set(null);
+    }
+    if (this.tocado || this.mapa !== mapa) {
+      return;
+    }
+    if (!p) {
+      this.aviso.set('No pudimos saber dónde estás. Escribí tu barrio o tu ciudad arriba.');
+      return;
+    }
+    // Lejos de la precisión de una casa, igual deja el mapa en el barrio.
+    mapa.setView([p.latitud, p.longitud], p.precision <= 150 ? ZOOM_MINIMO_PARA_MARCAR : 15);
+  }
+
   escribir(valor: string): void {
+    this.tocado = true;
     this.texto.set(valor);
     clearTimeout(this.pausa);
     this.pausa = setTimeout(() => void this.buscar(), PAUSA_AL_ESCRIBIR_MS);
@@ -273,6 +303,7 @@ export class MapaCasaDialogComponent {
   }
 
   ir(lugar: LugarEncontrado): void {
+    this.tocado = true;
     this.resultados.set([]);
     this.mapa?.setView([lugar.latitud, lugar.longitud], ZOOM_MINIMO_PARA_MARCAR);
   }

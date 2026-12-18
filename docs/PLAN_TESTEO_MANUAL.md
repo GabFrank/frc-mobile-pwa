@@ -724,7 +724,10 @@ un central sin estos datos la tarjeta no aparece.
 3. Arrastrar el mapa (o tocar un punto) hasta dejar el pin sobre la casa
 4. Tocar **Esta es mi casa** y guardar
 
-**Esperado:** abre a pantalla completa, en lo ya cargado o en la sucursal. Los
+**Esperado:** abre a pantalla completa. Con la casa ya cargada arranca ahí; sin
+casa dice **Buscando dónde estás…** y se acerca solo a las calles de donde está
+el teléfono (si ya moviste el mapa, no salta). Sin permiso de ubicación avisa
+que escribas el barrio arriba. Los
 resultados aparecen solos un par de segundos después de dejar de escribir. Lejos
 (zoom bajo) **Esta es mi casa** está deshabilitado y pide acercar. El aviso
 dice **Ubicación marcada en el mapa. Revisala antes de guardar.**, y el legajo

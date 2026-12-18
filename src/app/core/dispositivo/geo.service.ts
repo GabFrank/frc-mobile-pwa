@@ -391,4 +391,27 @@ export class GeoService {
       Math.sin(dLng / 2) ** 2 * Math.cos(aRad(latA)) * Math.cos(aRad(latB));
     return RADIO_TIERRA_M * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
+
+  /**
+   * Una sola lectura rápida, sin alta precisión: alcanza para centrar un mapa
+   * en el barrio, no para marcar nada. `null` sin permiso o sin respuesta.
+   */
+  posicionAproximada(): Promise<Posicion | null> {
+    if (!this.disponible) {
+      return Promise.resolve(null);
+    }
+    return new Promise((resolver) =>
+      navigator.geolocation.getCurrentPosition(
+        (p) =>
+          resolver({
+            latitud: p.coords.latitude,
+            longitud: p.coords.longitude,
+            precision: p.coords.accuracy,
+            lecturas: 1,
+          }),
+        () => resolver(null),
+        { enableHighAccuracy: false, maximumAge: 5 * 60_000, timeout: 10_000 },
+      ),
+    );
+  }
 }

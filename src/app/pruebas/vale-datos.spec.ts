@@ -136,13 +136,23 @@ describe('Formulario de datos', () => {
     });
   });
 
-  it('con el GPS denegado se puede marcar en el mapa, que arranca en la sucursal', async () => {
+  it('con el GPS denegado se puede marcar en el mapa, que se acerca a donde está el teléfono', async () => {
     const f = abrir(falta('UBICACION'));
     await f.componentInstance.usarGps();
     expect(f.componentInstance.valido()).toBe(false);
     dialog.open.mockReturnValue({ afterClosed: () => of({ latitud: -24.07, longitud: -54.31 }) });
     await f.componentInstance.marcarEnMapa();
-    expect(dialog.open.mock.calls[0][1].data).toEqual({ inicio: { latitud: -24.1, longitud: -54.2 } });
+    // Sin casa cargada: arranca en la sucursal y se acerca solo a donde está el teléfono.
+    expect(dialog.open.mock.calls[0][1].data).toEqual({
+      inicio: { latitud: -24.1, longitud: -54.2 },
+      irAMiUbicacion: true,
+    });
+    // Con la casa ya marcada, vuelve a abrir ahí, sin moverse.
+    await f.componentInstance.marcarEnMapa();
+    expect(dialog.open.mock.calls[1][1].data).toEqual({
+      inicio: { latitud: -24.07, longitud: -54.31, origen: 'MAPA' },
+      irAMiUbicacion: false,
+    });
     f.componentInstance.guardar();
     expect(rrhh.guardarMisDatos).toHaveBeenCalledWith({
       latitud: -24.07,

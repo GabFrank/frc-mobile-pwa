@@ -128,6 +128,8 @@ export interface MotivoVale {
 export interface Vale {
   id?: number;
   monto?: number;
+  /** Lo que pidió desde la app. RRHH puede aprobar menos. */
+  montoSolicitado?: number;
   fecha?: string;
   estado?: ValeEstado;
   motivo?: MotivoVale;

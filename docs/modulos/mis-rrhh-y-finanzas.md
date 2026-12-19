@@ -164,6 +164,7 @@ mientras falte algo.
 - **Repetir un pedido que no se sabe si llegó** usa la misma clave de
   idempotencia: el central devuelve el vale que ya creó.
 - **Rechazado no es un estado del central**: es `ANULADO` con `motivoRechazo`.
+- **`monto` es lo aprobado**, que puede ser menos que `montoSolicitado` (lo que pidió desde la app; nulo en los del escritorio).
   Sin motivo, se anuló. Al pagarse o rechazarse llega un aviso de tipo
   `RRHH_VALE_RESULTADO`, solo al dueño del vale.
 

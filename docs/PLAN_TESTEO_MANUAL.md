@@ -738,6 +738,18 @@ resultados aparecen solos un par de segundos después de dejar de escribir. Lejo
 sale el snack **Ubicación marcada correctamente**, y el legajo
 del escritorio dice **Marcada a mano en el mapa** con la fecha.
 
+### 8.11b · Las capas y la coordenada del mapa
+1. Abrir el mapa de la casa y mirar con qué mapa arranca
+2. Tocar el botón de capas (arriba a la derecha) y elegir **Satelital + Nombres**, después **OpenStreetMap**
+3. Acercar hasta ver las casas y mover el mapa
+4. Tocar **Esta es mi casa**, y en el formulario tocar **Ver en el mapa**
+
+**Esperado:** arranca en **Google Maps**. Cada capa se dibuja sin mover el punto, y la
+satelital se sigue viendo al máximo acercamiento (nunca un cartel gris).
+El pin lleva una casa. Abajo del mapa se ve la coordenada, que cambia al mover
+el mapa. La misma coordenada queda en el formulario, y Google Maps abre
+en ese punto.
+
 ### 8.12 · El vale rechazado o pagado
 1. Pedir un vale; en el escritorio, RRHH → Vales → **Rechazar** con un motivo
 2. Abrir Vales en la app, y Notificaciones
@@ -9690,7 +9702,7 @@ el precio en su moneda.
 | 5 · PWA | 7 | 6 | 1 | |
 | 6 · Accesibilidad | 5 | | | |
 | 7 · Abrir y cerrar caja | 9 | | | |
-| 8 · Mi trabajo | 12 | | | |
+| 8 · Mi trabajo | 13 | | | |
 | 9 · Mis finanzas | 7 | | | |
 | 10 · Escáner, vía ZXing (Safari en Mac) | 6 | 6 | | |
 | 11 · iOS real *(necesita dispositivo)* | 7 | | | |
@@ -9803,7 +9815,7 @@ el precio en su moneda.
 | 118 · Inventario: los pesables con los gramos | 3 | | | |
 | 119 · El nombre de la empresa en el login | 3 | | | |
 | 120 · Kiosco: un precio en dólares cargado con la sesión abierta | 6 | 6 | | |
-| **Total** | **958** | | | |
+| **Total** | **959** | | | |
 
 > El total se recalcula **sumando la columna «Casos»**, no arrastrando el
 > número anterior. Al 2026-09-04 la tabla venía diciendo **494** cuando las

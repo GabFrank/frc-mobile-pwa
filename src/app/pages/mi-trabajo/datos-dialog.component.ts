@@ -22,7 +22,13 @@ import { coordenadasDe } from 'src/app/pages/marcacion/deteccion-sucursal.util';
 import { CampoFechaComponent } from 'src/app/shared/campos/campo-fecha.component';
 import { aIso } from 'src/app/shared/campos/fecha-py';
 import { OpcionSeleccion, SelectorComponent } from 'src/app/shared/selector/selector.component';
-import { MapaCasaData, MapaCasaDialogComponent, Punto, puntoDeEnlace } from './mapa-casa-dialog.component';
+import {
+  coordenadaLegible,
+  MapaCasaData,
+  MapaCasaDialogComponent,
+  Punto,
+  puntoDeEnlace,
+} from './mapa-casa-dialog.component';
 import { RrhhService } from './rrhh.service';
 
 export interface DatosDialogData {
@@ -188,6 +194,9 @@ export function telefonoValido(texto: string): boolean {
               <p>{{ aviso.texto }}</p>
             </div>
           }
+          @if (coordenada(); as c) {
+            <p class="coordenada"><frc-icono nombre="home" [tamano]="20" /> {{ c }}</p>
+          }
           @if (mapa(); as url) {
             <a matButton [href]="url" target="_blank" rel="noopener">Ver en el mapa</a>
           }
@@ -234,6 +243,14 @@ export function telefonoValido(texto: string): boolean {
       font-size: var(--fs-label);
     }
     .estado p { margin: 0; color: var(--text); }
+    .coordenada {
+      display: flex;
+      align-items: center;
+      gap: var(--sp-1);
+      margin: 0;
+      font-family: var(--font-num);
+      user-select: text;
+    }
     .guardada {
       display: flex;
       align-items: center;
@@ -357,6 +374,12 @@ export class DatosDialogComponent {
     };
     // Un código que esta versión no conoce no la deja trabada: lo pide el central.
     return this.data.datos.faltantes.every((f) => cargado[f] ?? true);
+  });
+
+  /** La casa recién marcada o la ya guardada. */
+  readonly coordenada = computed(() => {
+    const p = this.ubicacion() ?? puntoDeEnlace(this.data.datos.ubicacionUrl);
+    return p ? coordenadaLegible(p) : null;
   });
 
   /** Para que la persona confirme que el punto es su casa antes de guardarlo. */

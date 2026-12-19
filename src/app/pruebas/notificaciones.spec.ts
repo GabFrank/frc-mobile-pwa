@@ -9,6 +9,9 @@ import {
   NotificacionComentario,
   descripcionDeTipo,
 } from '../domains/notificacion/notificacion.model';
+import { Location } from '@angular/common';
+import { AuthService } from '../core/auth/auth.service';
+import { InicioPage, REFRESCO_NO_LEIDAS_MS } from '../pages/inicio/inicio.page';
 import { ComentariosPage } from '../pages/notificaciones/comentarios.page';
 import { NotificacionesService } from '../pages/notificaciones/notificacion.service';
 import { PreferenciasPage } from '../pages/notificaciones/preferencias.page';
@@ -95,12 +98,59 @@ describe('Hilo de comentarios', () => {
     expect(servicio.comentar).toHaveBeenCalledWith(5, 'primero', undefined);
   });
 
+  const abrirAviso = (aviso: object) => {
+    vi.spyOn(TestBed.inject(Location), 'getState').mockReturnValue({ aviso });
+    return montar();
+  };
+
+  it('muestra el mensaje del aviso, con su hilo', () => {
+    const f = abrirAviso({ id: 5, tipo: 'RETIRO', titulo: 'Retiro', mensaje: 'Se retiró de la caja 3' });
+    expect(f.nativeElement.textContent).toContain('Se retiró de la caja 3');
+    expect(f.nativeElement.querySelector('input')).not.toBeNull();
+    expect(servicio.comentarios).toHaveBeenCalledWith(5);
+  });
+
+  it('el aviso de un vale no ofrece comentar: nadie más lo lee', () => {
+    const f = abrirAviso({ id: 5, tipo: 'RRHH_VALE_RESULTADO', titulo: 'Vale rechazado', mensaje: 'Sin fondos' });
+    expect(f.nativeElement.textContent).toContain('Sin fondos');
+    expect(f.nativeElement.querySelector('input')).toBeNull();
+    expect(servicio.comentarios).not.toHaveBeenCalled();
+  });
+
   it('no manda un comentario vacío', () => {
     const f = montar();
     f.componentInstance.texto.set('   ');
     f.componentInstance.enviar();
 
     expect(servicio.comentar).not.toHaveBeenCalled();
+  });
+});
+
+describe('Número de no leídas en Inicio', () => {
+  it('se pide al entrar, cada minuto y al volver a la app; al salir se corta', () => {
+    vi.useFakeTimers();
+    const refrescarConteo = vi.fn(() => of(1));
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        { provide: NotificacionesService, useValue: { refrescarConteo, noLeidas: () => 1 } },
+        { provide: AuthService, useValue: { usuario: () => null, roles: () => [] } },
+      ],
+    });
+    // Solo interesa el ciclo del conteo: los otros avisos de Inicio tienen sus pruebas.
+    TestBed.overrideComponent(InicioPage, { set: { imports: [], template: '' } });
+    const f = TestBed.createComponent(InicioPage);
+    expect(refrescarConteo).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(REFRESCO_NO_LEIDAS_MS);
+    expect(refrescarConteo).toHaveBeenCalledTimes(2);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(refrescarConteo).toHaveBeenCalledTimes(3);
+
+    f.destroy();
+    vi.advanceTimersByTime(REFRESCO_NO_LEIDAS_MS);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(refrescarConteo).toHaveBeenCalledTimes(3);
+    vi.useRealTimers();
   });
 });
 

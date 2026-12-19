@@ -162,6 +162,9 @@ mientras falte algo.
   central. Leaflet se carga con `import()`, así que no pesa en el arranque.
 - **Repetir un pedido que no se sabe si llegó** usa la misma clave de
   idempotencia: el central devuelve el vale que ya creó.
+- **Rechazado no es un estado del central**: es `ANULADO` con `motivoRechazo`.
+  Sin motivo, se anuló. Al pagarse o rechazarse llega un aviso de tipo
+  `RRHH_VALE_RESULTADO`, solo al dueño del vale.
 
 **El central se despliega antes que la PWA**: contra uno sin `misDatosMobile`
 no se pueden pedir vales.

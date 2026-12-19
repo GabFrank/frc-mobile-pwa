@@ -8,7 +8,6 @@ import { ActualizacionService } from '../core/actualizacion/actualizacion.servic
 import { AuthService } from '../core/auth/auth.service';
 import { CargandoService } from '../core/ui/cargando.service';
 import { TemaService } from '../core/tema/tema.service';
-import { NotificacionesService } from '../pages/notificaciones/notificacion.service';
 import { IconoComponent } from '../shared/icono/icono.component';
 import { RrhhService } from '../pages/mi-trabajo/rrhh.service';
 import { DESTINOS } from './nav';
@@ -175,7 +174,6 @@ export class ShellComponent {
   readonly cargando = inject(CargandoService);
   readonly tema = inject(TemaService);
   private readonly actualizacion = inject(ActualizacionService);
-  private readonly notificaciones = inject(NotificacionesService);
   private readonly rrhh = inject(RrhhService);
 
   constructor() {
@@ -183,12 +181,6 @@ export class ShellComponent {
     // pantalla con sesión: no tiene sentido ofrecer una recarga a alguien que
     // todavía está escribiendo su contraseña.
     this.actualizacion.iniciar();
-
-    // El conteo de no leídas solo se pedía desde la propia pantalla de
-    // notificaciones, así que el badge de Inicio siempre habría mostrado
-    // cero hasta que alguien entrara a mirarlas — justo lo contrario de para
-    // qué existe un badge. Se pide una vez al entrar al área con sesión.
-    this.notificaciones.refrescarConteo().subscribe({ error: () => undefined });
 
     // Datos del legajo que faltan para pedir vales (#794): punto en Cuenta.
     this.rrhh.refrescarFaltantes();

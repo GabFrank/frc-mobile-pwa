@@ -152,7 +152,7 @@ export class PaginaComponent {
    *
    * Encendido por defecto: escanear se hace desde cualquier pantalla y
    * pedirlo pantalla por pantalla garantiza que falte justo donde hacía
-   * falta. Se apaga donde estorbaría, que son cuatro casos:
+   * falta. Se apaga donde estorbaría, que son cinco casos:
    *
    * - un **formulario**: el flotante siempre navega, y se lleva lo cargado
    *   sin preguntar;
@@ -160,7 +160,8 @@ export class PaginaComponent {
    *   mismo ícono, y el flotante saca de la pantalla en vez de actuar sobre
    *   el registro;
    * - una pantalla que ya vive dentro de la cámara, o el kiosco de marcación;
-   * - una pantalla de **configuración**, donde no hay nada que escanear.
+   * - una pantalla de **configuración**, donde no hay nada que escanear;
+   * - **notificaciones**, que se leen.
    *
    * ⚠️ Apagarlo quita **una** vía de salida, no todas: la barra de navegación
    * del shell sigue ahí y tampoco pregunta.

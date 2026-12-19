@@ -150,6 +150,14 @@ También hereda la convención de nombres del resto del repo
 ⚠️ Varios argumentos son **`Int!`**, no `ID!` — `notificacionId`,
 `comentarioPadreId`. Mandar un string hace fallar la operación entera.
 
+## El detalle muestra el mensaje, y no siempre comentarios
+
+`/notificaciones/:id` muestra el mensaje entero y, debajo, el hilo. El aviso
+viaja en el estado de la navegación porque el central no tiene consulta de uno
+solo: si se entra escribiendo la dirección, se ve solo el hilo. Los tipos de
+`TIPOS_SIN_COMENTARIOS` (el resultado de un vale) no tienen hilo: solo lo
+leería quien recibió el aviso.
+
 ## El árbol de comentarios se arma en el cliente
 
 El backend los devuelve **planos** con `comentarioPadre`; el agrupado es de la
@@ -181,7 +189,6 @@ la respuesta se siente roto, y dejarlo cambiado deja la pantalla mintiendo.
 | Qué | Espera a |
 |---|---|
 | **Recibir push** | registro del service worker contra FCM. En iOS solo funciona con la PWA **instalada** (16.4+) — ver la regla 7 de `CLAUDE.md` |
-| Badge de no leídas en el shell | el contador ya está en el servicio; falta mostrarlo en la barra |
 | Envío manual (`crear-notificacion`) | `enviarNotificacionPersonalizada` y la lista de usuarios activos |
 | Adjuntos en comentarios (`mediaUrl`) | subida de imágenes |
 | Filtro por `estadoTablero` y fechas | el servicio ya los acepta |

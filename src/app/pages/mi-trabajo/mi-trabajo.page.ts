@@ -140,7 +140,14 @@ const SEGMENTOS: readonly { clave: Segmento; etiqueta: string }[] = [
                 icono="dinero"
                 [clickable]="false"
               >
-                <frc-estado-chip pie enumerado="ValeEstado" [valor]="v.estado ?? null" />
+                <div pie>
+                  @if (v.motivoRechazo) {
+                    <frc-estado-chip etiqueta="Rechazado" tono="danger" />
+                    <div>{{ v.motivoRechazo }}</div>
+                  } @else {
+                    <frc-estado-chip enumerado="ValeEstado" [valor]="v.estado ?? null" />
+                  }
+                </div>
                 <frc-importe aparte [valor]="v.monto ?? 0" moneda="Guaraní" simbolo="₲" />
               </frc-card>
             } @empty {

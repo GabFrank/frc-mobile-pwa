@@ -119,10 +119,9 @@ Los accesos rápidos se filtran por rol igual que antes, con el enum `ROLES`.
 Se sumaron **Productos vencidos** y **Consultar precio** (el kiosco), y el
 acceso a Notificaciones lleva **badge de no leídas**.
 
-> ⚠️ **El conteo se pide al entrar al área con sesión**, desde el shell, no
-> desde la bandeja. Pedirlo solo en la pantalla de notificaciones —como
-> estaba— significa que el badge marca cero hasta que alguien va a mirar, que
-> es justo lo contrario de para qué existe un badge.
+> ⚠️ **El conteo lo pide Inicio**, no la bandeja: al entrar, al volver a la
+> app, cuando llega un push y cada minuto con la pantalla a la vista. Pedirlo
+> una sola vez dejaba el badge sin enterarse de lo que llegaba después.
 
 El **crédito por convenio** volvió, con el mismo comportamiento que en
 `frc-mobile`: arranca tapado y la preferencia persiste, porque la pantalla se

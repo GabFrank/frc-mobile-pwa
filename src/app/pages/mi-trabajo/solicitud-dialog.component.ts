@@ -72,7 +72,6 @@ function diasEntre(desde: string, hasta: string): number {
           simbolo="₲"
           [valor]="monto()"
           (valorChange)="monto.set($event)"
-          ayuda="El guaraní no lleva decimales: se redondea al salir del campo."
         />
 
         @if (motivos.length) {

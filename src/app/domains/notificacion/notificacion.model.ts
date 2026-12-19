@@ -95,11 +95,18 @@ export const DESCRIPCION_POR_TIPO: Readonly<Record<string, string>> = {
   RETIRO: 'Retiro realizado en sucursal',
   RRHH_ALERTA: 'Alerta del módulo de RRHH',
   RRHH_SOLICITUD: 'Solicitud de vale o vacación por aprobar',
+  RRHH_VALE_RESULTADO: 'Tu vale se pagó o se rechazó',
   TRANSFERENCIA_INICIADA: 'Transferencia entre sucursales',
   VENTA_CREDITO_CLIENTE: 'Compra a crédito propia',
   VENTA_STOCK_CRITICO: 'Venta con producto en stock cero o negativo',
   VENTA_TRANSFERENCIA: 'Venta con pago por transferencia',
 };
+
+/**
+ * Avisos personales: el hilo solo lo lee quien recibió el aviso, así que un
+ * comentario ahí no le llega a nadie.
+ */
+export const TIPOS_SIN_COMENTARIOS: ReadonlySet<string> = new Set(['RRHH_VALE_RESULTADO']);
 
 export function descripcionDeTipo(tipo: string | null | undefined): string {
   if (!tipo) {

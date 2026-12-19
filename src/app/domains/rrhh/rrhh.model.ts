@@ -131,6 +131,8 @@ export interface Vale {
   fecha?: string;
   estado?: ValeEstado;
   motivo?: MotivoVale;
+  /** Por qué RRHH lo rechazó. Sin motivo, un `ANULADO` se anuló. */
+  motivoRechazo?: string;
   funcionario?: Funcionario;
 }
 

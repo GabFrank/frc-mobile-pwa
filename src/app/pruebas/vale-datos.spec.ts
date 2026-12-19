@@ -436,6 +436,23 @@ describe('Pedir un vale', () => {
     expect(p.preparando()).toBe(false);
   });
 
+  it('un vale rechazado muestra el motivo en la tarjeta; uno anulado, no', async () => {
+    rrhh['vales'] = vi.fn(() =>
+      of([
+        { id: 2, monto: 1, estado: 'ANULADO', motivoRechazo: 'Sin fondos' },
+        { id: 1, monto: 1, estado: 'ANULADO' },
+      ]),
+    );
+    const f = TestBed.createComponent(MiTrabajoPage);
+    f.componentInstance.cambiarSegmento(1);
+    f.detectChanges();
+    await f.whenStable();
+    const cards = [...(f.nativeElement as HTMLElement).querySelectorAll('frc-card')].map((c) => c.textContent);
+    expect(cards[0]).toContain('Rechazado');
+    expect(cards[0]).toContain('Sin fondos');
+    expect(cards[1]).toContain('Anulado');
+  });
+
   it('repetir el mismo pedido tras un corte usa la misma clave; otro pedido, no', async () => {
     const p = pagina();
     rrhh['solicitarVale']!.mockReturnValue(throwError(() => new Error('corte')));

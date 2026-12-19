@@ -743,8 +743,8 @@ del escritorio dice **Marcada a mano en el mapa** con la fecha.
 2. Abrir Vales en la app, y Notificaciones
 3. Pedir otro y pagarlo en el escritorio
 
-**Esperado:** 1 y 2, el vale dice **Rechazado** con el motivo debajo, y llega el
-aviso **Vale rechazado** con el monto y el motivo. 3, el vale queda
+**Esperado:** 1 y 2, el vale dice **Rechazado** debajo del monto, con el motivo
+debajo de la fecha, y llega el aviso **Vale rechazado** con el monto y el motivo. 3, el vale queda
 **Confirmado** y llega **Vale pagado**. Un vale anulado (sin motivo) sigue
 diciendo **Anulado** y no avisa.
 

@@ -30,7 +30,7 @@
                 "input": "public"
               },
               {
-                "glob": "leaflet.css",
+                "glob": "{leaflet.css,images/layers*.png}",
                 "input": "node_modules/leaflet/dist",
                 "output": "leaflet"
               }

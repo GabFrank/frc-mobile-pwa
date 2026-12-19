@@ -157,7 +157,8 @@ mientras falte algo.
   después lo cambia RRHH.
 - **La ubicación** es el GPS (estando en la casa, con su margen: más de 80 m se
   rechaza) o un punto marcado en el mapa (`mapa-casa-dialog`: Leaflet con
-  OpenStreetMap y el buscador Nominatim, una búsqueda por segundo y solo al
+  las capas del desktop —Google Maps por defecto, satelital y OpenStreetMap—, la
+  coordenada a la vista y el buscador Nominatim, una búsqueda por segundo y solo al
   confirmar). Viaja `origenUbicacion` (`GPS`/`MAPA`); el enlace lo arma el
   central. Leaflet se carga con `import()`, así que no pesa en el arranque.
 - **Repetir un pedido que no se sabe si llegó** usa la misma clave de

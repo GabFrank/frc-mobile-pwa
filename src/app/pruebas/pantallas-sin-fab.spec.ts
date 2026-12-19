@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest';
  * - **las que viven dentro de la cámara y el kiosco de marcación**;
  * - **configuración**: en «Mi cuenta» no hay nada que escanear, y el botón
  *   tapaba la esquina de una pantalla de ajustes;
- * - **notificaciones**, que se leen.
+ * - **notificaciones y Mi trabajo**, que se leen.
  *
  * La lista es explícita a propósito. Una pantalla nueva nace con el flotante
  * encendido, que es el valor por defecto de `frc-pagina`, y no rompe nada.
@@ -68,7 +68,8 @@ const SIN_FLOTANTE: readonly string[] = [
   // Configuración: nada que escanear.
   'cuenta/cuenta.page.ts',
   'notificaciones/preferencias.page.ts',
-  // Notificaciones: se lee, no se escanea (pedido de Franco, 2026-12-19).
+  // Se leen, no se escanea (pedido de Franco, 2026-12-19).
+  'mi-trabajo/mi-trabajo.page.ts',
   'notificaciones/comentarios.page.ts',
   'notificaciones/notificaciones.page.ts',
 ];

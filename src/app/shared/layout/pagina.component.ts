@@ -161,7 +161,7 @@ export class PaginaComponent {
    *   el registro;
    * - una pantalla que ya vive dentro de la cámara, o el kiosco de marcación;
    * - una pantalla de **configuración**, donde no hay nada que escanear;
-   * - **notificaciones**, que se leen.
+   * - **notificaciones y Mi trabajo**, que se leen.
    *
    * ⚠️ Apagarlo quita **una** vía de salida, no todas: la barra de navegación
    * del shell sigue ahí y tampoco pregunta.

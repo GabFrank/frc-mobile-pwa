@@ -77,7 +77,7 @@ const SEGMENTOS: readonly { clave: Segmento; etiqueta: string }[] = [
     .mas { align-self: center; margin-top: var(--sp-3); }
   `,
   template: `
-    <frc-pagina titulo="Mi trabajo" [conVolver]="true">
+    <frc-pagina titulo="Mi trabajo" [conVolver]="true" [conEscaner]="false">
       @if (puedeAprobar()) {
         <button accionBarra matButton class="aprobar" (click)="irAAprobaciones()">
           Aprobaciones

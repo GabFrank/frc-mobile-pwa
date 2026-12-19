@@ -7377,10 +7377,10 @@ navegación siguen estando: la pantalla vive dentro del shell.
 la etapa. Con el QR de otra transferencia abre la otra, no habilita esta.
 
 ### 80.5 · Las pantallas de navegación lo conservan
-1. Recorrer **Inicio**, **Operaciones**, **Mi trabajo**, la lista de
-   **Transferencias** y el detalle de una **devolución**.
+1. Recorrer **Inicio**, **Operaciones**, la lista de **Transferencias** y el detalle de una **devolución**.
 
-**Esperado:** el flotante está en todas y sigue leyendo cualquier código.
+**Esperado:** el flotante está en todas y sigue leyendo cualquier código. En
+**Mi trabajo** no está.
 
 ### 80.6 · No queda una franja vacía al pie
 1. En **Caja chica** con muchas solicitudes, bajar hasta el final.

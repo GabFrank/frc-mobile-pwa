@@ -449,7 +449,7 @@ describe('Pedir un vale', () => {
     await f.whenStable();
     const cards = [...(f.nativeElement as HTMLElement).querySelectorAll('frc-card')].map((c) => c.textContent);
     expect(cards[0]).toContain('Rechazado');
-    expect(cards[0]).toContain('Sin fondos');
+    expect(cards[0]).toContain('Motivo: Sin fondos');
     expect(cards[1]).toContain('Anulado');
   });
 

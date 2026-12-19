@@ -67,6 +67,8 @@ const SEGMENTOS: readonly { clave: Segmento; etiqueta: string }[] = [
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
+    /* El slot va a todo el ancho y alinea a la derecha: es para botones. */
+    .motivo { width: 100%; overflow-wrap: anywhere; }
     .aprobar { --mat-button-text-label-text-color: var(--on-brand); }
     /*
       La barra reparte el ancho entre sus hijos, pero el botón de Material
@@ -141,7 +143,7 @@ const SEGMENTOS: readonly { clave: Segmento; etiqueta: string }[] = [
                 [clickable]="false"
               >
                 @if (v.motivoRechazo) {
-                  <div pie>{{ v.motivoRechazo }}</div>
+                  <div botonera class="motivo"><strong>Motivo:</strong> {{ v.motivoRechazo }}</div>
                 }
                 <frc-importe aparte [valor]="v.monto ?? 0" moneda="Guaraní" simbolo="₲" />
                 <frc-estado-chip

@@ -658,7 +658,7 @@ es lo correcto, no un bug.
 
 **Esperado:** el diálogo se llama **Pedir vale**, sin casilla de adelanto; avisa
 **Vale solicitado** y aparece en la lista como **Vale**, **Solicitado**.
-El campo de importe muestra `₲` sin pisar la etiqueta. Sin motivo,
+El campo de importe muestra `₲` sin pisar la etiqueta, sin texto de ayuda. Sin motivo,
 **Solicitar** queda deshabilitado.
 
 ### 8.4 · Solicitar vacaciones
@@ -737,6 +737,17 @@ resultados aparecen solos un par de segundos después de dejar de escribir. Lejo
 (zoom bajo) **Esta es mi casa** está deshabilitado y pide acercar. El aviso
 sale el snack **Ubicación marcada correctamente**, y el legajo
 del escritorio dice **Marcada a mano en el mapa** con la fecha.
+
+### 8.12 · El vale rechazado o pagado
+1. Pedir un vale; en el escritorio, RRHH → Vales → **Rechazar** con un motivo
+2. Abrir Vales en la app, y Notificaciones
+3. Pedir otro y pagarlo en el escritorio
+
+**Esperado:** 1 y 2, el vale dice **Rechazado** debajo del monto, y abajo, a
+todo el ancho de la tarjeta, **Motivo:** y el texto, y llega el aviso **Vale rechazado** con el monto y el motivo. 3, el vale queda
+**Confirmado** y llega **Vale pagado**. Un vale anulado (sin motivo) sigue
+diciendo **Anulado** y no avisa.
+
 
 ---
 
@@ -1312,8 +1323,9 @@ en vez de quedar en blanco.
 ### 16.2 · Abrir marca como leída — sin probar (sin datos)
 1. Tocar una notificación sin leer
 
-**Esperado:** abre el hilo de comentarios y, al volver, esa fila ya no está
-en «Sin leer».
+**Esperado:** abre **Notificación** con el título, la fecha y el mensaje
+entero, y el hilo de comentarios debajo. Al volver, esa fila ya no está en
+«Sin leer». En un aviso de **vale pagado o rechazado** no hay comentarios.
 
 ### 16.3 · Comentar — sin probar (sin datos)
 1. En el hilo, escribir un comentario y **Enviar**
@@ -1339,7 +1351,8 @@ en «Sin leer».
 
 **Esperado:** una fila por tipo. Las obligatorias —diferencia de maletín, por
 ejemplo— aparecen **con el interruptor deshabilitado** y el texto «Siempre se
-envía». No están escondidas.
+envía». No están escondidas. Ni ahí, ni en
+la lista, ni en el mensaje aparece el botón flotante de escanear.
 
 Confirmado: «Alerta de seguridad por nuevo dispositivo» y «Notificación de
 compra a crédito propia» aparecen con el interruptor deshabilitado (gris,
@@ -2277,8 +2290,10 @@ y pide confirmar. Al aceptar, termina en el login.
 **Esperado:** el acceso *Notificaciones* muestra el número. Con más de 99 dice
 `99+`. Al marcar todas como leídas, desaparece.
 
-> El conteo se pide **al entrar**, no al abrir la bandeja: si solo aparece
-> después de visitar Notificaciones, es un fallo.
+2. Con Inicio abierto, que llegue un aviso nuevo.
+
+**Esperado:** el número sube solo: en el momento si el push está activo, y si
+no, en un minuto como mucho, o al volver a Inicio o a la app.
 
 ---
 
@@ -7362,10 +7377,10 @@ navegación siguen estando: la pantalla vive dentro del shell.
 la etapa. Con el QR de otra transferencia abre la otra, no habilita esta.
 
 ### 80.5 · Las pantallas de navegación lo conservan
-1. Recorrer **Inicio**, **Operaciones**, **Mi trabajo**, la lista de
-   **Transferencias** y el detalle de una **devolución**.
+1. Recorrer **Inicio**, **Operaciones**, la lista de **Transferencias** y el detalle de una **devolución**.
 
-**Esperado:** el flotante está en todas y sigue leyendo cualquier código.
+**Esperado:** el flotante está en todas y sigue leyendo cualquier código. En
+**Mi trabajo** no está.
 
 ### 80.6 · No queda una franja vacía al pie
 1. En **Caja chica** con muchas solicitudes, bajar hasta el final.
@@ -9675,7 +9690,7 @@ el precio en su moneda.
 | 5 · PWA | 7 | 6 | 1 | |
 | 6 · Accesibilidad | 5 | | | |
 | 7 · Abrir y cerrar caja | 9 | | | |
-| 8 · Mi trabajo | 11 | | | |
+| 8 · Mi trabajo | 12 | | | |
 | 9 · Mis finanzas | 7 | | | |
 | 10 · Escáner, vía ZXing (Safari en Mac) | 6 | 6 | | |
 | 11 · iOS real *(necesita dispositivo)* | 7 | | | |
@@ -9788,7 +9803,7 @@ el precio en su moneda.
 | 118 · Inventario: los pesables con los gramos | 3 | | | |
 | 119 · El nombre de la empresa en el login | 3 | | | |
 | 120 · Kiosco: un precio en dólares cargado con la sesión abierta | 6 | 6 | | |
-| **Total** | **957** | | | |
+| **Total** | **958** | | | |
 
 > El total se recalcula **sumando la columna «Casos»**, no arrastrando el
 > número anterior. Al 2026-09-04 la tabla venía diciendo **494** cuando las

@@ -67,6 +67,8 @@ const SEGMENTOS: readonly { clave: Segmento; etiqueta: string }[] = [
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
+    /* El slot va a todo el ancho y alinea a la derecha: es para botones. */
+    .motivo { width: 100%; overflow-wrap: anywhere; }
     .aprobar { --mat-button-text-label-text-color: var(--on-brand); }
     /*
       La barra reparte el ancho entre sus hijos, pero el botón de Material
@@ -75,7 +77,7 @@ const SEGMENTOS: readonly { clave: Segmento; etiqueta: string }[] = [
     .mas { align-self: center; margin-top: var(--sp-3); }
   `,
   template: `
-    <frc-pagina titulo="Mi trabajo" [conVolver]="true">
+    <frc-pagina titulo="Mi trabajo" [conVolver]="true" [conEscaner]="false">
       @if (puedeAprobar()) {
         <button accionBarra matButton class="aprobar" (click)="irAAprobaciones()">
           Aprobaciones
@@ -140,8 +142,17 @@ const SEGMENTOS: readonly { clave: Segmento; etiqueta: string }[] = [
                 icono="dinero"
                 [clickable]="false"
               >
-                <frc-estado-chip pie enumerado="ValeEstado" [valor]="v.estado ?? null" />
+                @if (v.motivoRechazo) {
+                  <div botonera class="motivo"><strong>Motivo:</strong> {{ v.motivoRechazo }}</div>
+                }
                 <frc-importe aparte [valor]="v.monto ?? 0" moneda="Guaraní" simbolo="₲" />
+                <frc-estado-chip
+                  aparte
+                  enumerado="ValeEstado"
+                  [valor]="v.estado ?? null"
+                  [etiqueta]="v.motivoRechazo ? 'Rechazado' : null"
+                  tono="danger"
+                />
               </frc-card>
             } @empty {
               <frc-estado-vacio

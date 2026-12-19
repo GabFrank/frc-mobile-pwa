@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject } from '@angular/core';
+import { SwPush } from '@angular/service-worker';
 import { Router } from '@angular/router';
 
 import { AuthService } from 'src/app/core/auth/auth.service';
@@ -22,6 +23,9 @@ interface AccesoRapido {
   /** Cuántos pendientes mostrar en el badge. Sin esto, no lleva badge. */
   pendientes?: () => number;
 }
+
+/** Cada cuánto se vuelve a contar lo no leído con Inicio a la vista. */
+export const REFRESCO_NO_LEIDAS_MS = 60_000;
 
 @Component({
   selector: 'frc-inicio',
@@ -180,6 +184,27 @@ export class InicioPage {
       (a) => !a.roles?.length || this.roleService.tieneAlgunRol(roles, a.roles),
     );
   });
+
+  /**
+   * El número se vuelve a pedir al entrar a Inicio, al volver a la app, cuando
+   * llega un push y cada minuto: quien no activó los avisos no recibe push.
+   */
+  constructor() {
+    const refrescar = () => {
+      if (!document.hidden) {
+        this.notificaciones.refrescarConteo().subscribe({ error: () => undefined });
+      }
+    };
+    refrescar();
+    const reloj = setInterval(refrescar, REFRESCO_NO_LEIDAS_MS);
+    document.addEventListener('visibilitychange', refrescar);
+    const push = inject(SwPush, { optional: true })?.messages.subscribe(refrescar);
+    inject(DestroyRef).onDestroy(() => {
+      clearInterval(reloj);
+      document.removeEventListener('visibilitychange', refrescar);
+      push?.unsubscribe();
+    });
+  }
 
   ir(ruta: string): void {
     void this.router.navigate([ruta]);

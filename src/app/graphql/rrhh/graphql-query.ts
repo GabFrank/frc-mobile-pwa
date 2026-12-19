@@ -21,7 +21,7 @@ export const misRecibosMobileQuery = gql`
 export const misValesMobileQuery = gql`
   query ($usuarioId: ID!, $page: Int, $size: Int) {
     data: misValesMobile(usuarioId: $usuarioId, page: $page, size: $size) {
-      id monto fecha estado motivo { id }
+      id monto fecha estado motivo { id } motivoRechazo
     }
   }
 `;

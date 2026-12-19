@@ -4,6 +4,7 @@ import {
   DestroyRef,
   ElementRef,
   afterNextRender,
+  computed,
   inject,
   signal,
   viewChild,
@@ -49,6 +50,45 @@ export function puntoDeEnlace(url: string | null | undefined): Punto | null {
   return m ? { latitud: Number(m[1]), longitud: Number(m[2]) } : null;
 }
 
+/** «-24.064024, -54.307917»: seis decimales son unos 10 cm, y se puede pegar tal cual en Google Maps. */
+export function coordenadaLegible(p: Punto): string {
+  return `${p.latitud.toFixed(6)}, ${p.longitud.toFixed(6)}`;
+}
+
+/** El nombre de la capa con la que se abre el mapa, igual que en el desktop. */
+export const CAPA_INICIAL = 'Google Maps';
+
+/**
+ * Las mismas capas, en el mismo orden, que los mapas del desktop
+ * (`ubicacion-marcacion` y `list-mapas`). Todo por https: la PWA se sirve así
+ * y el navegador no deja pasar las teselas por http.
+ */
+export function capasDelMapa(L: typeof Leaflet): Record<string, Leaflet.Layer> {
+  const esri = (servicio: string, opciones: Leaflet.TileLayerOptions, parametros = '') =>
+    L.tileLayer(
+      `https://server.arcgisonline.com/ArcGIS/rest/services/${servicio}/MapServer/tile/{z}/{y}/{x}${parametros}`,
+      { maxZoom: 19, ...opciones },
+    );
+  return {
+    OpenStreetMap: L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap',
+    }),
+    'Satelital + Nombres': L.layerGroup([
+      // Muy de cerca Esri no tiene foto en el interior y manda un cartel gris. Abajo va la del
+      // zoom 17, que está en todos lados, agrandada; `blankTile=false` cambia el cartel por un 404.
+      esri('World_Imagery', { maxNativeZoom: 17, zIndex: 1, attribution: 'Tiles &copy; Esri' }),
+      esri('World_Imagery', { minZoom: 18, zIndex: 2 }, '?blankTile=false'),
+      esri('Reference/World_Boundaries_and_Places', { zIndex: 3 }),
+      esri('Reference/World_Transportation', { zIndex: 4 }),
+    ]),
+    [CAPA_INICIAL]: L.tileLayer('https://mt0.google.com/vt/lyrs=m&hl=es&x={x}&y={y}&z={z}', {
+      maxZoom: 19,
+      attribution: '&copy; Google Maps',
+    }),
+  };
+}
+
 /** Nominatim devuelve «Calle, Barrio, Distrito, Departamento, CP, Paraguay»: alcanza con lo primero. */
 export function nombreCorto(nombreCompleto: string): string {
   return nombreCompleto.split(',').map((p) => p.trim()).filter(Boolean).slice(0, 3).join(', ');
@@ -92,12 +132,15 @@ export function nombreCorto(nombreCompleto: string): string {
 
       <div class="lienzo">
         <div #mapa class="mapa"></div>
-        <span class="pin" aria-hidden="true"></span>
+        <span class="pin" aria-hidden="true"><frc-icono nombre="home" [tamano]="20" /></span>
         @if (cargando()) {
           <p class="cargando">Cargando el mapa…</p>
         }
       </div>
 
+      @if (coordenada(); as c) {
+        <p class="coordenada"><frc-icono nombre="home" [tamano]="20" /> {{ c }}</p>
+      }
       <p class="ayuda">
         {{ zoom() < zoomMinimo
           ? 'Acercá el mapa con dos dedos hasta ver las casas.'
@@ -139,15 +182,29 @@ export function nombreCorto(nombreCompleto: string): string {
       position: absolute;
       left: 50%;
       top: 50%;
-      width: var(--sp-6);
-      height: var(--sp-6);
-      transform: translate(-50%, -100%) rotate(-45deg);
+      display: grid;
+      place-items: center;
+      box-sizing: border-box;
+      width: calc(var(--sp-8) + var(--sp-1));
+      height: calc(var(--sp-8) + var(--sp-1));
+      /* Girado, la punta queda a media diagonal (70,7 %) del centro del cuadrado: 50 + 70,7. */
+      transform: translate(-50%, -120.7%) rotate(-45deg);
       transform-origin: center;
       border-radius: 50% 50% 50% 0;
-      background: var(--brand);
-      border: 2px solid var(--surface);
+      background: var(--brand-fill);
+      color: var(--on-tono);
+      border: 2px solid var(--on-tono);
       pointer-events: none;
       z-index: 500;
+    }
+    .pin frc-icono { transform: rotate(45deg); }
+    .coordenada {
+      display: flex;
+      align-items: center;
+      gap: var(--sp-1);
+      margin: 0;
+      font-family: var(--font-num);
+      user-select: text;
     }
     .cargando { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; }
     .ayuda { margin: 0; color: var(--text-soft); font-size: var(--fs-label); }
@@ -166,9 +223,16 @@ export class MapaCasaDialogComponent {
   readonly buscando = signal(false);
   readonly cargando = signal(true);
   readonly zoom = signal(0);
+  /** Lo que está bajo la punta del pin. Null hasta que haya mapa. */
+  private readonly centro = signal<Punto | null>(null);
+  readonly coordenada = computed(() => {
+    const c = this.centro();
+    return c ? coordenadaLegible(c) : null;
+  });
 
   private readonly geo = inject(GeoService);
   private mapa: Leaflet.Map | null = null;
+  private tamano: ResizeObserver | null = null;
   /** Ya movió el mapa o buscó: la ubicación del teléfono no lo saca de ahí. */
   private tocado = false;
   private ultimaBusqueda = 0;
@@ -180,6 +244,7 @@ export class MapaCasaDialogComponent {
     afterNextRender(() => void this.montar());
     inject(DestroyRef).onDestroy(() => {
       clearTimeout(this.pausa);
+      this.tamano?.disconnect();
       this.mapa?.remove();
       this.mapa = null;
     });
@@ -194,18 +259,27 @@ export class MapaCasaDialogComponent {
         [(inicio ?? PARAGUAY).latitud, (inicio ?? PARAGUAY).longitud],
         inicio ? 16 : 6,
       );
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '© OpenStreetMap',
-      }).addTo(mapa);
+      const capas = capasDelMapa(L);
+      capas[CAPA_INICIAL].addTo(mapa);
+      const control = L.control.layers(capas).addTo(mapa);
+      // Leaflet lo titula «Layers».
+      control.getContainer()?.querySelector('a')?.setAttribute('title', 'Cambiar el tipo de mapa');
       // Tocar un punto lo lleva bajo el pin.
       mapa.on('click', (e: Leaflet.LeafletMouseEvent) => mapa.panTo(e.latlng));
       mapa.on('zoomend', () => this.zoom.set(mapa.getZoom()));
+      const seguirCentro = () => {
+        const c = mapa.getCenter();
+        this.centro.set({ latitud: c.lat, longitud: c.lng });
+      };
+      mapa.on('move', seguirCentro);
+      seguirCentro();
       mapa.on('dragstart zoomstart', () => (this.tocado = true));
       this.zoom.set(mapa.getZoom());
       this.mapa = mapa;
-      // El diálogo termina de abrirse después: sin esto, Leaflet mide 0 y deja teselas grises.
-      setTimeout(() => mapa.invalidateSize(), 300);
+      // El lienzo cambia de alto al abrirse el diálogo, con el teclado y con los avisos o resultados.
+      // Sin avisarle, Leaflet deja teselas grises y su centro ya no es el punto que marca el pin.
+      this.tamano = new ResizeObserver(() => mapa.invalidateSize({ animate: false }));
+      this.tamano.observe(this.elemento().nativeElement);
       if (this.data.irAMiUbicacion) {
         void this.irAMiUbicacion(mapa);
       }

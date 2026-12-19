@@ -21,6 +21,9 @@ import {
   telefonoValido,
 } from '../pages/mi-trabajo/datos-dialog.component';
 import {
+  CAPA_INICIAL,
+  capasDelMapa,
+  coordenadaLegible,
   MapaCasaDialogComponent,
   nombreCorto,
   PAUSA_AL_ESCRIBIR_MS,
@@ -54,6 +57,23 @@ describe('Ayudas de los datos', () => {
     });
     expect(puntoDeEnlace('https://maps.app.goo.gl/AbC')).toBeNull();
     expect(puntoDeEnlace(null)).toBeNull();
+  });
+
+  it('muestra la coordenada lista para pegar en Google Maps', () => {
+    expect(coordenadaLegible({ latitud: -24.06402438, longitud: -54.3 })).toBe('-24.064024, -54.300000');
+  });
+
+  it('el mapa tiene las capas del desktop, abre en Google Maps y va todo por https', async () => {
+    const modulo = await import('leaflet');
+    const L = (modulo as unknown as { default?: typeof modulo }).default ?? modulo;
+    const capas = capasDelMapa(L);
+    expect(Object.keys(capas)).toEqual(['OpenStreetMap', 'Satelital + Nombres', 'Google Maps']);
+    expect(CAPA_INICIAL).toBe('Google Maps');
+    const urls = Object.values(capas).flatMap((c) =>
+      (c instanceof L.LayerGroup ? c.getLayers() : [c]).map((t) => (t as unknown as { _url: string })._url),
+    );
+    expect(urls).toHaveLength(6);
+    expect(urls.every((u) => u.startsWith('https://'))).toBe(true);
   });
 
   it('recorta el nombre del buscador del mapa', () => {
@@ -176,6 +196,8 @@ describe('Formulario de datos', () => {
       inicio: { latitud: -24.07, longitud: -54.31, origen: 'MAPA' },
       irAMiUbicacion: false,
     });
+    f.detectChanges();
+    expect(texto(f)).toContain('-24.070000, -54.310000');
     f.componentInstance.guardar();
     expect(rrhh.guardarMisDatos).toHaveBeenCalledWith({
       latitud: -24.07,

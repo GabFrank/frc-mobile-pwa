@@ -760,6 +760,14 @@ todo el ancho de la tarjeta, **Motivo:** y el texto, y llega el aviso **Vale rec
 **Confirmado** y llega **Vale pagado**. Un vale anulado (sin motivo) sigue
 diciendo **Anulado** y no avisa.
 
+### 8.13 · RRHH aprueba menos de lo pedido
+1. Pedir un vale; en el escritorio, RRHH → Vales → **Cambiar monto** y poner uno menor
+2. Abrir Vales en la app
+3. Pagar el vale y abrir Notificaciones
+
+**Esperado:** 2, la tarjeta muestra el monto aprobado y debajo de la fecha
+**Pediste** con el original; el cambio no avisa. 3, el aviso dice los dos montos.
+
 
 ---
 
@@ -9702,7 +9710,7 @@ el precio en su moneda.
 | 5 · PWA | 7 | 6 | 1 | |
 | 6 · Accesibilidad | 5 | | | |
 | 7 · Abrir y cerrar caja | 9 | | | |
-| 8 · Mi trabajo | 13 | | | |
+| 8 · Mi trabajo | 14 | | | |
 | 9 · Mis finanzas | 7 | | | |
 | 10 · Escáner, vía ZXing (Safari en Mac) | 6 | 6 | | |
 | 11 · iOS real *(necesita dispositivo)* | 7 | | | |
@@ -9815,7 +9823,7 @@ el precio en su moneda.
 | 118 · Inventario: los pesables con los gramos | 3 | | | |
 | 119 · El nombre de la empresa en el login | 3 | | | |
 | 120 · Kiosco: un precio en dólares cargado con la sesión abierta | 6 | 6 | | |
-| **Total** | **959** | | | |
+| **Total** | **960** | | | |
 
 > El total se recalcula **sumando la columna «Casos»**, no arrastrando el
 > número anterior. Al 2026-09-04 la tabla venía diciendo **494** cuando las

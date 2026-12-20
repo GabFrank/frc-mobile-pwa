@@ -475,6 +475,25 @@ describe('Pedir un vale', () => {
     expect(cards[1]).toContain('Anulado');
   });
 
+  it('si RRHH aprobó menos, la tarjeta dice también lo que pidió', async () => {
+    rrhh['vales'] = vi.fn(() =>
+      of([
+        { id: 3, monto: 300000, montoSolicitado: 500000, estado: 'SOLICITADO' },
+        { id: 2, monto: 500000, montoSolicitado: 500000, estado: 'SOLICITADO' },
+        { id: 1, monto: 500000, montoSolicitado: null, estado: 'SOLICITADO' },
+      ]),
+    );
+    const f = TestBed.createComponent(MiTrabajoPage);
+    f.componentInstance.cambiarSegmento(1);
+    f.detectChanges();
+    await f.whenStable();
+    const cards = [...(f.nativeElement as HTMLElement).querySelectorAll('frc-card')].map((c) => c.textContent);
+    expect(cards[0]).toContain('300.000');
+    expect(cards[0]).toMatch(/Pediste\s+₲\s*500\.000/);
+    expect(cards[1]).not.toContain('Pediste');
+    expect(cards[2]).not.toContain('Pediste');
+  });
+
   it('repetir el mismo pedido tras un corte usa la misma clave; otro pedido, no', async () => {
     const p = pagina();
     rrhh['solicitarVale']!.mockReturnValue(throwError(() => new Error('corte')));

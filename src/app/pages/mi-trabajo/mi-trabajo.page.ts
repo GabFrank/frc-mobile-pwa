@@ -142,6 +142,11 @@ const SEGMENTOS: readonly { clave: Segmento; etiqueta: string }[] = [
                 icono="dinero"
                 [clickable]="false"
               >
+                @if ((v.montoSolicitado ?? 0) > (v.monto ?? 0)) {
+                  <div pie>
+                    Pediste <frc-importe [valor]="v.montoSolicitado!" moneda="Guaraní" simbolo="₲" />
+                  </div>
+                }
                 @if (v.motivoRechazo) {
                   <div botonera class="motivo"><strong>Motivo:</strong> {{ v.motivoRechazo }}</div>
                 }

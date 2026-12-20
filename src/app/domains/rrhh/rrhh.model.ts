@@ -179,3 +179,57 @@ export interface Jornada {
   minutosLlegadaTardia?: number;
   estado?: string;
 }
+
+export type SolicitudFuncionarioTipo =
+  | 'UNIFORME'
+  | 'CONSTANCIA_TRABAJO'
+  | 'PERMISO'
+  | 'CAMBIO_HORARIO'
+  | 'RECLAMO_MARCACION'
+  | 'OTRO';
+
+export type SolicitudFuncionarioEstado = 'PENDIENTE' | 'APROBADA' | 'RECHAZADA';
+
+/**
+ * Lo que se le pide a RRHH y no es vale ni vacaciones. Aprobarlo solo
+ * contesta: el horario, la marcación o el permiso los carga RRHH aparte.
+ */
+export interface SolicitudFuncionario {
+  id?: number;
+  tipo?: SolicitudFuncionarioTipo;
+  detalle?: string;
+  /** `yyyy-MM-dd`. */
+  fechaDesde?: string | null;
+  fechaHasta?: string | null;
+  estado?: SolicitudFuncionarioEstado;
+  /** Obligatoria al rechazar; opcional al aprobar. */
+  respuesta?: string | null;
+  creadoEn?: string;
+}
+
+/** Sin funcionario: el central lo toma de la sesión. */
+export interface SolicitudFuncionarioInput {
+  tipo: SolicitudFuncionarioTipo;
+  detalle: string;
+  fechaDesde?: string | null;
+  fechaHasta?: string | null;
+}
+
+/** Qué fechas lleva cada pedido. El central rechaza las que sobran. */
+export const TIPOS_SOLICITUD: readonly {
+  valor: SolicitudFuncionarioTipo;
+  texto: string;
+  /** Etiqueta de la primera fecha; sin ella, el pedido no lleva fechas. */
+  desde?: string;
+  /** Solo el permiso tiene fecha de fin. */
+  hasta?: string;
+  /** No puede ser después de hoy. */
+  soloPasado?: boolean;
+}[] = [
+  { valor: 'UNIFORME', texto: 'Uniforme' },
+  { valor: 'CONSTANCIA_TRABAJO', texto: 'Constancia de trabajo' },
+  { valor: 'PERMISO', texto: 'Permiso', desde: 'Desde', hasta: 'Hasta' },
+  { valor: 'CAMBIO_HORARIO', texto: 'Cambio de horario', desde: 'Desde cuándo' },
+  { valor: 'RECLAMO_MARCACION', texto: 'Reclamo de marcación', desde: 'Día de la marcación', soloPasado: true },
+  { valor: 'OTRO', texto: 'Otro' },
+];

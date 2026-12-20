@@ -8,7 +8,19 @@ import { AuthService } from 'src/app/core/auth/auth.service';
 import { PdfService } from 'src/app/core/ui/pdf.service';
 import { PERMISOS } from 'src/app/domains/personas/roles/permisos';
 import { RoleService } from 'src/app/domains/personas/roles/role.service';
-import { Jornada, MisDatos, MotivoVale, Recibo, ResumenRrhh, Vacacion, Vale } from 'src/app/domains/rrhh/rrhh.model';
+import {
+  Jornada,
+  MisDatos,
+  MotivoVale,
+  Recibo,
+  ResumenRrhh,
+  SolicitudFuncionario,
+  SolicitudFuncionarioInput,
+  TIPOS_SOLICITUD,
+  Vacacion,
+  VacacionPeriodo,
+  Vale,
+} from 'src/app/domains/rrhh/rrhh.model';
 import { convertMsToTime, fechaLegible } from 'src/app/generic/utils/dateUtils';
 import { generateUUID } from 'src/app/generic/utils/string-utils';
 import { CardComponent } from 'src/app/shared/card/card.component';
@@ -21,6 +33,7 @@ import { DatoComponent } from 'src/app/shared/layout/dato.component';
 import { PaginaComponent } from 'src/app/shared/layout/pagina.component';
 import { SeccionComponent } from 'src/app/shared/layout/seccion.component';
 import { DatosDialogComponent, DatosDialogData } from './datos-dialog.component';
+import { PedidoDialogComponent } from './pedido-dialog.component';
 import { RrhhService, TAMANO_PAGINA } from './rrhh.service';
 import {
   SolicitudData,
@@ -30,7 +43,7 @@ import {
 } from './solicitud-dialog.component';
 import { DialogoService } from 'src/app/core/ui/dialogo.service';
 
-type Segmento = 'recibos' | 'vales' | 'vacaciones' | 'marcaciones';
+type Segmento = 'recibos' | 'vales' | 'vacaciones' | 'marcaciones' | 'solicitudes';
 
 // El orden sigue la frecuencia de consulta: la marcación se mira todos los
 // días, las vacaciones un par de veces al año.
@@ -39,6 +52,7 @@ const SEGMENTOS: readonly { clave: Segmento; etiqueta: string }[] = [
   { clave: 'vales', etiqueta: 'Vales' },
   { clave: 'recibos', etiqueta: 'Recibos' },
   { clave: 'vacaciones', etiqueta: 'Vacaciones' },
+  { clave: 'solicitudes', etiqueta: 'Solicitudes' },
 ];
 
 /**
@@ -46,7 +60,7 @@ const SEGMENTOS: readonly { clave: Segmento; etiqueta: string }[] = [
  *
  * **Carga por segmento, no todo junto.** Solo se consulta la pestaña activa,
  * y una vez consultada queda en caché hasta que se recarga a mano. Abrir la
- * pantalla dispara una query, no cuatro — el patrón viene del repo anterior
+ * pantalla dispara una query, no cinco — el patrón viene del repo anterior
  * y vale la pena conservarlo.
  */
 @Component({
@@ -69,6 +83,7 @@ const SEGMENTOS: readonly { clave: Segmento; etiqueta: string }[] = [
   styles: `
     /* El slot va a todo el ancho y alinea a la derecha: es para botones. */
     .motivo { width: 100%; overflow-wrap: anywhere; }
+    .detalle { overflow-wrap: anywhere; white-space: pre-line; }
     .aprobar { --mat-button-text-label-text-color: var(--on-brand); }
     /*
       La barra reparte el ancho entre sus hijos, pero el botón de Material
@@ -176,11 +191,50 @@ const SEGMENTOS: readonly { clave: Segmento; etiqueta: string }[] = [
                 icono="reloj"
                 [clickable]="false"
               />
-            } @empty {
+            }
+            @for (p of pedidosVacacion(); track p.id) {
+              <frc-card
+                titulo="Pedido de vacaciones"
+                [subtitulo]="rango(p.fechaDesde, p.fechaHasta)"
+                icono="calendario"
+                [clickable]="false"
+              >
+                <frc-estado-chip aparte enumerado="VacacionPeriodoEstado" [valor]="p.estado ?? null" />
+              </frc-card>
+            }
+            @if (!vacaciones().length && !pedidosVacacion().length) {
               <frc-estado-vacio
                 titulo="Sin saldo vacacional"
                 detalle="El saldo se genera al cumplir años de servicio."
                 icono="reloj"
+              />
+            }
+          }
+
+          @case ('solicitudes') {
+            @for (s of solicitudes(); track s.id) {
+              <frc-card
+                [titulo]="nombreTipo(s)"
+                [subtitulo]="fecha(s.creadoEn) ?? ''"
+                icono="documento"
+                [clickable]="false"
+              >
+                <div pie class="detalle">
+                  @if (s.fechaDesde) {
+                    <div>{{ rango(s.fechaDesde, s.fechaHasta) }}</div>
+                  }
+                  {{ s.detalle }}
+                </div>
+                @if (s.respuesta) {
+                  <div botonera class="motivo"><strong>Respuesta:</strong> {{ s.respuesta }}</div>
+                }
+                <frc-estado-chip aparte enumerado="SolicitudFuncionarioEstado" [valor]="s.estado ?? null" />
+              </frc-card>
+            } @empty {
+              <frc-estado-vacio
+                titulo="No pediste nada"
+                detalle="Uniforme, constancia, permiso, cambio de horario o un reclamo de marcación: pedilo con el botón de abajo."
+                icono="documento"
               />
             }
           }
@@ -218,7 +272,7 @@ const SEGMENTOS: readonly { clave: Segmento; etiqueta: string }[] = [
 
       @if (accion(); as a) {
         <div acciones>
-          <button matButton="filled" [disabled]="preparando()" (click)="solicitar(a.tipo)">
+          <button matButton="filled" [disabled]="preparando()" (click)="accionar(a.tipo)">
             {{ a.etiqueta }}
           </button>
         </div>
@@ -241,6 +295,8 @@ export class MiTrabajoPage {
   readonly vales = signal<Vale[]>([]);
   readonly vacaciones = signal<Vacacion[]>([]);
   readonly marcaciones = signal<Jornada[]>([]);
+  readonly solicitudes = signal<SolicitudFuncionario[]>([]);
+  readonly pedidosVacacion = signal<VacacionPeriodo[]>([]);
 
   readonly indice = signal(0);
   readonly segmento = computed<Segmento>(() => SEGMENTOS[this.indice()]!.clave);
@@ -256,10 +312,11 @@ export class MiTrabajoPage {
    * Vacaciones queda afuera: es un registro por año de servicio, así que ni
    * una carrera entera llena una página.
    */
-  private readonly pagina: Record<'marcaciones' | 'recibos' | 'vales', number> = {
+  private readonly pagina: Record<'marcaciones' | 'recibos' | 'vales' | 'solicitudes', number> = {
     marcaciones: 0,
     recibos: 0,
     vales: 0,
+    solicitudes: 0,
   };
 
   /**
@@ -285,12 +342,14 @@ export class MiTrabajoPage {
   private valeSinConfirmar: { pedido: SolicitudResultado; clave: string } | null = null;
 
   /** La acción del pie depende del segmento: no hay una sola para toda la pantalla. */
-  readonly accion = computed<{ tipo: TipoSolicitud; etiqueta: string } | null>(() => {
+  readonly accion = computed<{ tipo: TipoSolicitud | 'pedido'; etiqueta: string } | null>(() => {
     switch (this.segmento()) {
       case 'vales':
         return { tipo: 'vale', etiqueta: 'Solicitar vale' };
       case 'vacaciones':
         return { tipo: 'vacacion', etiqueta: 'Solicitar vacaciones' };
+      case 'solicitudes':
+        return { tipo: 'pedido', etiqueta: 'Nueva solicitud' };
       default:
         return null;
     }
@@ -304,6 +363,47 @@ export class MiTrabajoPage {
   cambiarSegmento(indice: number): void {
     this.indice.set(indice);
     this.cargarSegmento();
+  }
+
+  nombreTipo(s: SolicitudFuncionario): string {
+    return TIPOS_SOLICITUD.find((t) => t.valor === s.tipo)?.texto ?? 'Pedido';
+  }
+
+  /** «20/12/2026», o «Del 20/12/2026 al 22/12/2026». */
+  rango(desde: string | null | undefined, hasta: string | null | undefined): string {
+    const d = fechaLegible(desde, { conHora: false }) ?? '—';
+    const h = fechaLegible(hasta, { conHora: false });
+    return h == null || h === d ? d : `Del ${d} al ${h}`;
+  }
+
+  accionar(tipo: TipoSolicitud | 'pedido'): void {
+    void (tipo === 'pedido' ? this.nuevoPedido() : this.solicitar(tipo));
+  }
+
+  /**
+   * Un pedido a RRHH. El central devuelve el que ya existe si se repite uno
+   * igual pendiente, así que un reintento tras un corte no lo duplica.
+   */
+  async nuevoPedido(): Promise<void> {
+    if (this.preparando()) {
+      return;
+    }
+    const input = await this.dialogo.abrir<PedidoDialogComponent, undefined, SolicitudFuncionarioInput>(
+      PedidoDialogComponent,
+      undefined,
+    );
+    if (!input) {
+      return;
+    }
+    this.preparando.set(true);
+    this.rrhh.crearSolicitud(input).subscribe({
+      next: () => {
+        this.preparando.set(false);
+        this.traidos.delete('solicitudes');
+        this.cargarSegmento();
+      },
+      error: () => this.preparando.set(false),
+    });
   }
 
   dias(n: number | undefined): string {
@@ -509,6 +609,18 @@ export class MiTrabajoPage {
           next: (d) => { this.vacaciones.set(d ?? []); listo(d ?? []); },
           error: fallo,
         });
+        this.rrhh.pedidosVacacion().subscribe({
+          next: (d) => this.pedidosVacacion.set(d ?? []),
+          // Contra un central sin la consulta, o sin red: se ve el saldo igual.
+          error: () => this.pedidosVacacion.set([]),
+        });
+        break;
+      case 'solicitudes':
+        this.pagina.solicitudes = 0;
+        this.rrhh.solicitudes(0).subscribe({
+          next: (d) => { this.solicitudes.set(d ?? []); listo(d ?? [], TAMANO_PAGINA.solicitudes); },
+          error: fallo,
+        });
         break;
     }
   }
@@ -552,6 +664,12 @@ export class MiTrabajoPage {
       case 'recibos':
         this.rrhh.recibos(usuarioId, siguiente).subscribe({
           next: (d) => { this.recibos.update((p) => [...p, ...(d ?? [])]); alLlegar(d ?? []); },
+          error: alFallar,
+        });
+        break;
+      case 'solicitudes':
+        this.rrhh.solicitudes(siguiente).subscribe({
+          next: (d) => { this.solicitudes.update((p) => [...p, ...(d ?? [])]); alLlegar(d ?? []); },
           error: alFallar,
         });
         break;

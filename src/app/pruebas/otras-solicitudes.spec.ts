@@ -1,0 +1,177 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { MatDialogRef } from '@angular/material/dialog';
+import { provideRouter } from '@angular/router';
+import { of, throwError } from 'rxjs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { AuthService } from '../core/auth/auth.service';
+import { DialogoService } from '../core/ui/dialogo.service';
+import { Usuario } from '../domains/personas/usuario.model';
+import { descripcionDeTipo, TIPOS_SIN_COMENTARIOS } from '../domains/notificacion/notificacion.model';
+import { MiTrabajoPage } from '../pages/mi-trabajo/mi-trabajo.page';
+import { hoyLocal, PedidoDialogComponent } from '../pages/mi-trabajo/pedido-dialog.component';
+import { RrhhService } from '../pages/mi-trabajo/rrhh.service';
+
+describe('Diálogo de nueva solicitud', () => {
+  let close: ReturnType<typeof vi.fn>;
+  const abrir = () => {
+    close = vi.fn();
+    TestBed.configureTestingModule({ providers: [{ provide: MatDialogRef, useValue: { close } }] });
+    const f = TestBed.createComponent(PedidoDialogComponent);
+    f.detectChanges();
+    return f;
+  };
+  const fechas = (f: { nativeElement: HTMLElement }) =>
+    [...f.nativeElement.querySelectorAll('input[type=date]')].length;
+
+  it('hoy es el del teléfono, no el de UTC', () => {
+    expect(hoyLocal(new Date(2026, 11, 20, 23, 30))).toBe('2026-12-20');
+  });
+
+  it('cada tipo pide solo sus fechas', () => {
+    const f = abrir();
+    const c = f.componentInstance;
+    const cuantas = (tipo: Parameters<typeof c.elegir>[0]) => {
+      c.elegir(tipo);
+      f.detectChanges();
+      return fechas(f);
+    };
+    expect(cuantas('UNIFORME')).toBe(0);
+    expect(cuantas('PERMISO')).toBe(2);
+    expect(cuantas('RECLAMO_MARCACION')).toBe(1);
+    expect(cuantas('CAMBIO_HORARIO')).toBe(1);
+  });
+
+  it('sin detalle, con rango al revés o con un reclamo futuro no deja enviar', () => {
+    const c = abrir().componentInstance;
+    c.elegir('PERMISO');
+    expect(c.valido()).toBe(false);
+    c.detalle.set('Turno médico');
+    expect(c.valido()).toBe(true);
+    c.hasta.set('2000-01-01');
+    expect(c.valido()).toBe(false);
+    c.elegir('RECLAMO_MARCACION');
+    c.desde.set('2999-01-01');
+    expect(c.valido()).toBe(false);
+  });
+
+  it('envía el detalle recortado y sin las fechas que el tipo no lleva', () => {
+    const c = abrir().componentInstance;
+    c.elegir('UNIFORME');
+    c.detalle.set('  Remera talle M ');
+    c.aceptar();
+    expect(close).toHaveBeenCalledWith({ tipo: 'UNIFORME', detalle: 'Remera talle M', fechaDesde: null, fechaHasta: null });
+  });
+});
+
+describe('Pestaña Solicitudes', () => {
+  let rrhh: Record<string, ReturnType<typeof vi.fn>>;
+  let dialogo: { abrir: ReturnType<typeof vi.fn> };
+
+  beforeEach(() => {
+    rrhh = {
+      resumen: vi.fn(() => of({})),
+      marcaciones: vi.fn(() => of([])),
+      vacaciones: vi.fn(() => of([{ id: 1, anioServicio: 1, diasGenerados: 12, diasGozados: 2 }])),
+      pedidosVacacion: vi.fn(() => of([{ id: 4, fechaDesde: '2026-12-22', fechaHasta: '2026-12-24', estado: 'SOLICITADA' }])),
+      solicitudes: vi.fn(() =>
+        of([
+          { id: 2, tipo: 'UNIFORME', detalle: 'Remera', estado: 'RECHAZADA', respuesta: 'No hay talle', creadoEn: '2026-12-20 10:00' },
+          { id: 1, tipo: 'PERMISO', detalle: 'Turno', estado: 'PENDIENTE', fechaDesde: '2026-12-22', fechaHasta: '2026-12-22' },
+        ]),
+      ),
+      crearSolicitud: vi.fn(() => of({ id: 3 })),
+    };
+    dialogo = { abrir: vi.fn(async () => ({ tipo: 'OTRO', detalle: 'Casillero' })) };
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: RrhhService, useValue: rrhh },
+        { provide: DialogoService, useValue: dialogo },
+        {
+          provide: AuthService,
+          useValue: { usuario: signal(Object.assign(new Usuario(), { id: 7 })), roles: signal([]) },
+        },
+      ],
+    });
+  });
+
+  const abrirEn = async (indice: number) => {
+    const f = TestBed.createComponent(MiTrabajoPage);
+    f.componentInstance.cambiarSegmento(indice);
+    f.detectChanges();
+    await f.whenStable();
+    return f;
+  };
+  const tarjetas = (f: { nativeElement: HTMLElement }) =>
+    [...f.nativeElement.querySelectorAll('frc-card')].map((c) => c.textContent ?? '');
+
+  it('es la quinta pestaña y solo consulta al abrirla', async () => {
+    const f = TestBed.createComponent(MiTrabajoPage);
+    expect(f.componentInstance.segmentos.map((s) => s.etiqueta)).toEqual([
+      'Marcación', 'Vales', 'Recibos', 'Vacaciones', 'Solicitudes',
+    ]);
+    expect(rrhh['solicitudes']).not.toHaveBeenCalled();
+  });
+
+  it('muestra tipo, estado, fechas, detalle y la respuesta', async () => {
+    const t = tarjetas(await abrirEn(4));
+    expect(t[0]).toContain('Uniforme');
+    expect(t[0]).toContain('Rechazado');
+    expect(t[0]).toContain('Respuesta: No hay talle');
+    expect(t[1]).toContain('Pendiente');
+    expect(t[1]).toContain('22/12/2026');
+    expect(t[1]).not.toContain('Respuesta');
+  });
+
+  it('una solicitud nueva va al central y recarga la lista', async () => {
+    const f = await abrirEn(4);
+    await f.componentInstance.nuevoPedido();
+    expect(rrhh['crearSolicitud']).toHaveBeenCalledWith({ tipo: 'OTRO', detalle: 'Casillero' });
+    expect(rrhh['solicitudes']).toHaveBeenCalledTimes(2);
+  });
+
+  it('cancelar el diálogo no manda nada', async () => {
+    dialogo.abrir.mockResolvedValueOnce(undefined);
+    const f = await abrirEn(4);
+    await f.componentInstance.nuevoPedido();
+    expect(rrhh['crearSolicitud']).not.toHaveBeenCalled();
+  });
+
+  it('vacaciones muestra los pedidos con su estado; si esa consulta falla, el saldo igual', async () => {
+    const t = tarjetas(await abrirEn(3));
+    expect(t[1]).toContain('Del 22/12/2026 al 24/12/2026');
+    expect(t[1]).toContain('Solicitada');
+
+    TestBed.resetTestingModule();
+    rrhh['pedidosVacacion'] = vi.fn(() => throwError(() => new Error('central viejo')));
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: RrhhService, useValue: rrhh },
+        { provide: DialogoService, useValue: dialogo },
+        {
+          provide: AuthService,
+          useValue: { usuario: signal(Object.assign(new Usuario(), { id: 7 })), roles: signal([]) },
+        },
+      ],
+    });
+    const f = await abrirEn(3);
+    expect(tarjetas(f)).toHaveLength(1);
+    expect(f.componentInstance.error()).toBeNull();
+  });
+});
+
+describe('Aviso de respuesta', () => {
+  it('tiene nombre y no admite comentarios', () => {
+    expect(descripcionDeTipo('RRHH_SOLICITUD_RESULTADO')).toBe('RRHH respondió tu pedido');
+    expect(TIPOS_SIN_COMENTARIOS.has('RRHH_SOLICITUD_RESULTADO')).toBe(true);
+  });
+});

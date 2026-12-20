@@ -10,10 +10,15 @@ import {
   MotivoVale,
   Recibo,
   ResumenRrhh,
+  SolicitudFuncionario,
+  SolicitudFuncionarioInput,
   Vacacion,
   VacacionPeriodo,
   Vale,
 } from 'src/app/domains/rrhh/rrhh.model';
+import { CrearSolicitudMobileGQL } from 'src/app/graphql/rrhh/CrearSolicitudMobile';
+import { MisSolicitudesMobileGQL } from 'src/app/graphql/rrhh/MisSolicitudesMobile';
+import { MisVacacionPeriodosMobileGQL } from 'src/app/graphql/rrhh/MisVacacionPeriodosMobile';
 import { CiudadesSearchGQL } from 'src/app/graphql/rrhh/CiudadesSearch';
 import { MiFotoPerfilMobileGQL } from 'src/app/graphql/rrhh/MiFotoPerfilMobile';
 import { AprobarVacacionMobileGQL } from 'src/app/graphql/rrhh/AprobarVacacionMobile';
@@ -53,6 +58,7 @@ export const TAMANO_PAGINA = {
   marcaciones: 30,
   recibos: 12,
   vales: 10,
+  solicitudes: 10,
 } as const;
 
 @Injectable({ providedIn: 'root' })
@@ -74,6 +80,9 @@ export class RrhhService {
   private readonly valesPendientesGQL = inject(ValesPendientesAprobacionMobileGQL);
   private readonly vacacionesPendientesGQL = inject(VacacionesPendientesAprobacionMobileGQL);
   private readonly aprobarVacacionGQL = inject(AprobarVacacionMobileGQL);
+  private readonly solicitudesGQL = inject(MisSolicitudesMobileGQL);
+  private readonly crearSolicitudGQL = inject(CrearSolicitudMobileGQL);
+  private readonly periodosGQL = inject(MisVacacionPeriodosMobileGQL);
 
   // ───────────────────────────────────────────────────────────── Consultas ──
 
@@ -104,6 +113,23 @@ export class RrhhService {
    */
   marcaciones(usuarioId: number, page = 0, size = TAMANO_PAGINA.marcaciones): Observable<Jornada[]> {
     return this.datos.consultar<Jornada[]>(this.marcacionesGQL, { usuarioId, page, size });
+  }
+
+  /** Pedidos a RRHH, del más reciente al más antiguo. Siempre paginado. */
+  solicitudes(page = 0, size = TAMANO_PAGINA.solicitudes): Observable<SolicitudFuncionario[]> {
+    return this.datos.consultar<SolicitudFuncionario[]>(this.solicitudesGQL, { page, size });
+  }
+
+  /**
+   * Los pedidos de vacaciones con su estado. Es un extra de la pestaña: si
+   * falla no avisa, y el saldo se ve igual.
+   */
+  pedidosVacacion(): Observable<VacacionPeriodo[]> {
+    return this.datos.consultar<VacacionPeriodo[]>(
+      this.periodosGQL,
+      {},
+      { notificarError: false, mostrarCarga: false },
+    );
   }
 
   /** El recibo en PDF, en base64. El prefijo lo limpia `PdfService`. */
@@ -184,6 +210,14 @@ export class RrhhService {
       this.solicitarVacacionGQL,
       { usuarioId, desde, hasta },
       { mensajeExito: 'Vacaciones solicitadas' },
+    );
+  }
+
+  crearSolicitud(input: SolicitudFuncionarioInput): Observable<SolicitudFuncionario> {
+    return this.datos.mutar<SolicitudFuncionario>(
+      this.crearSolicitudGQL,
+      { input },
+      { mensajeExito: 'Pedido enviado a RRHH' },
     );
   }
 

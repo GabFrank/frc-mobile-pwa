@@ -131,3 +131,24 @@ export const misMarcacionesMobileQuery = gql`
     }
   }
 `;
+
+const SOLICITUD = 'id tipo detalle fechaDesde fechaHasta estado respuesta creadoEn';
+
+export const misSolicitudesMobileQuery = gql`
+  query ($page: Int, $size: Int) {
+    data: misSolicitudesMobile(page: $page, size: $size) { ${SOLICITUD} }
+  }
+`;
+
+// Un pedido igual que sigue pendiente no se duplica: el central devuelve el que ya existe.
+export const crearSolicitudMobileMutation = gql`
+  mutation ($input: SolicitudFuncionarioInput!) {
+    data: crearSolicitudMobile(input: $input) { ${SOLICITUD} }
+  }
+`;
+
+export const misVacacionPeriodosMobileQuery = gql`
+  query {
+    data: misVacacionPeriodosMobile { id fechaDesde fechaHasta diasUsados estado }
+  }
+`;

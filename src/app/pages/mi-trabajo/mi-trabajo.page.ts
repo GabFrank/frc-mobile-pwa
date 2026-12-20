@@ -328,6 +328,8 @@ export class MiTrabajoPage {
    * exacto del tamaño de página.
    */
   readonly hayMas = signal(false);
+  /** Lo que vale `hayMas` en cada pestaña: al volver a una ya traída se restaura. */
+  private readonly masPorSegmento = new Map<Segmento, boolean>();
   readonly cargandoMas = signal(false);
 
   /** Mientras se consulta antes de abrir el pedido: dos toques no abren dos. */
@@ -562,6 +564,7 @@ export class MiTrabajoPage {
 
     const segmento = this.segmento();
     if (!forzar && this.traidos.has(segmento)) {
+      this.hayMas.set(this.masPorSegmento.get(segmento) ?? false);
       this.cargando.set(false);
       this.error.set(null);
       return;
@@ -571,9 +574,13 @@ export class MiTrabajoPage {
     this.error.set(null);
 
     const listo = (filas: unknown[], tamano?: number) => {
-      this.hayMas.set(tamano != null && filas.length === tamano);
+      this.masPorSegmento.set(segmento, tamano != null && filas.length === tamano);
       this.traidos.add(segmento);
-      this.cargando.set(false);
+      // Una respuesta que llega tarde no toca la pestaña que se está mirando.
+      if (this.segmento() === segmento) {
+        this.hayMas.set(this.masPorSegmento.get(segmento)!);
+        this.cargando.set(false);
+      }
     };
     const fallo = (err: Error) => {
       this.error.set(err.message);
@@ -643,7 +650,10 @@ export class MiTrabajoPage {
 
     const alLlegar = (filas: unknown[]) => {
       this.pagina[segmento] = siguiente;
-      this.hayMas.set(filas.length === tamano);
+      this.masPorSegmento.set(segmento, filas.length === tamano);
+      if (this.segmento() === segmento) {
+        this.hayMas.set(filas.length === tamano);
+      }
       this.cargandoMas.set(false);
     };
     const alFallar = () => this.cargandoMas.set(false);

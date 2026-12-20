@@ -136,6 +136,19 @@ describe('Pestaña Solicitudes', () => {
     expect(rrhh['solicitudes']).toHaveBeenCalledTimes(2);
   });
 
+  it('«Cargar más» vuelve con la pestaña: no se pierde al ir a otra y regresar', async () => {
+    rrhh['solicitudes'] = vi.fn(() => of(Array.from({ length: 10 }, (_, i) => ({ id: i + 1, tipo: 'OTRO' }))));
+    rrhh['vales'] = vi.fn(() => of([]));
+    const f = await abrirEn(4);
+    const p = f.componentInstance;
+    expect(p.hayMas()).toBe(true);
+    p.cambiarSegmento(1);
+    expect(p.hayMas()).toBe(false);
+    p.cambiarSegmento(4);
+    expect(p.hayMas()).toBe(true);
+    expect(rrhh['solicitudes']).toHaveBeenCalledTimes(1);
+  });
+
   it('cancelar el diálogo no manda nada', async () => {
     dialogo.abrir.mockResolvedValueOnce(undefined);
     const f = await abrirEn(4);

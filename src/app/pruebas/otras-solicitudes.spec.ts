@@ -11,6 +11,7 @@ import { AuthService } from '../core/auth/auth.service';
 import { DialogoService } from '../core/ui/dialogo.service';
 import { Usuario } from '../domains/personas/usuario.model';
 import { descripcionDeTipo, TIPOS_SIN_COMENTARIOS } from '../domains/notificacion/notificacion.model';
+import { hayRespuestaNueva, idsRespondidas } from '../domains/rrhh/rrhh.model';
 import { MiTrabajoPage } from '../pages/mi-trabajo/mi-trabajo.page';
 import { hoyLocal, PedidoDialogComponent } from '../pages/mi-trabajo/pedido-dialog.component';
 import { RrhhService } from '../pages/mi-trabajo/rrhh.service';
@@ -72,6 +73,7 @@ describe('Pestaña Solicitudes', () => {
   let dialogo: { abrir: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
+    localStorage.clear();
     rrhh = {
       resumen: vi.fn(() => of({})),
       marcaciones: vi.fn(() => of([])),
@@ -84,6 +86,7 @@ describe('Pestaña Solicitudes', () => {
         ]),
       ),
       crearSolicitud: vi.fn(() => of({ id: 3 })),
+      solicitudesRecientes: vi.fn(() => of([])),
     };
     dialogo = { abrir: vi.fn(async () => ({ tipo: 'OTRO', detalle: 'Casillero' })) };
     TestBed.configureTestingModule({
@@ -110,6 +113,45 @@ describe('Pestaña Solicitudes', () => {
   };
   const tarjetas = (f: { nativeElement: HTMLElement }) =>
     [...f.nativeElement.querySelectorAll('frc-card')].map((c) => c.textContent ?? '');
+
+  it('punto en Solicitudes con una respuesta no vista: se va al abrirla y vuelve con otra nueva', async () => {
+    rrhh['solicitudesRecientes'] = vi.fn(() => of([{ id: 2, estado: 'RECHAZADA' }, { id: 1, estado: 'PENDIENTE' }]));
+    const montar = async () => {
+      const f = TestBed.createComponent(MiTrabajoPage);
+      f.detectChanges();
+      await f.whenStable();
+      f.detectChanges();
+      return f;
+    };
+    const puntos = (f: { nativeElement: HTMLElement }) => f.nativeElement.querySelectorAll('.punto').length;
+
+    let f = await montar();
+    expect(puntos(f)).toBe(1);
+
+    f.componentInstance.cambiarSegmento(4);
+    f.detectChanges();
+    await f.whenStable();
+    expect(puntos(f)).toBe(0);
+    f.destroy();
+
+    // Ya vista: al volver a entrar no hay punto.
+    f = await montar();
+    expect(puntos(f)).toBe(0);
+    f.destroy();
+
+    // RRHH responde el pendiente: vuelve el punto.
+    rrhh['solicitudesRecientes'].mockReturnValue(of([{ id: 2, estado: 'RECHAZADA' }, { id: 1, estado: 'APROBADA' }]));
+    f = await montar();
+    expect(puntos(f)).toBe(1);
+  });
+
+  it('el punto no aparece si la consulta falla o si se abre directo en Solicitudes', async () => {
+    rrhh['solicitudesRecientes'] = vi.fn(() => throwError(() => new Error('sin red')));
+    const f = TestBed.createComponent(MiTrabajoPage);
+    f.detectChanges();
+    await f.whenStable();
+    expect(f.nativeElement.querySelectorAll('.punto').length).toBe(0);
+  });
 
   it('es la quinta pestaña y solo consulta al abrirla', async () => {
     const f = TestBed.createComponent(MiTrabajoPage);
@@ -179,6 +221,21 @@ describe('Pestaña Solicitudes', () => {
     const f = await abrirEn(3);
     expect(tarjetas(f)).toHaveLength(1);
     expect(f.componentInstance.error()).toBeNull();
+  });
+});
+
+describe('Novedad de solicitudes', () => {
+  it('solo cuentan los respondidos que no se vieron', () => {
+    const lista = [
+      { id: 3, estado: 'PENDIENTE' as const },
+      { id: 2, estado: 'APROBADA' as const },
+      { id: 1, estado: 'RECHAZADA' as const },
+    ];
+    expect(idsRespondidas(lista)).toEqual(['2', '1']);
+    expect(hayRespuestaNueva(lista, [])).toBe(true);
+    expect(hayRespuestaNueva(lista, ['1', '2'])).toBe(false);
+    expect(hayRespuestaNueva(lista, ['1'])).toBe(true);
+    expect(hayRespuestaNueva([{ id: 3, estado: 'PENDIENTE' }], [])).toBe(false);
   });
 });
 

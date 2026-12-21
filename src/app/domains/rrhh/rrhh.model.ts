@@ -215,6 +215,23 @@ export interface SolicitudFuncionarioInput {
   fechaHasta?: string | null;
 }
 
+/**
+ * Ids de los pedidos ya respondidos. Es lo que se guarda como «visto» para el
+ * punto de la pestaña Solicitudes: la hora de respuesta llega al minuto y no
+ * distingue dos respuestas del mismo minuto.
+ */
+export function idsRespondidas(lista: readonly SolicitudFuncionario[]): string[] {
+  return lista.filter((s) => s.id != null && s.estado && s.estado !== 'PENDIENTE').map((s) => String(s.id));
+}
+
+/** Hay novedad si algún pedido respondido no estaba entre los vistos. */
+export function hayRespuestaNueva(
+  lista: readonly SolicitudFuncionario[],
+  vistas: readonly string[],
+): boolean {
+  return idsRespondidas(lista).some((id) => !vistas.includes(id));
+}
+
 /** Qué fechas lleva cada pedido. El central rechaza las que sobran. */
 export const TIPOS_SOLICITUD: readonly {
   valor: SolicitudFuncionarioTipo;

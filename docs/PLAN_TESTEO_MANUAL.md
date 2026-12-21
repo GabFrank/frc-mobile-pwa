@@ -776,6 +776,8 @@ diciendo **Anulado** y no avisa.
 3. En el escritorio, RRHH → Pedidos de funcionarios: **Rechazar** con un motivo
 4. Abrir Solicitudes en la app, y Notificaciones
 5. Vacaciones, con un pedido de vacaciones hecho
+6. Volver a Inicio y entrar a Mi trabajo antes de abrir Solicitudes; abrirla;
+   salir y volver a entrar
 
 **Esperado:** 1, Uniforme, Constancia de trabajo y Otro no piden fechas;
 Permiso pide desde y hasta; Cambio de horario, desde cuándo; Reclamo de
@@ -783,7 +785,10 @@ marcación, el día, que no puede ser futuro. Sin detalle, **Enviar** queda
 deshabilitado. 2, queda **un** pedido, **Pendiente**. 3 y 4, la tarjeta dice
 **Rechazado** y abajo, a todo el ancho, **Respuesta:** y el motivo; el aviso
 dice solo **RRHH respondió tu pedido**, sin el tipo ni la respuesta, y no deja
-comentar. 5, debajo del saldo, el pedido con sus fechas y su estado.
+comentar. 5, debajo del saldo, el pedido con sus fechas y su estado. 6, con
+una respuesta que todavía no se vio, la pestaña **Solicitudes** lleva un punto
+rojo; al abrirla se va y al volver a entrar no aparece, hasta que RRHH responda
+otro pedido.
 
 ---
 

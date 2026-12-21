@@ -184,6 +184,11 @@ cambio de horario, reclamo de marcación u otro (`pedido-dialog`, tipos en
 - **No lleva usuario**: `crearSolicitudMobile` toma al funcionario de la sesión.
   Un pedido igual que sigue pendiente devuelve el que ya existe, así que un
   doble toque o un reintento no lo duplican.
+- **Punto de novedades.** Al entrar a Mi trabajo se consulta en silencio la
+  primera página: si hay un pedido respondido que no estaba entre los vistos, la
+  pestaña lleva un punto rojo. Los vistos (ids de respondidos) se guardan en el
+  teléfono por usuario al abrir la pestaña; la hora de respuesta llega al minuto
+  y no sirve para comparar. Solo mira los 10 más nuevos.
 - **Aprobar solo contesta.** El horario, la marcación o el justificativo los
   carga RRHH aparte, en el escritorio (RRHH → Pedidos de funcionarios).
 - El aviso `RRHH_SOLICITUD_RESULTADO` no dice qué se pidió ni la respuesta: un

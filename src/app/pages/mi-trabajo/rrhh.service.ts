@@ -132,6 +132,18 @@ export class RrhhService {
     );
   }
 
+  /**
+   * La primera página de pedidos, para el punto de novedades de Mi trabajo.
+   * Si falla no avisa ni muestra carga: el punto es un extra.
+   */
+  solicitudesRecientes(): Observable<SolicitudFuncionario[]> {
+    return this.datos.consultar<SolicitudFuncionario[]>(
+      this.solicitudesGQL,
+      { page: 0, size: TAMANO_PAGINA.solicitudes },
+      { notificarError: false, mostrarCarga: false },
+    );
+  }
+
   /** El recibo en PDF, en base64. El prefijo lo limpia `PdfService`. */
   reciboEnPdf(id: number): Observable<string> {
     return this.datos.consultar<string>(this.imprimirReciboGQL, { id });

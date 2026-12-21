@@ -403,6 +403,7 @@ describe('Pedir un vale', () => {
       misDatos: vi.fn(() => of(COMPLETO)),
       motivosVale: vi.fn(() => of(motivos)),
       solicitarVale: vi.fn(() => of({ id: 1 })),
+      solicitudesRecientes: vi.fn(() => of([])),
     };
     dialogo = { abrir: vi.fn(async () => pedido) };
     TestBed.configureTestingModule({

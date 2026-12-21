@@ -13,6 +13,8 @@ import {
   MisDatos,
   MotivoVale,
   Recibo,
+  hayRespuestaNueva,
+  idsRespondidas,
   ResumenRrhh,
   SolicitudFuncionario,
   SolicitudFuncionarioInput,
@@ -90,6 +92,17 @@ const SEGMENTOS: readonly { clave: Segmento; etiqueta: string }[] = [
       trae ancho automático: sin esto queda chico dentro de su celda.
     */
     .mas { align-self: center; margin-top: var(--sp-3); }
+    /* Punto de novedades: el mismo del menú de Cuenta (shell). */
+    .marco { position: relative; }
+    .punto {
+      position: absolute;
+      top: 0;
+      right: calc(-1 * var(--sp-2));
+      width: var(--sp-2);
+      height: var(--sp-2);
+      border-radius: var(--radius-full);
+      background: var(--danger-fill);
+    }
   `,
   template: `
     <frc-pagina titulo="Mi trabajo" [conVolver]="true" [conEscaner]="false">
@@ -119,7 +132,14 @@ const SEGMENTOS: readonly { clave: Segmento; etiqueta: string }[] = [
         animationDuration="120ms"
       >
         @for (s of segmentos; track s.clave) {
-          <mat-tab [label]="s.etiqueta" />
+          <mat-tab [aria-label]="conNovedad(s.clave) ? s.etiqueta + ', con novedades' : s.etiqueta">
+            <ng-template mat-tab-label>
+              <span class="marco">
+                {{ s.etiqueta }}
+                @if (conNovedad(s.clave)) { <span class="punto" aria-hidden="true"></span> }
+              </span>
+            </ng-template>
+          </mat-tab>
         }
       </mat-tab-group>
 
@@ -296,6 +316,8 @@ export class MiTrabajoPage {
   readonly vacaciones = signal<Vacacion[]>([]);
   readonly marcaciones = signal<Jornada[]>([]);
   readonly solicitudes = signal<SolicitudFuncionario[]>([]);
+  /** Algún pedido fue respondido desde la última vez que se abrió Solicitudes. */
+  readonly novedadSolicitudes = signal(false);
   readonly pedidosVacacion = signal<VacacionPeriodo[]>([]);
 
   readonly indice = signal(0);
@@ -360,6 +382,44 @@ export class MiTrabajoPage {
   constructor() {
     this.cargarResumen();
     this.cargarSegmento();
+    this.buscarNovedades();
+  }
+
+  conNovedad(clave: Segmento): boolean {
+    return clave === 'solicitudes' && this.novedadSolicitudes();
+  }
+
+  /** Lo visto se guarda por usuario: el teléfono puede ser compartido. */
+  private claveVistas(): string | null {
+    const id = this.auth.usuario()?.id;
+    return id == null ? null : 'frc.solicitudes-vistas.' + id;
+  }
+
+  private vistas(): string[] {
+    const clave = this.claveVistas();
+    try {
+      const v: unknown = clave ? JSON.parse(localStorage.getItem(clave) ?? '[]') : [];
+      return Array.isArray(v) ? v.map(String) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  // shortcut: compara solo la primera página (los 10 más nuevos); un pedido más viejo respondido tarde no marca punto. Si pasa seguido, que el central cuente las respuestas no vistas.
+  private buscarNovedades(): void {
+    if (this.segmento() === 'solicitudes') return;
+    this.rrhh.solicitudesRecientes().subscribe({
+      next: (d) => this.novedadSolicitudes.set(hayRespuestaNueva(d ?? [], this.vistas())),
+      error: () => this.novedadSolicitudes.set(false),
+    });
+  }
+
+  private marcarVistas(lista: readonly SolicitudFuncionario[]): void {
+    const clave = this.claveVistas();
+    if (clave) {
+      localStorage.setItem(clave, JSON.stringify(idsRespondidas(lista)));
+    }
+    this.novedadSolicitudes.set(false);
   }
 
   cambiarSegmento(indice: number): void {
@@ -625,7 +685,11 @@ export class MiTrabajoPage {
       case 'solicitudes':
         this.pagina.solicitudes = 0;
         this.rrhh.solicitudes(0).subscribe({
-          next: (d) => { this.solicitudes.set(d ?? []); listo(d ?? [], TAMANO_PAGINA.solicitudes); },
+          next: (d) => {
+            this.solicitudes.set(d ?? []);
+            this.marcarVistas(d ?? []);
+            listo(d ?? [], TAMANO_PAGINA.solicitudes);
+          },
           error: fallo,
         });
         break;

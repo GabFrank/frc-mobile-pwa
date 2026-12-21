@@ -4,7 +4,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { MatDialogRef } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../core/auth/auth.service';
@@ -114,7 +114,7 @@ describe('Pestaña Solicitudes', () => {
   const tarjetas = (f: { nativeElement: HTMLElement }) =>
     [...f.nativeElement.querySelectorAll('frc-card')].map((c) => c.textContent ?? '');
 
-  it('punto en Solicitudes con una respuesta no vista: se va al abrirla y vuelve con otra nueva', async () => {
+  it('con una respuesta no vista abre directo en Solicitudes y la da por vista', async () => {
     rrhh['solicitudesRecientes'] = vi.fn(() => of([{ id: 2, estado: 'RECHAZADA' }, { id: 1, estado: 'PENDIENTE' }]));
     const montar = async () => {
       const f = TestBed.createComponent(MiTrabajoPage);
@@ -123,26 +123,37 @@ describe('Pestaña Solicitudes', () => {
       f.detectChanges();
       return f;
     };
-    const puntos = (f: { nativeElement: HTMLElement }) => f.nativeElement.querySelectorAll('.punto').length;
 
     let f = await montar();
-    expect(puntos(f)).toBe(1);
-
-    f.componentInstance.cambiarSegmento(4);
-    f.detectChanges();
-    await f.whenStable();
-    expect(puntos(f)).toBe(0);
+    expect(f.componentInstance.segmento()).toBe('solicitudes');
+    expect(rrhh['solicitudes']).toHaveBeenCalledTimes(1);
+    expect(f.nativeElement.querySelectorAll('.punto').length).toBe(0);
     f.destroy();
 
-    // Ya vista: al volver a entrar no hay punto.
+    // Ya vista: la próxima vez abre en Marcación, como siempre.
     f = await montar();
-    expect(puntos(f)).toBe(0);
+    expect(f.componentInstance.segmento()).toBe('marcaciones');
     f.destroy();
 
-    // RRHH responde el pendiente: vuelve el punto.
+    // RRHH responde el pendiente: vuelve a abrir en Solicitudes.
     rrhh['solicitudesRecientes'].mockReturnValue(of([{ id: 2, estado: 'RECHAZADA' }, { id: 1, estado: 'APROBADA' }]));
     f = await montar();
-    expect(puntos(f)).toBe(1);
+    expect(f.componentInstance.segmento()).toBe('solicitudes');
+  });
+
+  it('si ya eligieron otra pestaña no los mueve: queda el punto', async () => {
+    const recientes = new Subject<unknown[]>();
+    rrhh['solicitudesRecientes'] = vi.fn(() => recientes);
+    rrhh['vales'] = vi.fn(() => of([]));
+    const f = TestBed.createComponent(MiTrabajoPage);
+    f.componentInstance.cambiarSegmento(1);
+    recientes.next([{ id: 2, estado: 'APROBADA' }]);
+    f.detectChanges();
+    await f.whenStable();
+    f.detectChanges();
+    expect(f.componentInstance.segmento()).toBe('vales');
+    expect(rrhh['solicitudes']).not.toHaveBeenCalled();
+    expect(f.nativeElement.querySelectorAll('.punto').length).toBe(1);
   });
 
   it('el punto no aparece si la consulta falla o si se abre directo en Solicitudes', async () => {

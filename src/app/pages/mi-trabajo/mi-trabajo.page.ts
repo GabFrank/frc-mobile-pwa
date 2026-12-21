@@ -318,6 +318,8 @@ export class MiTrabajoPage {
   readonly solicitudes = signal<SolicitudFuncionario[]>([]);
   /** Algún pedido fue respondido desde la última vez que se abrió Solicitudes. */
   readonly novedadSolicitudes = signal(false);
+  /** Si tocaron una pestaña, la novedad no los cambia de lugar. */
+  private eligioPestana = false;
   readonly pedidosVacacion = signal<VacacionPeriodo[]>([]);
 
   readonly indice = signal(0);
@@ -409,7 +411,16 @@ export class MiTrabajoPage {
   private buscarNovedades(): void {
     if (this.segmento() === 'solicitudes') return;
     this.rrhh.solicitudesRecientes().subscribe({
-      next: (d) => this.novedadSolicitudes.set(hayRespuestaNueva(d ?? [], this.vistas())),
+      next: (d) => {
+        const nueva = hayRespuestaNueva(d ?? [], this.vistas());
+        this.novedadSolicitudes.set(nueva);
+        // En el teléfono la quinta pestaña no entra en la barra: con una
+        // respuesta sin ver se abre directo, salvo que ya hayan elegido otra.
+        if (nueva && !this.eligioPestana) {
+          this.indice.set(SEGMENTOS.findIndex((s) => s.clave === 'solicitudes'));
+          this.cargarSegmento();
+        }
+      },
       error: () => this.novedadSolicitudes.set(false),
     });
   }
@@ -423,6 +434,9 @@ export class MiTrabajoPage {
   }
 
   cambiarSegmento(indice: number): void {
+    // El grupo de pestañas también avisa los cambios hechos por código.
+    if (indice === this.indice()) return;
+    this.eligioPestana = true;
     this.indice.set(indice);
     this.cargarSegmento();
   }

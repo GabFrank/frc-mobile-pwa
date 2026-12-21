@@ -186,7 +186,8 @@ cambio de horario, reclamo de marcación u otro (`pedido-dialog`, tipos en
   doble toque o un reintento no lo duplican.
 - **Punto de novedades.** Al entrar a Mi trabajo se consulta en silencio la
   primera página: si hay un pedido respondido que no estaba entre los vistos, la
-  pestaña lleva un punto rojo. Los vistos (ids de respondidos) se guardan en el
+  pantalla abre directo en Solicitudes (en el teléfono la quinta pestaña no
+  entra en la barra); si ya tocaron otra pestaña, no salta y queda un punto rojo. Los vistos (ids de respondidos) se guardan en el
   teléfono por usuario al abrir la pestaña; la hora de respuesta llega al minuto
   y no sirve para comparar. Solo mira los 10 más nuevos.
 - **Aprobar solo contesta.** El horario, la marcación o el justificativo los

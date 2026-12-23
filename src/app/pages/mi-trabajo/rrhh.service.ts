@@ -1,9 +1,11 @@
 import { inject, Injectable, signal } from '@angular/core';
-import { Observable, tap } from 'rxjs';
+import { catchError, map, Observable, of, tap } from 'rxjs';
 
 import { DatosService } from 'src/app/core/graphql/datos.service';
 import {
   DatoPersonal,
+  hayRespuestaNueva,
+  idsRespondidas,
   Jornada,
   MisDatos,
   MisDatosInput,
@@ -60,6 +62,17 @@ export const TAMANO_PAGINA = {
   vales: 10,
   solicitudes: 10,
 } as const;
+
+const CLAVE_VISTAS = 'frc.solicitudes-vistas.';
+
+function leerVistas(usuarioId: number): string[] {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(CLAVE_VISTAS + usuarioId) ?? '[]');
+    return Array.isArray(v) ? v.map(String) : [];
+  } catch {
+    return [];
+  }
+}
 
 @Injectable({ providedIn: 'root' })
 export class RrhhService {
@@ -175,6 +188,32 @@ export class RrhhService {
   readonly faltantes = this._faltantes.asReadonly();
 
   /** Al entrar con sesión. Vacía antes de preguntar: no hereda lo del usuario anterior. */
+  private readonly _respuestaNueva = signal(false);
+  /**
+   * RRHH respondió un pedido que el funcionario no vio: punto en el acceso de
+   * Inicio y en la pestaña Solicitudes.
+   */
+  readonly respuestaNueva = this._respuestaNueva.asReadonly();
+
+  // shortcut: compara solo la primera página (los 10 más nuevos); un pedido más viejo respondido tarde no marca punto. Si pasa seguido, que el central cuente las respuestas no vistas.
+  /** Consulta en silencio; si falla, no hay punto. */
+  refrescarRespuestaNueva(usuarioId: number | null | undefined): Observable<boolean> {
+    if (usuarioId == null) return of(false);
+    return this.solicitudesRecientes().pipe(
+      map((d) => hayRespuestaNueva(d ?? [], leerVistas(usuarioId))),
+      catchError(() => of(false)),
+      tap((nueva) => this._respuestaNueva.set(nueva)),
+    );
+  }
+
+  /** Lo visto se guarda por usuario: el teléfono puede ser compartido. */
+  marcarVistas(usuarioId: number | null | undefined, lista: readonly SolicitudFuncionario[]): void {
+    if (usuarioId != null) {
+      localStorage.setItem(CLAVE_VISTAS + usuarioId, JSON.stringify(idsRespondidas(lista)));
+    }
+    this._respuestaNueva.set(false);
+  }
+
   refrescarFaltantes(): void {
     this._faltantes.set([]);
     this.misDatos(false).subscribe({ error: () => undefined });

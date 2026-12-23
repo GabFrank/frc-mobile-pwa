@@ -12,6 +12,7 @@ import {
 import { Location } from '@angular/common';
 import { AuthService } from '../core/auth/auth.service';
 import { InicioPage, REFRESCO_NO_LEIDAS_MS } from '../pages/inicio/inicio.page';
+import { RrhhService } from '../pages/mi-trabajo/rrhh.service';
 import { ComentariosPage } from '../pages/notificaciones/comentarios.page';
 import { NotificacionesService } from '../pages/notificaciones/notificacion.service';
 import { PreferenciasPage } from '../pages/notificaciones/preferencias.page';
@@ -130,11 +131,13 @@ describe('Número de no leídas en Inicio', () => {
   it('se pide al entrar, cada minuto y al volver a la app; al salir se corta', () => {
     vi.useFakeTimers();
     const refrescarConteo = vi.fn(() => of(1));
+    const refrescarRespuestaNueva = vi.fn(() => of(false));
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
         { provide: NotificacionesService, useValue: { refrescarConteo, noLeidas: () => 1 } },
-        { provide: AuthService, useValue: { usuario: () => null, roles: () => [] } },
+        { provide: AuthService, useValue: { usuario: () => ({ id: 7 }), roles: () => [] } },
+        { provide: RrhhService, useValue: { refrescarRespuestaNueva, respuestaNueva: () => false } },
       ],
     });
     // Solo interesa el ciclo del conteo: los otros avisos de Inicio tienen sus pruebas.
@@ -145,6 +148,9 @@ describe('Número de no leídas en Inicio', () => {
     expect(refrescarConteo).toHaveBeenCalledTimes(2);
     document.dispatchEvent(new Event('visibilitychange'));
     expect(refrescarConteo).toHaveBeenCalledTimes(3);
+    // El punto de Mi trabajo se refresca a la par del número.
+    expect(refrescarRespuestaNueva).toHaveBeenCalledTimes(3);
+    expect(refrescarRespuestaNueva).toHaveBeenCalledWith(7);
 
     f.destroy();
     vi.advanceTimersByTime(REFRESCO_NO_LEIDAS_MS);

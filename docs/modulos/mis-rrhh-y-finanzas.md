@@ -184,7 +184,9 @@ cambio de horario, reclamo de marcación u otro (`pedido-dialog`, tipos en
 - **No lleva usuario**: `crearSolicitudMobile` toma al funcionario de la sesión.
   Un pedido igual que sigue pendiente devuelve el que ya existe, así que un
   doble toque o un reintento no lo duplican.
-- **Punto de novedades.** Al entrar a Mi trabajo se consulta en silencio la
+- **Punto de novedades** (`RrhhService.respuestaNueva`). Inicio la consulta en
+  silencio a la par del número de notificaciones y pone un punto en el acceso
+  Mi trabajo. Al entrar a Mi trabajo se vuelve a consultar la
   primera página: si hay un pedido respondido que no estaba entre los vistos, la
   pantalla abre directo en Solicitudes (en el teléfono la quinta pestaña no
   entra en la barra); si ya tocaron otra pestaña, no salta y queda un punto rojo. Los vistos (ids de respondidos) se guardan en el

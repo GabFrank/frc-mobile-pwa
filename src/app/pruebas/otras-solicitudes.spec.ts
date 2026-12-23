@@ -4,7 +4,10 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { MatDialogRef } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
-import { of, Subject, throwError } from 'rxjs';
+import { firstValueFrom, of, Subject, throwError } from 'rxjs';
+import { ApolloLink, InMemoryCache } from '@apollo/client';
+import { provideApollo } from 'apollo-angular';
+import { DatosService } from '../core/graphql/datos.service';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../core/auth/auth.service';
@@ -86,7 +89,9 @@ describe('Pestaña Solicitudes', () => {
         ]),
       ),
       crearSolicitud: vi.fn(() => of({ id: 3 })),
-      solicitudesRecientes: vi.fn(() => of([])),
+      respuestaNueva: vi.fn(() => false),
+      refrescarRespuestaNueva: vi.fn(() => of(false)),
+      marcarVistas: vi.fn(),
     };
     dialogo = { abrir: vi.fn(async () => ({ tipo: 'OTRO', detalle: 'Casillero' })) };
     TestBed.configureTestingModule({
@@ -115,53 +120,38 @@ describe('Pestaña Solicitudes', () => {
     [...f.nativeElement.querySelectorAll('frc-card')].map((c) => c.textContent ?? '');
 
   it('con una respuesta no vista abre directo en Solicitudes y la da por vista', async () => {
-    rrhh['solicitudesRecientes'] = vi.fn(() => of([{ id: 2, estado: 'RECHAZADA' }, { id: 1, estado: 'PENDIENTE' }]));
-    const montar = async () => {
-      const f = TestBed.createComponent(MiTrabajoPage);
-      f.detectChanges();
-      await f.whenStable();
-      f.detectChanges();
-      return f;
-    };
-
-    let f = await montar();
+    rrhh['refrescarRespuestaNueva'] = vi.fn(() => of(true));
+    const f = TestBed.createComponent(MiTrabajoPage);
+    f.detectChanges();
+    await f.whenStable();
+    expect(rrhh['refrescarRespuestaNueva']).toHaveBeenCalledWith(7);
     expect(f.componentInstance.segmento()).toBe('solicitudes');
     expect(rrhh['solicitudes']).toHaveBeenCalledTimes(1);
-    expect(f.nativeElement.querySelectorAll('.punto').length).toBe(0);
-    f.destroy();
+    expect(rrhh['marcarVistas']).toHaveBeenCalledWith(7, expect.arrayContaining([expect.objectContaining({ id: 2 })]));
+  });
 
-    // Ya vista: la próxima vez abre en Marcación, como siempre.
-    f = await montar();
+  it('sin novedad abre en Marcación', async () => {
+    const f = TestBed.createComponent(MiTrabajoPage);
+    f.detectChanges();
+    await f.whenStable();
     expect(f.componentInstance.segmento()).toBe('marcaciones');
-    f.destroy();
-
-    // RRHH responde el pendiente: vuelve a abrir en Solicitudes.
-    rrhh['solicitudesRecientes'].mockReturnValue(of([{ id: 2, estado: 'RECHAZADA' }, { id: 1, estado: 'APROBADA' }]));
-    f = await montar();
-    expect(f.componentInstance.segmento()).toBe('solicitudes');
+    expect(rrhh['solicitudes']).not.toHaveBeenCalled();
   });
 
   it('si ya eligieron otra pestaña no los mueve: queda el punto', async () => {
-    const recientes = new Subject<unknown[]>();
-    rrhh['solicitudesRecientes'] = vi.fn(() => recientes);
+    const recientes = new Subject<boolean>();
+    rrhh['refrescarRespuestaNueva'] = vi.fn(() => recientes);
+    rrhh['respuestaNueva'] = vi.fn(() => true);
     rrhh['vales'] = vi.fn(() => of([]));
     const f = TestBed.createComponent(MiTrabajoPage);
     f.componentInstance.cambiarSegmento(1);
-    recientes.next([{ id: 2, estado: 'APROBADA' }]);
+    recientes.next(true);
     f.detectChanges();
     await f.whenStable();
     f.detectChanges();
     expect(f.componentInstance.segmento()).toBe('vales');
     expect(rrhh['solicitudes']).not.toHaveBeenCalled();
     expect(f.nativeElement.querySelectorAll('.punto').length).toBe(1);
-  });
-
-  it('el punto no aparece si la consulta falla o si se abre directo en Solicitudes', async () => {
-    rrhh['solicitudesRecientes'] = vi.fn(() => throwError(() => new Error('sin red')));
-    const f = TestBed.createComponent(MiTrabajoPage);
-    f.detectChanges();
-    await f.whenStable();
-    expect(f.nativeElement.querySelectorAll('.punto').length).toBe(0);
   });
 
   it('es la quinta pestaña y solo consulta al abrirla', async () => {
@@ -232,6 +222,45 @@ describe('Pestaña Solicitudes', () => {
     const f = await abrirEn(3);
     expect(tarjetas(f)).toHaveLength(1);
     expect(f.componentInstance.error()).toBeNull();
+  });
+});
+
+describe('Respuesta nueva (servicio)', () => {
+  let consultar: ReturnType<typeof vi.fn>;
+  let servicio: RrhhService;
+  const pagina = (...lista: { id: number; estado: string }[]) => consultar.mockReturnValue(of(lista));
+  const hay = async (usuarioId: number | null) => firstValueFrom(servicio.refrescarRespuestaNueva(usuarioId));
+
+  beforeEach(() => {
+    localStorage.clear();
+    consultar = vi.fn();
+    TestBed.configureTestingModule({
+      providers: [provideApollo(() => ({ link: ApolloLink.empty(), cache: new InMemoryCache() })), { provide: DatosService, useValue: { consultar } }],
+    });
+    servicio = TestBed.inject(RrhhService);
+  });
+
+  it('marca hasta que se ve, por usuario, y vuelve con otra respuesta', async () => {
+    pagina({ id: 2, estado: 'RECHAZADA' }, { id: 1, estado: 'PENDIENTE' });
+    expect(await hay(7)).toBe(true);
+    expect(servicio.respuestaNueva()).toBe(true);
+
+    servicio.marcarVistas(7, [{ id: 2, estado: 'RECHAZADA' }, { id: 1, estado: 'PENDIENTE' }]);
+    expect(servicio.respuestaNueva()).toBe(false);
+    expect(await hay(7)).toBe(false);
+    // Otro usuario en el mismo teléfono no heredó lo visto.
+    expect(await hay(8)).toBe(true);
+
+    pagina({ id: 2, estado: 'RECHAZADA' }, { id: 1, estado: 'APROBADA' });
+    expect(await hay(7)).toBe(true);
+  });
+
+  it('sin usuario no consulta; si la consulta falla, no hay punto', async () => {
+    expect(await hay(null)).toBe(false);
+    expect(consultar).not.toHaveBeenCalled();
+    consultar.mockReturnValue(throwError(() => new Error('sin red')));
+    expect(await hay(7)).toBe(false);
+    expect(servicio.respuestaNueva()).toBe(false);
   });
 });
 

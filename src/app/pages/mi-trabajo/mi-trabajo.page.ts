@@ -8,7 +8,19 @@ import { AuthService } from 'src/app/core/auth/auth.service';
 import { PdfService } from 'src/app/core/ui/pdf.service';
 import { PERMISOS } from 'src/app/domains/personas/roles/permisos';
 import { RoleService } from 'src/app/domains/personas/roles/role.service';
-import { Jornada, MisDatos, MotivoVale, Recibo, ResumenRrhh, Vacacion, Vale } from 'src/app/domains/rrhh/rrhh.model';
+import {
+  Jornada,
+  MisDatos,
+  MotivoVale,
+  Recibo,
+  ResumenRrhh,
+  SolicitudFuncionario,
+  SolicitudFuncionarioInput,
+  TIPOS_SOLICITUD,
+  Vacacion,
+  VacacionPeriodo,
+  Vale,
+} from 'src/app/domains/rrhh/rrhh.model';
 import { convertMsToTime, fechaLegible } from 'src/app/generic/utils/dateUtils';
 import { generateUUID } from 'src/app/generic/utils/string-utils';
 import { CardComponent } from 'src/app/shared/card/card.component';
@@ -21,6 +33,7 @@ import { DatoComponent } from 'src/app/shared/layout/dato.component';
 import { PaginaComponent } from 'src/app/shared/layout/pagina.component';
 import { SeccionComponent } from 'src/app/shared/layout/seccion.component';
 import { DatosDialogComponent, DatosDialogData } from './datos-dialog.component';
+import { PedidoDialogComponent } from './pedido-dialog.component';
 import { RrhhService, TAMANO_PAGINA } from './rrhh.service';
 import {
   SolicitudData,
@@ -30,7 +43,7 @@ import {
 } from './solicitud-dialog.component';
 import { DialogoService } from 'src/app/core/ui/dialogo.service';
 
-type Segmento = 'recibos' | 'vales' | 'vacaciones' | 'marcaciones';
+type Segmento = 'recibos' | 'vales' | 'vacaciones' | 'marcaciones' | 'solicitudes';
 
 // El orden sigue la frecuencia de consulta: la marcación se mira todos los
 // días, las vacaciones un par de veces al año.
@@ -39,6 +52,7 @@ const SEGMENTOS: readonly { clave: Segmento; etiqueta: string }[] = [
   { clave: 'vales', etiqueta: 'Vales' },
   { clave: 'recibos', etiqueta: 'Recibos' },
   { clave: 'vacaciones', etiqueta: 'Vacaciones' },
+  { clave: 'solicitudes', etiqueta: 'Solicitudes' },
 ];
 
 /**
@@ -46,7 +60,7 @@ const SEGMENTOS: readonly { clave: Segmento; etiqueta: string }[] = [
  *
  * **Carga por segmento, no todo junto.** Solo se consulta la pestaña activa,
  * y una vez consultada queda en caché hasta que se recarga a mano. Abrir la
- * pantalla dispara una query, no cuatro — el patrón viene del repo anterior
+ * pantalla dispara una query, no cinco — el patrón viene del repo anterior
  * y vale la pena conservarlo.
  */
 @Component({
@@ -69,12 +83,24 @@ const SEGMENTOS: readonly { clave: Segmento; etiqueta: string }[] = [
   styles: `
     /* El slot va a todo el ancho y alinea a la derecha: es para botones. */
     .motivo { width: 100%; overflow-wrap: anywhere; }
+    .detalle { overflow-wrap: anywhere; white-space: pre-line; }
     .aprobar { --mat-button-text-label-text-color: var(--on-brand); }
     /*
       La barra reparte el ancho entre sus hijos, pero el botón de Material
       trae ancho automático: sin esto queda chico dentro de su celda.
     */
     .mas { align-self: center; margin-top: var(--sp-3); }
+    /* Punto de novedades: el mismo del menú de Cuenta (shell). */
+    .marco { position: relative; }
+    .punto {
+      position: absolute;
+      top: 0;
+      right: calc(-1 * var(--sp-2));
+      width: var(--sp-2);
+      height: var(--sp-2);
+      border-radius: var(--radius-full);
+      background: var(--danger-fill);
+    }
   `,
   template: `
     <frc-pagina titulo="Mi trabajo" [conVolver]="true" [conEscaner]="false">
@@ -104,7 +130,14 @@ const SEGMENTOS: readonly { clave: Segmento; etiqueta: string }[] = [
         animationDuration="120ms"
       >
         @for (s of segmentos; track s.clave) {
-          <mat-tab [label]="s.etiqueta" />
+          <mat-tab [aria-label]="conNovedad(s.clave) ? s.etiqueta + ', con novedades' : s.etiqueta">
+            <ng-template mat-tab-label>
+              <span class="marco">
+                {{ s.etiqueta }}
+                @if (conNovedad(s.clave)) { <span class="punto" aria-hidden="true"></span> }
+              </span>
+            </ng-template>
+          </mat-tab>
         }
       </mat-tab-group>
 
@@ -176,11 +209,50 @@ const SEGMENTOS: readonly { clave: Segmento; etiqueta: string }[] = [
                 icono="reloj"
                 [clickable]="false"
               />
-            } @empty {
+            }
+            @for (p of pedidosVacacion(); track p.id) {
+              <frc-card
+                titulo="Pedido de vacaciones"
+                [subtitulo]="rango(p.fechaDesde, p.fechaHasta)"
+                icono="calendario"
+                [clickable]="false"
+              >
+                <frc-estado-chip aparte enumerado="VacacionPeriodoEstado" [valor]="p.estado ?? null" />
+              </frc-card>
+            }
+            @if (!vacaciones().length && !pedidosVacacion().length) {
               <frc-estado-vacio
                 titulo="Sin saldo vacacional"
                 detalle="El saldo se genera al cumplir años de servicio."
                 icono="reloj"
+              />
+            }
+          }
+
+          @case ('solicitudes') {
+            @for (s of solicitudes(); track s.id) {
+              <frc-card
+                [titulo]="nombreTipo(s)"
+                [subtitulo]="fecha(s.creadoEn) ?? ''"
+                icono="documento"
+                [clickable]="false"
+              >
+                <div pie class="detalle">
+                  @if (s.fechaDesde) {
+                    <div>{{ rango(s.fechaDesde, s.fechaHasta) }}</div>
+                  }
+                  {{ s.detalle }}
+                </div>
+                @if (s.respuesta) {
+                  <div botonera class="motivo"><strong>Respuesta:</strong> {{ s.respuesta }}</div>
+                }
+                <frc-estado-chip aparte enumerado="SolicitudFuncionarioEstado" [valor]="s.estado ?? null" />
+              </frc-card>
+            } @empty {
+              <frc-estado-vacio
+                titulo="No pediste nada"
+                detalle="Uniforme, constancia, permiso, cambio de horario o un reclamo de marcación: pedilo con el botón de abajo."
+                icono="documento"
               />
             }
           }
@@ -218,7 +290,7 @@ const SEGMENTOS: readonly { clave: Segmento; etiqueta: string }[] = [
 
       @if (accion(); as a) {
         <div acciones>
-          <button matButton="filled" [disabled]="preparando()" (click)="solicitar(a.tipo)">
+          <button matButton="filled" [disabled]="preparando()" (click)="accionar(a.tipo)">
             {{ a.etiqueta }}
           </button>
         </div>
@@ -241,6 +313,10 @@ export class MiTrabajoPage {
   readonly vales = signal<Vale[]>([]);
   readonly vacaciones = signal<Vacacion[]>([]);
   readonly marcaciones = signal<Jornada[]>([]);
+  readonly solicitudes = signal<SolicitudFuncionario[]>([]);
+  /** Si tocaron una pestaña, la novedad no los cambia de lugar. */
+  private eligioPestana = false;
+  readonly pedidosVacacion = signal<VacacionPeriodo[]>([]);
 
   readonly indice = signal(0);
   readonly segmento = computed<Segmento>(() => SEGMENTOS[this.indice()]!.clave);
@@ -256,10 +332,11 @@ export class MiTrabajoPage {
    * Vacaciones queda afuera: es un registro por año de servicio, así que ni
    * una carrera entera llena una página.
    */
-  private readonly pagina: Record<'marcaciones' | 'recibos' | 'vales', number> = {
+  private readonly pagina: Record<'marcaciones' | 'recibos' | 'vales' | 'solicitudes', number> = {
     marcaciones: 0,
     recibos: 0,
     vales: 0,
+    solicitudes: 0,
   };
 
   /**
@@ -271,6 +348,8 @@ export class MiTrabajoPage {
    * exacto del tamaño de página.
    */
   readonly hayMas = signal(false);
+  /** Lo que vale `hayMas` en cada pestaña: al volver a una ya traída se restaura. */
+  private readonly masPorSegmento = new Map<Segmento, boolean>();
   readonly cargandoMas = signal(false);
 
   /** Mientras se consulta antes de abrir el pedido: dos toques no abren dos. */
@@ -285,12 +364,14 @@ export class MiTrabajoPage {
   private valeSinConfirmar: { pedido: SolicitudResultado; clave: string } | null = null;
 
   /** La acción del pie depende del segmento: no hay una sola para toda la pantalla. */
-  readonly accion = computed<{ tipo: TipoSolicitud; etiqueta: string } | null>(() => {
+  readonly accion = computed<{ tipo: TipoSolicitud | 'pedido'; etiqueta: string } | null>(() => {
     switch (this.segmento()) {
       case 'vales':
         return { tipo: 'vale', etiqueta: 'Solicitar vale' };
       case 'vacaciones':
         return { tipo: 'vacacion', etiqueta: 'Solicitar vacaciones' };
+      case 'solicitudes':
+        return { tipo: 'pedido', etiqueta: 'Nueva solicitud' };
       default:
         return null;
     }
@@ -299,11 +380,72 @@ export class MiTrabajoPage {
   constructor() {
     this.cargarResumen();
     this.cargarSegmento();
+    this.buscarNovedades();
+  }
+
+  conNovedad(clave: Segmento): boolean {
+    return clave === 'solicitudes' && this.rrhh.respuestaNueva();
+  }
+
+  private buscarNovedades(): void {
+    if (this.segmento() === 'solicitudes') return;
+    this.rrhh.refrescarRespuestaNueva(this.auth.usuario()?.id).subscribe((nueva) => {
+      // En el teléfono la quinta pestaña no entra en la barra: con una
+      // respuesta sin ver se abre directo, salvo que ya hayan elegido otra.
+      if (nueva && !this.eligioPestana) {
+        this.indice.set(SEGMENTOS.findIndex((s) => s.clave === 'solicitudes'));
+        this.cargarSegmento();
+      }
+    });
   }
 
   cambiarSegmento(indice: number): void {
+    // El grupo de pestañas también avisa los cambios hechos por código.
+    if (indice === this.indice()) return;
+    this.eligioPestana = true;
     this.indice.set(indice);
     this.cargarSegmento();
+  }
+
+  nombreTipo(s: SolicitudFuncionario): string {
+    return TIPOS_SOLICITUD.find((t) => t.valor === s.tipo)?.texto ?? 'Pedido';
+  }
+
+  /** «20/12/2026», o «Del 20/12/2026 al 22/12/2026». */
+  rango(desde: string | null | undefined, hasta: string | null | undefined): string {
+    const d = fechaLegible(desde, { conHora: false }) ?? '—';
+    const h = fechaLegible(hasta, { conHora: false });
+    return h == null || h === d ? d : `Del ${d} al ${h}`;
+  }
+
+  accionar(tipo: TipoSolicitud | 'pedido'): void {
+    void (tipo === 'pedido' ? this.nuevoPedido() : this.solicitar(tipo));
+  }
+
+  /**
+   * Un pedido a RRHH. El central devuelve el que ya existe si se repite uno
+   * igual pendiente, así que un reintento tras un corte no lo duplica.
+   */
+  async nuevoPedido(): Promise<void> {
+    if (this.preparando()) {
+      return;
+    }
+    const input = await this.dialogo.abrir<PedidoDialogComponent, undefined, SolicitudFuncionarioInput>(
+      PedidoDialogComponent,
+      undefined,
+    );
+    if (!input) {
+      return;
+    }
+    this.preparando.set(true);
+    this.rrhh.crearSolicitud(input).subscribe({
+      next: () => {
+        this.preparando.set(false);
+        this.traidos.delete('solicitudes');
+        this.cargarSegmento();
+      },
+      error: () => this.preparando.set(false),
+    });
   }
 
   dias(n: number | undefined): string {
@@ -462,6 +604,7 @@ export class MiTrabajoPage {
 
     const segmento = this.segmento();
     if (!forzar && this.traidos.has(segmento)) {
+      this.hayMas.set(this.masPorSegmento.get(segmento) ?? false);
       this.cargando.set(false);
       this.error.set(null);
       return;
@@ -471,9 +614,13 @@ export class MiTrabajoPage {
     this.error.set(null);
 
     const listo = (filas: unknown[], tamano?: number) => {
-      this.hayMas.set(tamano != null && filas.length === tamano);
+      this.masPorSegmento.set(segmento, tamano != null && filas.length === tamano);
       this.traidos.add(segmento);
-      this.cargando.set(false);
+      // Una respuesta que llega tarde no toca la pestaña que se está mirando.
+      if (this.segmento() === segmento) {
+        this.hayMas.set(this.masPorSegmento.get(segmento)!);
+        this.cargando.set(false);
+      }
     };
     const fallo = (err: Error) => {
       this.error.set(err.message);
@@ -509,6 +656,22 @@ export class MiTrabajoPage {
           next: (d) => { this.vacaciones.set(d ?? []); listo(d ?? []); },
           error: fallo,
         });
+        this.rrhh.pedidosVacacion().subscribe({
+          next: (d) => this.pedidosVacacion.set(d ?? []),
+          // Contra un central sin la consulta, o sin red: se ve el saldo igual.
+          error: () => this.pedidosVacacion.set([]),
+        });
+        break;
+      case 'solicitudes':
+        this.pagina.solicitudes = 0;
+        this.rrhh.solicitudes(0).subscribe({
+          next: (d) => {
+            this.solicitudes.set(d ?? []);
+            this.rrhh.marcarVistas(this.auth.usuario()?.id, d ?? []);
+            listo(d ?? [], TAMANO_PAGINA.solicitudes);
+          },
+          error: fallo,
+        });
         break;
     }
   }
@@ -531,7 +694,10 @@ export class MiTrabajoPage {
 
     const alLlegar = (filas: unknown[]) => {
       this.pagina[segmento] = siguiente;
-      this.hayMas.set(filas.length === tamano);
+      this.masPorSegmento.set(segmento, filas.length === tamano);
+      if (this.segmento() === segmento) {
+        this.hayMas.set(filas.length === tamano);
+      }
       this.cargandoMas.set(false);
     };
     const alFallar = () => this.cargandoMas.set(false);
@@ -552,6 +718,12 @@ export class MiTrabajoPage {
       case 'recibos':
         this.rrhh.recibos(usuarioId, siguiente).subscribe({
           next: (d) => { this.recibos.update((p) => [...p, ...(d ?? [])]); alLlegar(d ?? []); },
+          error: alFallar,
+        });
+        break;
+      case 'solicitudes':
+        this.rrhh.solicitudes(siguiente).subscribe({
+          next: (d) => { this.solicitudes.update((p) => [...p, ...(d ?? [])]); alLlegar(d ?? []); },
           error: alFallar,
         });
         break;

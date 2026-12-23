@@ -171,6 +171,35 @@ mientras falte algo.
 **El central se despliega antes que la PWA**: contra uno sin `misDatosMobile`
 no se pueden pedir vales.
 
+## Otras solicitudes
+
+La quinta pestaña de Mi trabajo, **Solicitudes**, junta lo que se le pide a
+RRHH y no es vale ni vacaciones: uniforme, constancia de trabajo, permiso,
+cambio de horario, reclamo de marcación u otro (`pedido-dialog`, tipos en
+`TIPOS_SOLICITUD`).
+
+- **Cada tipo pide solo sus fechas**: el permiso, desde y hasta; el cambio de
+  horario, desde cuándo; el reclamo, el día, que no puede ser futuro. El central
+  rechaza una fecha que el tipo no lleva. El detalle es obligatorio, hasta 500.
+- **No lleva usuario**: `crearSolicitudMobile` toma al funcionario de la sesión.
+  Un pedido igual que sigue pendiente devuelve el que ya existe, así que un
+  doble toque o un reintento no lo duplican.
+- **Punto de novedades** (`RrhhService.respuestaNueva`). Inicio la consulta en
+  silencio a la par del número de notificaciones y pone un punto en el acceso
+  Mi trabajo. Al entrar a Mi trabajo se vuelve a consultar la
+  primera página: si hay un pedido respondido que no estaba entre los vistos, la
+  pantalla abre directo en Solicitudes (en el teléfono la quinta pestaña no
+  entra en la barra); si ya tocaron otra pestaña, no salta y queda un punto rojo. Los vistos (ids de respondidos) se guardan en el
+  teléfono por usuario al abrir la pestaña; la hora de respuesta llega al minuto
+  y no sirve para comparar. Solo mira los 10 más nuevos.
+- **Aprobar solo contesta.** El horario, la marcación o el justificativo los
+  carga RRHH aparte, en el escritorio (RRHH → Pedidos de funcionarios).
+- El aviso `RRHH_SOLICITUD_RESULTADO` no dice qué se pidió ni la respuesta: un
+  permiso puede ser médico y el aviso se ve con el teléfono bloqueado.
+- **Vacaciones** muestra también los pedidos con su estado
+  (`misVacacionPeriodosMobile`), en una consulta aparte que no avisa si falla:
+  contra un central viejo se ve el saldo igual.
+
 ## El crédito en la otra empresa
 
 Un funcionario puede tener convenio en la bodega y en la farmacia, que son dos
@@ -230,7 +259,7 @@ completa, puede haber más.
 Todas con parámetros **opcionales**: sin `page`/`size` se comportan como
 antes, así que el desktop y cualquier cliente viejo siguen andando.
 
-`misRecibosMobile(page, size)` · `misValesMobile(page, size)` · `misMarcacionesMobile(page, size)`
+`misRecibosMobile(page, size)` · `misValesMobile(page, size)` · `misMarcacionesMobile(page, size)` · `misSolicitudesMobile(page, size)`
 
 ## Bugs corregidos al portar
 

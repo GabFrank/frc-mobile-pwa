@@ -1,19 +1,26 @@
 import { inject, Injectable, signal } from '@angular/core';
-import { Observable, tap } from 'rxjs';
+import { catchError, map, Observable, of, tap } from 'rxjs';
 
 import { DatosService } from 'src/app/core/graphql/datos.service';
 import {
   DatoPersonal,
+  hayRespuestaNueva,
+  idsRespondidas,
   Jornada,
   MisDatos,
   MisDatosInput,
   MotivoVale,
   Recibo,
   ResumenRrhh,
+  SolicitudFuncionario,
+  SolicitudFuncionarioInput,
   Vacacion,
   VacacionPeriodo,
   Vale,
 } from 'src/app/domains/rrhh/rrhh.model';
+import { CrearSolicitudMobileGQL } from 'src/app/graphql/rrhh/CrearSolicitudMobile';
+import { MisSolicitudesMobileGQL } from 'src/app/graphql/rrhh/MisSolicitudesMobile';
+import { MisVacacionPeriodosMobileGQL } from 'src/app/graphql/rrhh/MisVacacionPeriodosMobile';
 import { CiudadesSearchGQL } from 'src/app/graphql/rrhh/CiudadesSearch';
 import { MiFotoPerfilMobileGQL } from 'src/app/graphql/rrhh/MiFotoPerfilMobile';
 import { AprobarVacacionMobileGQL } from 'src/app/graphql/rrhh/AprobarVacacionMobile';
@@ -53,7 +60,19 @@ export const TAMANO_PAGINA = {
   marcaciones: 30,
   recibos: 12,
   vales: 10,
+  solicitudes: 10,
 } as const;
+
+const CLAVE_VISTAS = 'frc.solicitudes-vistas.';
+
+function leerVistas(usuarioId: number): string[] {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(CLAVE_VISTAS + usuarioId) ?? '[]');
+    return Array.isArray(v) ? v.map(String) : [];
+  } catch {
+    return [];
+  }
+}
 
 @Injectable({ providedIn: 'root' })
 export class RrhhService {
@@ -74,6 +93,9 @@ export class RrhhService {
   private readonly valesPendientesGQL = inject(ValesPendientesAprobacionMobileGQL);
   private readonly vacacionesPendientesGQL = inject(VacacionesPendientesAprobacionMobileGQL);
   private readonly aprobarVacacionGQL = inject(AprobarVacacionMobileGQL);
+  private readonly solicitudesGQL = inject(MisSolicitudesMobileGQL);
+  private readonly crearSolicitudGQL = inject(CrearSolicitudMobileGQL);
+  private readonly periodosGQL = inject(MisVacacionPeriodosMobileGQL);
 
   // ───────────────────────────────────────────────────────────── Consultas ──
 
@@ -104,6 +126,35 @@ export class RrhhService {
    */
   marcaciones(usuarioId: number, page = 0, size = TAMANO_PAGINA.marcaciones): Observable<Jornada[]> {
     return this.datos.consultar<Jornada[]>(this.marcacionesGQL, { usuarioId, page, size });
+  }
+
+  /** Pedidos a RRHH, del más reciente al más antiguo. Siempre paginado. */
+  solicitudes(page = 0, size = TAMANO_PAGINA.solicitudes): Observable<SolicitudFuncionario[]> {
+    return this.datos.consultar<SolicitudFuncionario[]>(this.solicitudesGQL, { page, size });
+  }
+
+  /**
+   * Los pedidos de vacaciones con su estado. Es un extra de la pestaña: si
+   * falla no avisa, y el saldo se ve igual.
+   */
+  pedidosVacacion(): Observable<VacacionPeriodo[]> {
+    return this.datos.consultar<VacacionPeriodo[]>(
+      this.periodosGQL,
+      {},
+      { notificarError: false, mostrarCarga: false },
+    );
+  }
+
+  /**
+   * La primera página de pedidos, para el punto de novedades de Mi trabajo.
+   * Si falla no avisa ni muestra carga: el punto es un extra.
+   */
+  solicitudesRecientes(): Observable<SolicitudFuncionario[]> {
+    return this.datos.consultar<SolicitudFuncionario[]>(
+      this.solicitudesGQL,
+      { page: 0, size: TAMANO_PAGINA.solicitudes },
+      { notificarError: false, mostrarCarga: false },
+    );
   }
 
   /** El recibo en PDF, en base64. El prefijo lo limpia `PdfService`. */
@@ -137,6 +188,32 @@ export class RrhhService {
   readonly faltantes = this._faltantes.asReadonly();
 
   /** Al entrar con sesión. Vacía antes de preguntar: no hereda lo del usuario anterior. */
+  private readonly _respuestaNueva = signal(false);
+  /**
+   * RRHH respondió un pedido que el funcionario no vio: punto en el acceso de
+   * Inicio y en la pestaña Solicitudes.
+   */
+  readonly respuestaNueva = this._respuestaNueva.asReadonly();
+
+  // shortcut: compara solo la primera página (los 10 más nuevos); un pedido más viejo respondido tarde no marca punto. Si pasa seguido, que el central cuente las respuestas no vistas.
+  /** Consulta en silencio; si falla, no hay punto. */
+  refrescarRespuestaNueva(usuarioId: number | null | undefined): Observable<boolean> {
+    if (usuarioId == null) return of(false);
+    return this.solicitudesRecientes().pipe(
+      map((d) => hayRespuestaNueva(d ?? [], leerVistas(usuarioId))),
+      catchError(() => of(false)),
+      tap((nueva) => this._respuestaNueva.set(nueva)),
+    );
+  }
+
+  /** Lo visto se guarda por usuario: el teléfono puede ser compartido. */
+  marcarVistas(usuarioId: number | null | undefined, lista: readonly SolicitudFuncionario[]): void {
+    if (usuarioId != null) {
+      localStorage.setItem(CLAVE_VISTAS + usuarioId, JSON.stringify(idsRespondidas(lista)));
+    }
+    this._respuestaNueva.set(false);
+  }
+
   refrescarFaltantes(): void {
     this._faltantes.set([]);
     this.misDatos(false).subscribe({ error: () => undefined });
@@ -184,6 +261,14 @@ export class RrhhService {
       this.solicitarVacacionGQL,
       { usuarioId, desde, hasta },
       { mensajeExito: 'Vacaciones solicitadas' },
+    );
+  }
+
+  crearSolicitud(input: SolicitudFuncionarioInput): Observable<SolicitudFuncionario> {
+    return this.datos.mutar<SolicitudFuncionario>(
+      this.crearSolicitudGQL,
+      { input },
+      { mensajeExito: 'Pedido enviado a RRHH' },
     );
   }
 

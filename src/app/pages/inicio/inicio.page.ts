@@ -13,6 +13,7 @@ import { SeccionComponent } from 'src/app/shared/layout/seccion.component';
 import { AvisoDatosComponent } from './aviso-datos.component';
 import { AvisoPushComponent } from './aviso-push.component';
 import { CreditoResumenComponent } from './credito-resumen.component';
+import { RrhhService } from '../mi-trabajo/rrhh.service';
 
 interface AccesoRapido {
   etiqueta: string;
@@ -22,6 +23,8 @@ interface AccesoRapido {
   roles?: readonly string[];
   /** Cuántos pendientes mostrar en el badge. Sin esto, no lleva badge. */
   pendientes?: () => number;
+  /** Punto sin número: hay algo nuevo para mirar adentro. */
+  novedad?: () => boolean;
 }
 
 /** Cada cuánto se vuelve a contar lo no leído con Inicio a la vista. */
@@ -48,7 +51,12 @@ export const REFRESCO_NO_LEIDAS_MS = 60_000;
       <frc-seccion titulo="Accesos rápidos">
         <div class="grilla">
           @for (a of accesos(); track a.ruta) {
-            <button type="button" class="acceso" (click)="ir(a.ruta)">
+            <button
+              type="button"
+              class="acceso"
+              (click)="ir(a.ruta)"
+              [attr.aria-label]="a.novedad?.() ? a.etiqueta + ', con novedades' : null"
+            >
               <span class="marco">
                 <frc-icono [nombre]="a.icono" [tamano]="24" />
                 <!--
@@ -65,6 +73,7 @@ export const REFRESCO_NO_LEIDAS_MS = 60_000;
                     >{{ cuantas() > 99 ? '99+' : cuantas() }}</span>
                   }
                 }
+                @if (a.novedad?.()) { <span class="punto" aria-hidden="true"></span> }
               </span>
               <span>{{ a.etiqueta }}</span>
             </button>
@@ -100,6 +109,15 @@ export const REFRESCO_NO_LEIDAS_MS = 60_000;
     .acceso:hover { background: var(--surface-sunken); }
 
     .marco { position: relative; display: inline-flex; line-height: 0; }
+    .punto {
+      position: absolute;
+      top: calc(-1 * var(--sp-1));
+      left: 100%;
+      width: var(--sp-2);
+      height: var(--sp-2);
+      border-radius: var(--radius-full);
+      background: var(--danger-fill);
+    }
     .badge {
       position: absolute;
       top: calc(-1 * var(--sp-1));
@@ -122,6 +140,7 @@ export class InicioPage {
   private readonly roleService = inject(RoleService);
   private readonly router = inject(Router);
   private readonly notificaciones = inject(NotificacionesService);
+  private readonly rrhh = inject(RrhhService);
 
   /**
    * Los roles salen de `PERMISOS`, la misma tabla que usan los guards de
@@ -170,7 +189,12 @@ export class InicioPage {
       icono: 'reloj',
       roles: PERMISOS.kioscoMarcacion,
     },
-    { etiqueta: 'Mi trabajo', ruta: '/mi-trabajo', icono: 'persona' },
+    {
+      etiqueta: 'Mi trabajo',
+      ruta: '/mi-trabajo',
+      icono: 'persona',
+      novedad: () => this.rrhh.respuestaNueva(),
+    },
   ];
 
   readonly saludo = computed(() => {
@@ -193,6 +217,7 @@ export class InicioPage {
     const refrescar = () => {
       if (!document.hidden) {
         this.notificaciones.refrescarConteo().subscribe({ error: () => undefined });
+        this.rrhh.refrescarRespuestaNueva(this.auth.usuario()?.id).subscribe();
       }
     };
     refrescar();

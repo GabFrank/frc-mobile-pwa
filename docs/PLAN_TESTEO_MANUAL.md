@@ -635,11 +635,12 @@ se bloquea: cerrar sin contar haría la diferencia incalculable.
 
 ## Bloque 8 — Mi trabajo *(nuevo)*
 
-### 8.1 · Las cuatro pestañas
+### 8.1 · Las cinco pestañas
 1. Inicio → **Mi trabajo**
 
-**Esperado:** el orden es Marcación · Vales · Recibos · Vacaciones, y abrir la
-pantalla dispara **una** consulta, no cuatro: solo se carga la pestaña activa.
+**Esperado:** el orden es Marcación · Vales · Recibos · Vacaciones ·
+Solicitudes, y abrir la pantalla dispara **una** consulta, no cinco: solo se
+carga la pestaña activa. A 360 px de ancho las cinco se pueden alcanzar.
 El resumen de arriba muestra saldo de vacaciones, vales pendientes y último
 recibo.
 
@@ -768,6 +769,28 @@ diciendo **Anulado** y no avisa.
 **Esperado:** 2, la tarjeta muestra el monto aprobado y debajo de la fecha
 **Pediste** con el original; el cambio no avisa. 3, el aviso dice los dos montos.
 
+
+### 8.14 · Otras solicitudes
+1. Solicitudes → **Nueva solicitud**; elegir cada tipo
+2. Enviar un **Permiso** con detalle; tocar **Enviar** dos veces seguidas
+3. En el escritorio, RRHH → Pedidos de funcionarios: **Rechazar** con un motivo
+4. Abrir Solicitudes en la app, y Notificaciones
+5. Vacaciones, con un pedido de vacaciones hecho
+6. Volver a Inicio; entrar a Mi trabajo; salir y volver a entrar
+
+**Esperado:** 1, Uniforme, Constancia de trabajo y Otro no piden fechas;
+Permiso pide desde y hasta; Cambio de horario, desde cuándo; Reclamo de
+marcación, el día, que no puede ser futuro. Sin detalle, **Enviar** queda
+deshabilitado. 2, queda **un** pedido, **Pendiente**. 3 y 4, la tarjeta dice
+**Rechazado** y abajo, a todo el ancho, **Respuesta:** y el motivo; el aviso
+dice solo **RRHH respondió tu pedido**, sin el tipo ni la respuesta, y no deja
+comentar. 5, debajo del saldo, el pedido con sus fechas y su estado. 6, con
+una respuesta que todavía no se vio, el acceso **Mi trabajo** de Inicio lleva
+un punto rojo (aparece solo en menos de un minuto, sin recargar) y Mi trabajo
+abre directo en
+**Solicitudes**; al volver a entrar abre en Marcación, hasta que RRHH responda
+otro pedido. Si se toca otra pestaña antes de que cargue, no salta: queda un
+punto rojo en **Solicitudes**.
 
 ---
 
@@ -9710,7 +9733,7 @@ el precio en su moneda.
 | 5 · PWA | 7 | 6 | 1 | |
 | 6 · Accesibilidad | 5 | | | |
 | 7 · Abrir y cerrar caja | 9 | | | |
-| 8 · Mi trabajo | 14 | | | |
+| 8 · Mi trabajo | 15 | | | |
 | 9 · Mis finanzas | 7 | | | |
 | 10 · Escáner, vía ZXing (Safari en Mac) | 6 | 6 | | |
 | 11 · iOS real *(necesita dispositivo)* | 7 | | | |
@@ -9823,7 +9846,7 @@ el precio en su moneda.
 | 118 · Inventario: los pesables con los gramos | 3 | | | |
 | 119 · El nombre de la empresa en el login | 3 | | | |
 | 120 · Kiosco: un precio en dólares cargado con la sesión abierta | 6 | 6 | | |
-| **Total** | **960** | | | |
+| **Total** | **961** | | | |
 
 > El total se recalcula **sumando la columna «Casos»**, no arrastrando el
 > número anterior. Al 2026-09-04 la tabla venía diciendo **494** cuando las

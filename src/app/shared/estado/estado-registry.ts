@@ -61,6 +61,10 @@ const REGISTRO: Record<ClaveEstado, EstadoVisual> = {
   'VacacionPeriodoEstado.GOZADA':     { etiqueta: 'Gozada',     tono: 'ok',      icono: 'checkCirculo' },
   'VacacionPeriodoEstado.CANCELADA':  { etiqueta: 'Cancelada',  tono: 'danger',  icono: 'cancelar' },
 
+  'SolicitudFuncionarioEstado.PENDIENTE': { etiqueta: 'Pendiente', tono: 'warn',   icono: 'reloj' },
+  'SolicitudFuncionarioEstado.APROBADA':  { etiqueta: 'Aprobado',  tono: 'ok',     icono: 'checkCirculo' },
+  'SolicitudFuncionarioEstado.RECHAZADA': { etiqueta: 'Rechazado', tono: 'danger', icono: 'cancelar' },
+
   // AUSENTE es rojo y no naranja a propósito: un día sin marcar tiene
   // consecuencias en la liquidación, no es un pendiente administrativo.
   'EstadoJornada.NORMAL':     { etiqueta: 'Normal',     tono: 'ok',      icono: 'checkCirculo' },

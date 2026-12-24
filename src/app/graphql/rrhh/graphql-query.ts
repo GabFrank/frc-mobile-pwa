@@ -21,7 +21,7 @@ export const misRecibosMobileQuery = gql`
 export const misValesMobileQuery = gql`
   query ($usuarioId: ID!, $page: Int, $size: Int) {
     data: misValesMobile(usuarioId: $usuarioId, page: $page, size: $size) {
-      id monto fecha estado esAdelanto motivo { id }
+      id monto montoSolicitado fecha estado motivo { id } motivoRechazo
     }
   }
 `;
@@ -39,9 +39,45 @@ export const imprimirReciboLiquidacionQuery = gql`
 `;
 
 export const solicitarValeMobileMutation = gql`
-  mutation ($usuarioId: ID!, $motivoId: ID, $monto: Float!, $esAdelanto: Boolean) {
-    data: solicitarValeMobile(usuarioId: $usuarioId, motivoId: $motivoId, monto: $monto, esAdelanto: $esAdelanto) {
+  mutation ($usuarioId: ID!, $motivoId: ID, $monto: Float!, $esAdelanto: Boolean, $claveIdempotencia: String) {
+    data: solicitarValeMobile(usuarioId: $usuarioId, motivoId: $motivoId, monto: $monto, esAdelanto: $esAdelanto, claveIdempotencia: $claveIdempotencia) {
       id monto estado
+    }
+  }
+`;
+
+export const motivosValeActivosQuery = gql`
+  query { data: motivosValeActivos { id nombre } }
+`;
+
+export const misDatosMobileQuery = gql`
+  query {
+    data: misDatosMobile {
+      documento nacimiento sexo direccion ciudad { id descripcion } telefono email contactoEmergenciaNombre contactoEmergenciaTelefono tieneFoto ubicacionUrl faltantes
+    }
+  }
+`;
+
+/** Aparte de misDatosMobile: esa corre en Inicio y antes de cada vale, y no tiene que cargar la foto. */
+export const miFotoPerfilMobileQuery = gql`
+  query {
+    data: miFotoPerfilMobile
+  }
+`;
+
+/** Desde 2 letras: con el texto vacío el central falla. */
+export const ciudadesSearchQuery = gql`
+  query ($texto: String) {
+    data: ciudadesSearch(texto: $texto) {
+      id descripcion
+    }
+  }
+`;
+
+export const guardarMisDatosMobileMutation = gql`
+  mutation ($input: MisDatosMobileInput!) {
+    data: guardarMisDatosMobile(input: $input) {
+      documento nacimiento sexo direccion ciudad { id descripcion } telefono email contactoEmergenciaNombre contactoEmergenciaTelefono tieneFoto ubicacionUrl faltantes
     }
   }
 `;
@@ -57,7 +93,7 @@ export const solicitarVacacionMobileMutation = gql`
 export const valesPendientesAprobacionMobileQuery = gql`
   query {
     data: valesPendientesAprobacionMobile {
-      id monto fecha esAdelanto funcionario { id persona { id nombre } }
+      id monto fecha funcionario { id persona { id nombre } }
     }
   }
 `;
@@ -93,5 +129,26 @@ export const misMarcacionesMobileQuery = gql`
     data: misMarcacionesMobile(usuarioId: $usuarioId, page: $page, size: $size) {
       id fecha minutosTrabajados minutosExtras minutosLlegadaTardia estado
     }
+  }
+`;
+
+const SOLICITUD = 'id tipo detalle fechaDesde fechaHasta estado respuesta creadoEn';
+
+export const misSolicitudesMobileQuery = gql`
+  query ($page: Int, $size: Int) {
+    data: misSolicitudesMobile(page: $page, size: $size) { ${SOLICITUD} }
+  }
+`;
+
+// Un pedido igual que sigue pendiente no se duplica: el central devuelve el que ya existe.
+export const crearSolicitudMobileMutation = gql`
+  mutation ($input: SolicitudFuncionarioInput!) {
+    data: crearSolicitudMobile(input: $input) { ${SOLICITUD} }
+  }
+`;
+
+export const misVacacionPeriodosMobileQuery = gql`
+  query {
+    data: misVacacionPeriodosMobile { id fechaDesde fechaHasta diasUsados estado }
   }
 `;

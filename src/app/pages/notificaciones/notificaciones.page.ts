@@ -27,7 +27,7 @@ const FILTROS: readonly { etiqueta: string; leidas: boolean | null }[] = [
  * Bandeja de notificaciones.
  *
  * Arranca en **sin leer**, que es lo que hay que atender. Tocar una la marca
- * como leída y abre su hilo de comentarios: son eventos de control —un
+ * como leída y abre el mensaje con su hilo de comentarios: muchas son eventos de control —un
  * descuadre de maletín, una venta con stock negativo— que alguien tiene que
  * investigar, no avisos que se descartan.
  */
@@ -45,7 +45,7 @@ const FILTROS: readonly { etiqueta: string; leidas: boolean | null }[] = [
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <frc-pagina titulo="Notificaciones" [conVolver]="true">
+    <frc-pagina titulo="Notificaciones" [conVolver]="true" [conEscaner]="false">
       <button accionBarra matButton class="claro" (click)="irAPreferencias()">Preferencias</button>
 
       @if (filas().length > 0 && servicio.noLeidas() > 0) {
@@ -187,7 +187,8 @@ export class NotificacionesPage {
   }
 
   /**
-   * Abrir marca como leída y lleva al hilo.
+   * Abrir marca como leída y lleva al mensaje, con su hilo. El aviso viaja en
+   * el estado de la navegación: el central no tiene consulta de uno solo.
    *
    * Se marca **antes** de navegar y sin esperar la respuesta: el contador es
    * informativo y hacer esperar al usuario por él no aporta nada. Si falla,
@@ -201,7 +202,7 @@ export class NotificacionesPage {
     if (!d.leida) {
       this.servicio.marcarLeida(id).subscribe({ error: () => undefined });
     }
-    void this.router.navigate(['/notificaciones', id]);
+    void this.router.navigate(['/notificaciones', id], { state: { aviso: d.notificacion } });
   }
 
   marcarTodas(): void {

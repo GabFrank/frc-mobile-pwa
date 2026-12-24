@@ -48,10 +48,10 @@ Es la contraparte mobile del módulo RRHH del backend `central` (ver la skill `r
 
 | Método | Parámetros |
 |---|---|
-| `onSolicitarVale(usuarioId, monto, esAdelanto, motivoId?)` | |
+| `onSolicitarVale(usuarioId, monto, motivoId?)` | |
 | `onSolicitarVacacion(usuarioId, desde, hasta)` | |
 
-> **Regla clave — `esAdelanto` distingue dos cosas distintas.** Un **adelanto** es dinero del sueldo del mes en curso; un **vale** común es un préstamo que se descuenta en cuotas. El tratamiento en la liquidación es diferente. El flag es obligatorio, no un detalle de UI.
+> **En la app todo se llama «vale»** (diálogo, aviso, lista y aprobaciones). Por dentro, todo vale pedido desde la app va con `esAdelanto: true`, que es como RRHH carga casi todos: solo cambia el nombre del descuento en el recibo («ADELANTO DE SUELDO»), no el descuento, que es entero en la próxima liquidación o en cuotas si RRHH lo arma así. La casilla que lo elegía repetía el motivo y se sacó (Franco, 18/12/2026).
 
 ## Bandeja de aprobaciones
 
@@ -138,6 +138,68 @@ llevaba a la lista de convenios y la otra abría el escáner; con el escáner
 todavía sin portar, quedaba una pantalla intermedia con un solo destino. La
 lista **es** la pantalla.
 
+## Mis datos, y pedir un vale
+
+`DatosDialogComponent` tiene dos usos: al pedir un vale muestra **solo lo que
+falta** y todo es obligatorio; desde Mi cuenta deja corregir sexo, dirección,
+ciudad, contacto de emergencia y ubicación. Qué falta lo dice el central
+(`misDatosMobile.faltantes`); la PWA lo traduce con `faltantesLegibles()` y
+omite un código que no conoce. Inicio (`frc-aviso-datos`) y Mi cuenta avisan
+mientras falte algo.
+
+- **Se abre aunque el central no lo exija** (`VALE_EXIGIR_DATOS` apagado): así
+  los datos se completan antes de activarlo.
+- **El documento no se carga acá**: identifica a la persona en todo el sistema
+  y lo carga RRHH. Teléfono y nacimiento, solo si están vacíos.
+- **Foto y correo, una sola vez.** La foto se saca con la cámara frontal, se
+  achica a 800 px y va como JPEG; si ya hay una, el central la ignora. El correo
+  sirve para recuperar la contraseña: se carga solo si la cuenta no tiene, y
+  después lo cambia RRHH.
+- **La ubicación** es el GPS (estando en la casa, con su margen: más de 80 m se
+  rechaza) o un punto marcado en el mapa (`mapa-casa-dialog`: Leaflet con
+  las capas del desktop —Google Maps por defecto, satelital y OpenStreetMap—, la
+  coordenada a la vista y el buscador Nominatim, una búsqueda por segundo y solo al
+  confirmar). Viaja `origenUbicacion` (`GPS`/`MAPA`); el enlace lo arma el
+  central. Leaflet se carga con `import()`, así que no pesa en el arranque.
+- **Repetir un pedido que no se sabe si llegó** usa la misma clave de
+  idempotencia: el central devuelve el vale que ya creó.
+- **Rechazado no es un estado del central**: es `ANULADO` con `motivoRechazo`.
+- **`monto` es lo aprobado**, que puede ser menos que `montoSolicitado` (lo que pidió desde la app; nulo en los del escritorio).
+  Sin motivo, se anuló. Al pagarse o rechazarse llega un aviso de tipo
+  `RRHH_VALE_RESULTADO`, solo al dueño del vale.
+
+**El central se despliega antes que la PWA**: contra uno sin `misDatosMobile`
+no se pueden pedir vales.
+
+## Otras solicitudes
+
+La quinta pestaña de Mi trabajo, **Solicitudes**, junta lo que se le pide a
+RRHH y no es vale ni vacaciones: uniforme, constancia de trabajo, permiso,
+cambio de horario, reclamo de marcación u otro (`pedido-dialog`, tipos en
+`TIPOS_SOLICITUD`).
+
+- **Cada tipo pide solo sus fechas**: el permiso, desde y hasta; el cambio de
+  horario, desde cuándo; el reclamo, el día, que no puede ser futuro. El central
+  rechaza una fecha que el tipo no lleva. El detalle es obligatorio, hasta 500.
+- **No lleva usuario**: `crearSolicitudMobile` toma al funcionario de la sesión.
+  Un pedido igual que sigue pendiente devuelve el que ya existe, así que un
+  doble toque o un reintento no lo duplican.
+- **Punto de novedades** (`RrhhService.respuestaNueva`). Inicio la consulta en
+  silencio a la par del número de notificaciones y pone un punto en el acceso
+  Mi trabajo. Al entrar a Mi trabajo se vuelve a consultar la
+  primera página: si hay un pedido respondido que no estaba entre los vistos, la
+  pantalla abre directo en Solicitudes (en el teléfono la quinta pestaña no
+  entra en la barra); si ya tocaron otra pestaña, no salta y queda un punto rojo. Los vistos (ids de respondidos) se guardan en el
+  teléfono por usuario al abrir la pestaña; la hora de respuesta llega al minuto
+  y no sirve para comparar. Solo mira los 10 más nuevos.
+- **Aprobar solo contesta.** El horario, la marcación o el justificativo los
+  carga RRHH aparte, en el escritorio (RRHH → Pedidos de funcionarios).
+- El aviso `RRHH_SOLICITUD_RESULTADO` no dice qué se pidió ni la respuesta: un
+  permiso puede ser médico y el aviso se ve con el teléfono bloqueado.
+- **Vacaciones** muestra también los pedidos con su estado
+  (`misVacacionPeriodosMobile`), en una consulta aparte que no avisa si falla:
+  contra un central viejo se ve el saldo igual.
+
 ## El crédito en la otra empresa
 
 Un funcionario puede tener convenio en la bodega y en la farmacia, que son dos
@@ -197,7 +259,7 @@ completa, puede haber más.
 Todas con parámetros **opcionales**: sin `page`/`size` se comportan como
 antes, así que el desktop y cualquier cliente viejo siguen andando.
 
-`misRecibosMobile(page, size)` · `misValesMobile(page, size)` · `misMarcacionesMobile(page, size)`
+`misRecibosMobile(page, size)` · `misValesMobile(page, size)` · `misMarcacionesMobile(page, size)` · `misSolicitudesMobile(page, size)`
 
 ## Bugs corregidos al portar
 

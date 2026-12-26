@@ -316,6 +316,8 @@ Verificación: **115 archivos de test, 1.476 tests**, cero errores de tipos, AOT
 
 ⚠️ **El precio reservado para clientes necesita un central con `feat/precio-reservado-cliente`** (2026-12-02). Las consultas del producto piden el campo `reservado` de cada precio: contra un central sin la rama **el buscador, la ficha y el kiosco fallan al cargar el producto** (campo desconocido). Se publica primero el central. Un precio reservado nunca es el que se muestra al público; la edición de precios los sigue listando. Bloque 114 del plan de testeo.
 
+⚠️ **«Cargar solo los reconocidos» en Compras necesita un central con `cargarRenglonFacturaMobile`** (rama `feature/compras-cargar-renglon-pendiente`, issue #124). Sin migración nueva, pero necesita la `V268.3`. Contra un central sin la rama, todo pedido en planificación muestra un error en la sección de renglones sin cargar. Se publica primero el central. Ver «Cargar solo los productos reconocidos» en [`docs/modulos/compras.md`](docs/modulos/compras.md).
+
 Antes de probar a mano: [`docs/PLAN_TESTEO_MANUAL.md`](docs/PLAN_TESTEO_MANUAL.md).
 
 Ver `docs/analisis/plan-migracion-pwa.md` para el plan completo.

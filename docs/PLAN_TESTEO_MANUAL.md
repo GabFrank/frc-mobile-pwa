@@ -9751,6 +9751,61 @@ según la empresa. Las otras puertas no cambian. Solo PWA, sin dependencia del c
 
 ---
 
+## Bloque 122 — Compras: cargar solo los productos reconocidos *(issue #124, probado en Chromium; necesita el central con `cargarRenglonFacturaMobile`)*
+
+Con una factura (QR o foto) que tenga al menos un renglón sin producto y otro reconocido.
+
+### 122.1 · Crear la compra con los reconocidos *(el que importa)*
+1. Compras › **Nueva compra con factura** › QR o foto, hasta la pantalla de la factura
+2. Elegir forma de pago y sucursal › **Cargar solo los reconocidos** › **Crear compra con los reconocidos**
+
+**Esperado:** el recuadro dice cuántos renglones entran, cuántos quedan afuera y por cuánto. La compra se crea y abre el
+pedido, con la sección «Factura …: sin cargar (N)».
+
+### 122.2 · Lo mismo con la otra clase de factura
+1. Repetir 122.1 con foto si fue con QR, o al revés
+
+**Esperado:** igual.
+
+### 122.3 · Cargar uno que quedó afuera
+1. En el pedido, en un renglón › **Cargar** › elegir producto y presentación › **Vincular**
+
+**Esperado:** sale de la lista y aparece en «Falta facturar», con la cantidad en unidades y el total del pedido más alto.
+
+### 122.4 · No cargar y restaurar
+1. **No cargar** › escribir el motivo › después **Restaurar**
+
+**Esperado:** queda gris con el motivo y quién lo marcó; al restaurar vuelve a estar pendiente.
+
+### 122.5 · La planificación espera a los pendientes
+1. Con un renglón pendiente, finalizar la planificación en el escritorio
+2. Cargarlo o marcarlo «No cargar» y finalizar de nuevo
+
+**Esperado:** primero no deja y nombra el renglón. Después finaliza y la nota se carga sola, sin los marcados «No cargar».
+
+### 122.6 · Varias sucursales
+1. Repetir 122.1 con dos sucursales y cargar un renglón pendiente
+
+**Esperado:** pide el reparto en partes iguales y no deja cargar si no suma el renglón.
+
+### 122.7 · Todo reconocido, como siempre
+1. Una factura con todos los renglones reconocidos
+
+**Esperado:** no aparece la opción y la compra se crea como antes.
+
+### 122.8 · Productos parecidos en el pendiente
+1. En el pedido, en un renglón pendiente con «¿Es alguno de estos?» › **Usar**
+
+**Esperado:** los mismos productos que sugería la pantalla de la factura; abre el diálogo con ese producto ya elegido.
+Uno marcado «No cargar» no muestra sugerencias.
+
+> Chromium, 2026-12-26 (central local, facturas de prueba en la base): 122.1 a 122.6 ✅; en 122.5 se finalizó por la
+> misma mutación del escritorio, no desde su pantalla. Después, en Chrome
+> con facturas electrónicas reales por CDC: MARVI (18 entran, 1 afuera, dos sucursales, reparto 20/4) ✅ y 122.7 hasta la
+> pantalla de la factura (GENFI, 82 de 82), sin crear la compra. 122.8 ✅ (MARVI). Sin probar: el escaneo del QR, una foto real y el teléfono.
+
+---
+
 ## Resumen para completar
 
 | Bloque | Casos | ✅ | ⚠️ | ❌ |
@@ -9876,7 +9931,8 @@ según la empresa. Las otras puertas no cambian. Solo PWA, sin dependencia del c
 | 119 · El nombre de la empresa en el login | 3 | | | |
 | 120 · Kiosco: un precio en dólares cargado con la sesión abierta | 6 | 6 | | |
 | 121 · La app alpha se distingue de la de beta | 3 | 2 | | |
-| **Total** | **964** | | | |
+| 122 · Compras: cargar solo los productos reconocidos | 8 | 7 | | |
+| **Total** | **971** | | | |
 
 > El total se recalcula **sumando la columna «Casos»**, no arrastrando el
 > número anterior. Al 2026-09-04 la tabla venía diciendo **494** cuando las

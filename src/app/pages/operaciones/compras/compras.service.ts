@@ -10,6 +10,7 @@ import type {
   KudeProveedor,
   CabeceraFacturaFoto,
   CabeceraFacturaFotoInput,
+  FacturaPendiente,
   FacturaProveedor,
   OpcionesNuevaCompra,
   PedidosParaFactura,
@@ -20,6 +21,10 @@ import type {
   RegistrarProveedorFacturaInput,
 } from 'src/app/domains/compras/compras.model';
 import type { PageInfo } from 'src/app/domains/page-info.model';
+import { CargarRenglonFacturaGQL } from 'src/app/graphql/operaciones/compras/cargarRenglonFactura';
+import { DescartarRenglonFacturaGQL } from 'src/app/graphql/operaciones/compras/descartarRenglonFactura';
+import { RenglonesPendientesGQL } from 'src/app/graphql/operaciones/compras/renglonesPendientes';
+import { RestaurarRenglonFacturaGQL } from 'src/app/graphql/operaciones/compras/restaurarRenglonFactura';
 import { ConfirmarFacturaGQL } from 'src/app/graphql/operaciones/compras/confirmarFactura';
 import { CrearCompraDesdeFacturaGQL } from 'src/app/graphql/operaciones/compras/crearCompraDesdeFactura';
 import { FacturaNuevaCompraGQL } from 'src/app/graphql/operaciones/compras/facturaNuevaCompra';
@@ -78,6 +83,10 @@ export class ComprasService {
   private readonly fotoGQL = inject(FotoFacturaGQL);
   private readonly proveedorDeFacturaGQL = inject(ProveedorDeFacturaGQL);
   private readonly registrarProveedorGQL = inject(RegistrarProveedorDeFacturaGQL);
+  private readonly pendientesGQL = inject(RenglonesPendientesGQL);
+  private readonly cargarRenglonGQL = inject(CargarRenglonFacturaGQL);
+  private readonly descartarGQL = inject(DescartarRenglonFacturaGQL);
+  private readonly restaurarGQL = inject(RestaurarRenglonFacturaGQL);
 
   // ────────────────────────────────────────────────────────────── Lecturas ──
 
@@ -101,6 +110,11 @@ export class ComprasService {
       this.pedidoGQL,
       { pedidoId },
     );
+  }
+
+  /** Los renglones de la factura que no se cargaron en la compra. Consulta secundaria: la pantalla muestra el error. */
+  renglonesPendientes(pedidoId: number): Observable<FacturaPendiente[]> {
+    return this.datos.consultar<FacturaPendiente[]>(this.pendientesGQL, { pedidoId }, { notificarError: false });
   }
 
   /** De qué proveedor es la factura escaneada y qué pedidos suyos la esperan. */
@@ -150,6 +164,36 @@ export class ComprasService {
 
   observarRenglon(renglonId: number, observacion: string | null): Observable<FacturaProveedor> {
     return this.datos.mutar<FacturaProveedor>(this.observarGQL, { renglonId, observacion });
+  }
+
+  /**
+   * Carga en el pedido un renglón que quedó afuera: el central crea el ítem con
+   * su cantidad, su precio y su reparto, igual que al crear la compra.
+   */
+  cargarRenglon(datos: {
+    renglonId: number;
+    presentacionId: number;
+    factor: number | null;
+    recordar: boolean;
+    /** Solo con varias sucursales de entrega. */
+    repartos: RepartoRenglon[];
+  }): Observable<CompraPedido> {
+    return this.datos.mutar<CompraPedido>(this.cargarRenglonGQL, datos, {
+      mensajeExito: 'Renglón cargado en el pedido',
+    });
+  }
+
+  /** «No cargar»: el renglón queda afuera de la nota, con el motivo. */
+  descartarRenglon(renglonId: number, motivo: string): Observable<boolean> {
+    return this.datos.mutar<boolean>(this.descartarGQL, { renglonId, motivo }, {
+      mensajeExito: 'El renglón no se va a cargar',
+    });
+  }
+
+  restaurarRenglon(renglonId: number): Observable<boolean> {
+    return this.datos.mutar<boolean>(this.restaurarGQL, { renglonId }, {
+      mensajeExito: 'El renglón vuelve a estar pendiente',
+    });
   }
 
   confirmarFactura(documentoId: number, pedidoId: number): Observable<CompraNota> {
@@ -258,6 +302,8 @@ export class ComprasService {
     repartos: RepartoRenglon[];
     /** La moneda del pedido; sin ella, la de la factura. */
     monedaId: number | null;
+    /** Dejar afuera los renglones sin producto: quedan pendientes en el pedido. */
+    soloReconocidos: boolean;
   }): Observable<CompraPedido> {
     return this.datos.mutar<CompraPedido>(this.crearCompraGQL, datos, {
       mensajeExito: 'Compra creada con la factura',

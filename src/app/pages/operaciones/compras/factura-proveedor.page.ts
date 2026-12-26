@@ -44,9 +44,11 @@ import {
   avisosVisibles,
   cantidadPorPrecio,
   contarFiltros,
+  cuantosRenglones,
   filtrarRenglones,
   FiltroRenglones,
   otrasSugerencias,
+  renglonesQueEntran,
   repartoCompleto,
   repartoIgual,
   sugerenciaPreseleccionada,
@@ -57,6 +59,7 @@ import {
 } from './compras-reglas';
 import { monedaDeFactura, textoMoneda } from './compras-moneda';
 import { ComprasService } from './compras.service';
+import { SugerenciasRenglonComponent } from './sugerencias-renglon.component';
 import {
   VincularRenglonData,
   VincularRenglonDialogComponent,
@@ -79,6 +82,8 @@ const FILTROS: { valor: FiltroRenglones; etiqueta: string }[] = [
  * de pago y plazo si vienen); el comprador elige lo que no trae y las
  * sucursales. Con varias, carga en cada renglón cuánto va a cada una (en la
  * unidad de la factura, lo que dice el papel); se prellena en partes iguales.
+ * Con renglones sin producto se puede crear igual con solo los reconocidos: los
+ * demás quedan pendientes en el pedido.
  * La compra queda en «Ítems del pedido» y la factura se carga sola como nota
  * al finalizar la planificación en el desktop.
  *
@@ -99,6 +104,7 @@ const FILTROS: { valor: FiltroRenglones; etiqueta: string }[] = [
   selector: 'frc-factura-proveedor',
   standalone: true,
   imports: [
+    SugerenciasRenglonComponent,
     PaginaComponent,
     SeccionComponent,
     DatoComponent,
@@ -172,6 +178,9 @@ const FILTROS: { valor: FiltroRenglones; etiqueta: string }[] = [
                   <p class="nota t-danger">{{ conversionError() }}</p>
                 } @else if (conversion()?.texto) {
                   <p class="nota t-info">{{ conversion()!.texto }}</p>
+                  @if (solo()) {
+                    <p class="nota">Ese total es el de la factura completa.</p>
+                  }
                 }
               }
               <mat-form-field appearance="outline" class="campo">
@@ -253,6 +262,32 @@ const FILTROS: { valor: FiltroRenglones; etiqueta: string }[] = [
             <frc-estado-chip [etiqueta]="f.renglonesSinProducto + ' sin producto'" [tono]="'danger'" />
           }
         </div>
+
+        @if (esNueva() && editable() && f.puedeCrearSoloReconocidos) {
+          <section class="solo" [class.activo]="solo()">
+            @if (solo()) {
+              <strong>Se cargan solo los productos reconocidos</strong>
+            } @else {
+              <strong>
+                {{ cuantosRenglones(f.renglonesSinProducto ?? 0) }} sin producto. ¿Cargar solo
+                {{ f.renglonesReconocidos === 1 ? 'el reconocido' : 'los ' + f.renglonesReconocidos + ' reconocidos' }}?
+              </strong>
+            }
+            <frc-dato [etiqueta]="(f.renglonesReconocidos === 1 ? 'Entra ' : 'Entran ') + cuantosRenglones(f.renglonesReconocidos ?? 0)">
+              <frc-importe [valor]="f.montoReconocido ?? null" [moneda]="monedaFactura()" [simbolo]="f.monedaSimbolo ?? null" />
+            </frc-dato>
+            <frc-dato [etiqueta]="(f.renglonesSinProducto === 1 ? 'Queda' : 'Quedan') + ' afuera ' + cuantosRenglones(f.renglonesSinProducto ?? 0)">
+              <frc-importe [valor]="f.montoSinCargar ?? null" [moneda]="monedaFactura()" [simbolo]="f.monedaSimbolo ?? null" />
+            </frc-dato>
+            <p class="ayuda">
+              Lo que queda afuera se ve en el pedido: ahí se carga después o se marca «No cargar».
+              Hasta resolverlo no se puede finalizar la planificación.
+            </p>
+            <button [matButton]="solo() ? 'text' : 'outlined'" [disabled]="trabajando()" (click)="soloReconocidos.set(!solo())">
+              {{ solo() ? 'Volver a la factura completa' : 'Cargar solo los reconocidos' }}
+            </button>
+          </section>
+        }
 
         <div class="filtros">
           @for (op of filtros; track op.valor) {
@@ -336,24 +371,13 @@ const FILTROS: { valor: FiltroRenglones; etiqueta: string }[] = [
               <p class="nota t-danger">Falta la observación que justifique la diferencia.</p>
             }
 
-            @if (otrasSugerencias(r).length > 0) {
-              <div class="sugerencias">
-                <span class="codigos">¿Es alguno de estos?</span>
-                @for (s of otrasSugerencias(r); track $index) {
-                  <div class="sugerencia">
-                    <div>
-                      <span>{{ s.descripcion }} · {{ s.presentacionDescripcion }}</span>
-                      <span class="codigos">{{ s.motivo }}</span>
-                    </div>
-                    @if (editable()) {
-                      <button matButton (click)="vincular(r, s)">Usar</button>
-                    }
-                  </div>
-                }
-              </div>
-            }
+            <frc-sugerencias-renglon
+              [sugerencias]="otrasSugerencias(r)"
+              [editable]="editable()"
+              (usar)="vincular(r, $event)"
+            />
 
-            @if (conReparto()) {
+            @if (conReparto() && entra(r)) {
               <div class="reparto" [class.incompleto]="!repartoOk(r)">
                 <span class="codigos">Reparto, en {{ r.unidadMedida || 'unidades de la factura' }}</span>
                 <div class="reparto-filas">
@@ -415,7 +439,7 @@ const FILTROS: { valor: FiltroRenglones; etiqueta: string }[] = [
 
       @if (editable()) {
         <div acciones class="botonera">
-          @if (factura()?.motivoNoConfirma; as motivo) {
+          @if (!esNueva() && factura()?.motivoNoConfirma; as motivo) {
             <span class="motivo">{{ motivo }}</span>
           }
           @if (esNueva()) {
@@ -423,7 +447,7 @@ const FILTROS: { valor: FiltroRenglones; etiqueta: string }[] = [
               <span class="motivo">{{ falta }}</span>
             }
             <button matButton="filled" [disabled]="!puedeCrear() || trabajando()" (click)="crearCompra()">
-              {{ trabajando() ? 'Creando la compra…' : 'Crear compra' }}
+              {{ trabajando() ? 'Creando la compra…' : solo() ? 'Crear compra con los reconocidos' : 'Crear compra' }}
             </button>
           } @else {
             <button
@@ -446,6 +470,19 @@ const FILTROS: { valor: FiltroRenglones; etiqueta: string }[] = [
     .t-warn.aviso { background: var(--warn-bg); color: var(--warn); }
     .t-danger.aviso { background: var(--danger-bg); color: var(--danger); }
     .resumen, .filtros { display: flex; gap: var(--sp-2); flex-wrap: wrap; margin: var(--sp-2) 0; }
+    .solo {
+      display: flex;
+      flex-direction: column;
+      gap: var(--sp-2);
+      margin: var(--sp-2) 0;
+      padding: var(--sp-3);
+      border: 1px solid var(--warn);
+      border-radius: var(--radius-md);
+      font-size: var(--fs-label);
+    }
+    .solo.activo { border-color: var(--ok); }
+    .solo .ayuda { margin: 0; }
+    .solo button { align-self: flex-end; }
     .filtro {
       border: 1px solid var(--border);
       background: none;
@@ -491,9 +528,6 @@ const FILTROS: { valor: FiltroRenglones; etiqueta: string }[] = [
     .nota.t-warn { color: var(--warn); }
     .nota.t-info { color: var(--info); }
     .nota.t-danger { color: var(--danger); }
-    .sugerencias { display: flex; flex-direction: column; gap: var(--sp-1); padding-top: var(--sp-2); }
-    .sugerencia { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-2); font-size: var(--fs-label); }
-    .sugerencia > div { display: flex; flex-direction: column; }
     .acciones-renglon { display: flex; flex-wrap: wrap; gap: var(--sp-1); justify-content: flex-end; }
     .vacio { color: var(--text-mute); font-size: var(--fs-label); }
     .aclaracion { color: var(--text-mute); font-size: var(--fs-caption); margin: var(--sp-2) 0 0; }
@@ -554,16 +588,23 @@ export class FacturaProveedorPage {
       .filter((s): s is NonNullable<typeof s> => s != null);
   });
   readonly conReparto = computed(() => this.esNueva() && this.editable() && this.sucursalIds().length > 1);
+  /** Lo que eligió el comprador; vale mientras el central lo permita (ver `solo`). */
+  readonly soloReconocidos = signal(false);
+  /** Si vinculó los que faltaban, el central ya no lo ofrece y la compra vuelve a ser la completa. */
+  readonly solo = computed(
+    () => this.soloReconocidos() && this.esNueva() && this.factura()?.puedeCrearSoloReconocidos === true,
+  );
+  readonly renglonesDeLaCompra = computed(() => renglonesQueEntran(this.factura(), this.solo()));
   readonly renglonesSinRepartir = computed(() =>
     this.sucursalIds().length > 1
-      ? (this.factura()?.renglones ?? []).filter((r) => !this.repartoOk(r)).length
+      ? this.renglonesDeLaCompra().filter((r) => !this.repartoOk(r)).length
       : 0,
   );
   /** Lo que falta para crear la compra, o null. Los datos de la factura los valida el central. */
   readonly faltaParaCrear = computed<string | null>(() => {
     const f = this.factura();
     if (!f) return null;
-    if (!f.puedeConfirmar) return f.motivoNoConfirma ?? 'La factura todavía no se puede cargar.';
+    if (!f.puedeConfirmar && !this.solo()) return f.motivoNoConfirma ?? 'La factura todavía no se puede cargar.';
     if (this.formaPagoId() == null) return 'Elegí la forma de pago.';
     if (this.monedaId() == null) return 'Elegí la moneda.';
     if (this.otraMoneda() && this.conversionCargando()) return 'Calculando la conversión de moneda…';
@@ -595,6 +636,7 @@ export class FacturaProveedorPage {
     return f != null && f.notaRecepcionId == null && !this.cargando() && !this.error();
   });
 
+  readonly cuantosRenglones = cuantosRenglones;
   readonly tonoRenglon = tonoRenglon;
   readonly cantidadPorPrecio = cantidadPorPrecio;
   readonly textoFactor = textoFactor;
@@ -778,16 +820,24 @@ export class FacturaProveedorPage {
     const formaPago = this.formaPagoId();
     const sucursales = this.sucursalIds();
     if (!f || !this.puedeCrear() || formaPago == null || sucursales.length === 0) return;
+    const solo = this.solo();
     const nombres = this.sucursalesElegidas().map((s) => s.descripcion ?? '').join(', ');
     const ok = await this.dialogo.confirmar({
       titulo: 'Crear la compra',
       mensaje:
-        'Se crea el pedido de ' + (f.proveedorNombre ?? '') + ' con ' + f.renglones.length +
-        ' renglones para ' + nombres + (sucursales.length > 1 ? ', repartidos como cargaste' : '') +
-        '. La compra queda en «Ítems del pedido» para que la revises en el sistema de escritorio con la' +
-        ' factura en la mano; al finalizar la planificación, la factura ' + (f.numeroCompleto ?? '') + ' por ' +
-        this.importe(f.totalNota, this.monedaFactura()) + ' ' + (f.monedaSimbolo ?? '') + ' (con IVA) se carga sola.' +
-        (this.otraMoneda() && this.conversion()
+        'Se crea el pedido de ' + (f.proveedorNombre ?? '') + ' con ' +
+        cuantosRenglones(this.renglonesDeLaCompra().length) + ' para ' + nombres + (sucursales.length > 1 ? ', repartidos como cargaste' : '') +
+        (solo
+          ? '. Entran ' + this.importe(f.montoReconocido, this.monedaFactura()) + ' ' + (f.monedaSimbolo ?? '') +
+            ' (con IVA) y ' + (f.renglonesSinProducto === 1 ? 'queda' : 'quedan') + ' afuera ' + cuantosRenglones(f.renglonesSinProducto ?? 0) + ' por ' +
+            this.importe(f.montoSinCargar, this.monedaFactura()) + ' ' + (f.monedaSimbolo ?? '') +
+            (f.renglonesSinProducto === 1 ? ': cargalo' : ': cargalos') + ' en el pedido o marcá «No cargar» antes de finalizar la planificación.'
+          : '. La compra queda en «Ítems del pedido» para que la revises en el sistema de escritorio con la' +
+            ' factura en la mano; al finalizar la planificación, la factura ' + (f.numeroCompleto ?? '') + ' por ' +
+            this.importe(f.totalNota, this.monedaFactura()) + ' ' + (f.monedaSimbolo ?? '') + ' (con IVA) se carga sola.') +
+        (solo && this.otraMoneda()
+          ? ' Los precios del pedido van convertidos a la cotización.'
+          : this.otraMoneda() && this.conversion()
           ? ' El pedido va en ' + (this.conversion()!.monedaSimbolo ?? '') + ' por ' +
             this.importe(this.conversion()!.totalPedido, this.monedaPedido()) + ', convertido a la cotización.'
           : ''),
@@ -802,7 +852,8 @@ export class FacturaProveedorPage {
         plazoCredito: this.plazo(),
         sucursalIds: sucursales,
         monedaId: this.monedaId(),
-        repartos: sucursales.length > 1 ? this.repartosParaEnviar(f) : [],
+        soloReconocidos: solo,
+        repartos: sucursales.length > 1 ? this.repartosParaEnviar() : [],
       })
       .subscribe({
         next: (p) => {
@@ -873,8 +924,13 @@ export class FacturaProveedorPage {
     return repartoCompleto(r.cantidad, this.valoresReparto(r));
   }
 
-  private repartosParaEnviar(f: FacturaProveedor): RepartoRenglon[] {
-    return f.renglones.flatMap((r) =>
+  /** ¿Este renglón va en la compra? */
+  entra(r: RenglonFactura): boolean {
+    return this.renglonesDeLaCompra().includes(r);
+  }
+
+  private repartosParaEnviar(): RepartoRenglon[] {
+    return this.renglonesDeLaCompra().flatMap((r) =>
       this.sucursalIds().map((sucursalId) => ({
         renglonId: Number(r.id),
         sucursalId,

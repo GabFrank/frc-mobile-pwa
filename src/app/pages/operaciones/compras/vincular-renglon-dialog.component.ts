@@ -18,7 +18,19 @@ import { aId, textoFactor, textoParaBuscar } from './compras-reglas';
 import { ComprasService } from './compras.service';
 
 export interface VincularRenglonData {
-  renglon: RenglonFactura;
+  renglon: Pick<
+    RenglonFactura,
+    | 'id'
+    | 'descripcion'
+    | 'codigoProveedor'
+    | 'gtin'
+    | 'cantidad'
+    | 'unidadMedida'
+    | 'precioUnitario'
+    | 'productoId'
+    | 'productoDescripcion'
+    | 'presentacionId'
+  >;
   /** Una sugerencia ya elegida en la tarjeta: arranca con ella. */
   sugerencia?: SugerenciaProducto;
 }

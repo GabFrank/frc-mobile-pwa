@@ -9,6 +9,9 @@ import { apiParaHost } from '../config/api-por-host';
  *
  * Cambia el ícono y el título de la pestaña, el `apple-touch-icon` y el
  * manifiesto (el ícono y el nombre de la app instalada).
+ *
+ * En el canal alpha cada empresa usa otro juego, con «Alpha» en el ícono y en
+ * el nombre, para no confundir la app instalada con la de beta o producción.
  */
 export type MarcaEmpresa = 'bodega' | 'farmacia';
 
@@ -39,6 +42,27 @@ const RECURSOS: Record<MarcaEmpresa, Recursos> = {
   },
 };
 
+const RECURSOS_ALPHA: Record<MarcaEmpresa, Recursos> = {
+  bodega: {
+    png: 'icons/alpha/icon-512x512.png',
+    ico: 'icons/alpha/favicon.ico',
+    appleTouch: 'icons/alpha/icon-192x192.png',
+    manifiesto: 'manifest-alpha.webmanifest',
+    titulo: '(Alpha) Bodega Franco',
+  },
+  farmacia: {
+    png: 'icons/alpha/farmacia/icon-512x512.png',
+    ico: 'icons/alpha/farmacia/favicon.ico',
+    appleTouch: 'icons/alpha/farmacia/icon-192x192.png',
+    manifiesto: 'manifest-alpha-farmacia.webmanifest',
+    titulo: '(Alpha) Farmacia Franco',
+  },
+};
+
+function recursosDe(marca: MarcaEmpresa, hostname: string): Recursos {
+  return (apiParaHost(hostname)?.includes('alpha-api') ? RECURSOS_ALPHA : RECURSOS)[marca];
+}
+
 export function marcaDeEmpresa(nombreEmpresa: string | null | undefined): MarcaEmpresa {
   return (nombreEmpresa ?? '').toUpperCase().includes('FARMACIA') ? 'farmacia' : 'bodega';
 }
@@ -54,8 +78,8 @@ export function marcaInicial(hostname = location.hostname): MarcaEmpresa {
   return apiParaHost(hostname)?.includes('farmacia-api') ? 'farmacia' : 'bodega';
 }
 
-export function tituloDeMarca(marca: MarcaEmpresa): string {
-  return RECURSOS[marca].titulo;
+export function tituloDeMarca(marca: MarcaEmpresa, hostname = location.hostname): string {
+  return recursosDe(marca, hostname).titulo;
 }
 
 export function guardarMarca(marca: MarcaEmpresa): void {
@@ -75,8 +99,8 @@ function leerGuardada(): MarcaEmpresa | null {
   }
 }
 
-export function aplicarMarca(marca: MarcaEmpresa, doc: Document = document): void {
-  const r = RECURSOS[marca];
+export function aplicarMarca(marca: MarcaEmpresa, doc: Document = document, hostname = location.hostname): void {
+  const r = recursosDe(marca, hostname);
   doc.querySelectorAll<HTMLLinkElement>('link[rel="icon"]').forEach((link) => {
     cambiarHref(link, link.type === 'image/x-icon' ? r.ico : r.png);
   });

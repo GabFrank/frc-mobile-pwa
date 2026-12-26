@@ -1,3 +1,6 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
 import { aplicarMarca, marcaDeEmpresa, marcaInicial, tituloDeMarca } from './marca-empresa';
 
 describe('marca-empresa', () => {
@@ -45,5 +48,36 @@ describe('marca-empresa', () => {
   it('el nombre que muestran el login y el inicio', () => {
     expect(tituloDeMarca('farmacia')).toBe('Farmacia Franco');
     expect(tituloDeMarca('bodega')).toBe('Bodega Franco');
+  });
+
+  const publico = (ruta: string) => resolve(process.cwd(), 'public', ruta);
+
+  it.each([
+    ['alpha.app.frcsuite.com', 'bodega', 'manifest-alpha.webmanifest', '(Alpha) Bodega Franco'],
+    ['alpha.app.frcsuite.com', 'farmacia', 'manifest-alpha-farmacia.webmanifest', '(Alpha) Farmacia Franco'],
+    ['beta.app.frcsuite.com', 'farmacia', 'manifest-farmacia.webmanifest', 'Farmacia Franco'],
+    ['farmacia.app.frcsuite.com', 'farmacia', 'manifest-farmacia.webmanifest', 'Farmacia Franco'],
+    ['bodega.app.frcsuite.com', 'bodega', 'manifest.webmanifest', 'Bodega Franco'],
+    ['localhost', 'bodega', 'manifest.webmanifest', 'Bodega Franco'],
+  ] as const)('%s · %s: manifiesto, nombre e íconos del canal, y los archivos existen', (host, marca, manifiesto, titulo) => {
+    const doc = document.implementation.createHTMLDocument('x');
+    doc.head.innerHTML = `
+      <link rel="icon" type="image/png" />
+      <link rel="icon" type="image/x-icon" />
+      <link rel="apple-touch-icon" />
+      <link rel="manifest" />`;
+    aplicarMarca(marca, doc, host);
+    const hrefs = Array.from(doc.querySelectorAll('link')).map((l) => l.getAttribute('href') ?? '');
+    expect(hrefs[3]).toBe(manifiesto);
+    expect(doc.title).toBe(titulo);
+    expect(tituloDeMarca(marca, host)).toBe(titulo);
+
+    const json = JSON.parse(readFileSync(publico(manifiesto), 'utf8')) as { name: string; icons: { src: string }[] };
+    expect(json.name).toBe(titulo);
+    // `_redirects` responde index.html con 200 si falta un archivo: sin esto el error no se ve.
+    const archivos = [...hrefs, ...json.icons.map((i) => i.src)];
+    expect(archivos.filter((a) => !existsSync(publico(a)))).toEqual([]);
+    const deAlpha = [...hrefs.slice(0, 3), ...json.icons.map((i) => i.src)].map((a) => a.startsWith('icons/alpha/'));
+    expect(new Set(deAlpha)).toEqual(new Set([host.startsWith('alpha.')]));
   });
 });

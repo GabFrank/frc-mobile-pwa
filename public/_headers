@@ -28,6 +28,12 @@
 /manifest-farmacia.webmanifest
   Cache-Control: no-cache
 
+/manifest-alpha.webmanifest
+  Cache-Control: no-cache
+
+/manifest-alpha-farmacia.webmanifest
+  Cache-Control: no-cache
+
 /*.js
   Cache-Control: public, max-age=31536000, immutable
 

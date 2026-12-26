@@ -76,6 +76,18 @@ const CAMPOS_PEDIDO = `
   notas { ${CAMPOS_NOTA} }
 `;
 
+const CAMPOS_SUGERENCIA = `
+  productoId
+  presentacionId
+  descripcion
+  presentacionDescripcion
+  factor
+  codigo
+  tipo
+  motivo
+  preseleccionada
+`;
+
 const CAMPOS_FACTURA = `
   id
   modo
@@ -112,6 +124,10 @@ const CAMPOS_FACTURA = `
   totalIva10
   totalIva
   totalNota
+  puedeCrearSoloReconocidos
+  renglonesReconocidos
+  montoReconocido
+  montoSinCargar
   consultadaEn
   proveedorId
   proveedorNombre
@@ -163,17 +179,7 @@ const CAMPOS_FACTURA = `
     requiereObservacion
     observacionFaltante
     observacion
-    sugerencias {
-      productoId
-      presentacionId
-      descripcion
-      presentacionDescripcion
-      factor
-      codigo
-      tipo
-      motivo
-      preseleccionada
-    }
+    sugerencias { ${CAMPOS_SUGERENCIA} }
   }
   itemsNoFacturados { ${CAMPOS_ITEM} }
 `;
@@ -335,6 +341,7 @@ export const crearCompraDesdeFacturaMutation = gql`
     $sucursalIds: [ID!]
     $repartos: [RepartoRenglonMobileInput!]
     $monedaId: ID
+    $soloReconocidos: Boolean
   ) {
     data: crearCompraDesdeFacturaMobile(
       documentoId: $documentoId
@@ -343,6 +350,7 @@ export const crearCompraDesdeFacturaMutation = gql`
       sucursalIds: $sucursalIds
       repartos: $repartos
       monedaId: $monedaId
+      soloReconocidos: $soloReconocidos
     ) { ${CAMPOS_PEDIDO} }
   }
 `;
@@ -442,5 +450,64 @@ export const proveedorDeFacturaMutation = gql`
 export const registrarProveedorDeFacturaMutation = gql`
   mutation ($input: RegistrarProveedorFacturaInput!) {
     data: registrarProveedorDeFacturaMobile(input: $input) { ${CAMPOS_PROVEEDOR_DE_FACTURA} }
+  }
+`;
+
+/** Los renglones de la factura que quedaron afuera de la compra: los pendientes y los marcados «No cargar». */
+export const renglonesPendientesQuery = gql`
+  query ($pedidoId: ID!) {
+    data: renglonesFacturaPendientesPedido(pedidoId: $pedidoId) {
+      documentoId
+      numeroCompleto
+      monedaSimbolo
+      montoPendiente
+      montoDescartado
+      sucursales { id descripcion }
+      renglones {
+        id
+        orden
+        codigoProveedor
+        gtin
+        descripcion
+        cantidad
+        unidadMedida
+        precioUnitario
+        total
+        descartado
+        motivoDescarte
+        descartadoPor
+        sugerencias { ${CAMPOS_SUGERENCIA} }
+      }
+    }
+  }
+`;
+
+export const cargarRenglonFacturaMutation = gql`
+  mutation (
+    $renglonId: ID!
+    $presentacionId: ID!
+    $factor: Float
+    $recordar: Boolean
+    $repartos: [RepartoRenglonMobileInput!]
+  ) {
+    data: cargarRenglonFacturaMobile(
+      renglonId: $renglonId
+      presentacionId: $presentacionId
+      factor: $factor
+      recordar: $recordar
+      repartos: $repartos
+    ) { ${CAMPOS_PEDIDO} }
+  }
+`;
+
+export const descartarRenglonFacturaMutation = gql`
+  mutation ($renglonId: ID!, $motivo: String!) {
+    data: descartarRenglonFactura(renglonId: $renglonId, motivo: $motivo)
+  }
+`;
+
+export const restaurarRenglonFacturaMutation = gql`
+  mutation ($renglonId: ID!) {
+    data: restaurarRenglonFactura(renglonId: $renglonId)
   }
 `;

@@ -9722,6 +9722,35 @@ el precio en su moneda.
 
 ---
 
+## Bloque 121 — La app alpha se distingue de la de beta *(issue #115)*
+
+En `alpha.app`, el ícono es azul oscuro con «ALPHA» y el nombre es «(Alpha) Bodega Franco» o «(Alpha) Farmacia Franco»,
+según la empresa. Las otras puertas no cambian. Solo PWA, sin dependencia del central.
+
+### 121.1 · Instalar alpha *(el que importa)*
+1. Si la app alpha ya está instalada: Mi cuenta › Aplicación › **Actualizar**, y recién después desinstalarla
+2. Abrir `alpha.app.frcsuite.com` en el navegador del teléfono › instalarla
+
+**Esperado:** ícono **azul con «ALPHA»** y nombre que empieza con **«(Alpha)»**. Al lado de la app de beta no se confunden.
+
+### 121.2 · La pestaña y el login
+1. Abrir `alpha.app.frcsuite.com` sin sesión
+
+**Esperado:** el login y la pestaña dicen **«(Alpha) …»**, y la pestaña tiene el ícono azul.
+
+### 121.3 · Beta, farmacia y bodega, como siempre
+1. Abrir `beta.app`, `farmacia.app` y `bodega.app`
+
+**Esperado:** el logo y el nombre de la empresa, sin «Alpha».
+
+> ⚠️ Una app ya instalada probablemente no tome el ícono nuevo sola. El ícono de las notificaciones no cambia: lo manda
+> el central.
+
+> Chrome, 2026-12-26 (build de producción en local, con cada dominio apuntado a esta máquina): 121.2 y 121.3 ✅. 121.1
+> sin probar en un teléfono: necesita el deploy a alpha.
+
+---
+
 ## Resumen para completar
 
 | Bloque | Casos | ✅ | ⚠️ | ❌ |
@@ -9846,7 +9875,8 @@ el precio en su moneda.
 | 118 · Inventario: los pesables con los gramos | 3 | | | |
 | 119 · El nombre de la empresa en el login | 3 | | | |
 | 120 · Kiosco: un precio en dólares cargado con la sesión abierta | 6 | 6 | | |
-| **Total** | **961** | | | |
+| 121 · La app alpha se distingue de la de beta | 3 | 2 | | |
+| **Total** | **964** | | | |
 
 > El total se recalcula **sumando la columna «Casos»**, no arrastrando el
 > número anterior. Al 2026-09-04 la tabla venía diciendo **494** cuando las

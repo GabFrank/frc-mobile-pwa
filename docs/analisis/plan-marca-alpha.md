@@ -66,3 +66,11 @@ Se revierte el código, pero **los dos manifiestos alpha y `icons/alpha/` se con
 ## Sin verificar
 
 - El ícono en un teléfono: se ve recién con el deploy a `alpha.app`.
+
+## Resultado (2026-12-26)
+
+- Fase 1 hecha. `npm test` (1996) y `npm run build` en verde.
+- Chrome, build de producción con cada dominio apuntado a esta máquina: alpha (bodega y farmacia), beta,
+  farmacia y bodega con el ícono, el manifiesto y el nombre esperados, y sin errores de instalación.
+- Auditoría del diff: fijos 1, 2 y 3 N/A porque no hay resolvers, rutas, migraciones ni operaciones
+  GraphQL en el diff. Corre el condicional A (toca `ngsw-config.json`).

@@ -73,4 +73,5 @@ Se revierte el código, pero **los dos manifiestos alpha y `icons/alpha/` se con
 - Chrome, build de producción con cada dominio apuntado a esta máquina: alpha (bodega y farmacia), beta,
   farmacia y bodega con el ícono, el manifiesto y el nombre esperados, y sin errores de instalación.
 - Auditoría del diff: fijos 1, 2 y 3 N/A porque no hay resolvers, rutas, migraciones ni operaciones
-  GraphQL en el diff. Corre el condicional A (toca `ngsw-config.json`).
+  GraphQL en el diff. Condicional A (toca `ngsw-config.json`): sin bloqueantes; un menor, la reinstalación,
+  ya anotado en los límites.

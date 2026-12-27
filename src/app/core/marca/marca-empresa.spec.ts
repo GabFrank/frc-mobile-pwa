@@ -105,4 +105,11 @@ describe('marca-empresa', () => {
     const deAlpha = [...hrefs.slice(0, 3), ...json.icons.map((i) => i.src)].map((a) => a.startsWith('icons/alpha/'));
     expect(new Set(deAlpha)).toEqual(new Set([host.startsWith('alpha.')]));
   });
+
+  // Las rutas están escritas en `FCMService` del central.
+  it.each(['icons', 'icons/farmacia'])('%s: el ícono y el badge que pide el push existen, y el badge es transparente', (carpeta) => {
+    expect(existsSync(publico(`${carpeta}/icon-192x192.png`))).toBe(true);
+    // Byte 25 de un PNG: tipo de color. 6 es RGBA; sin alfa Android pinta un cuadrado lleno.
+    expect(readFileSync(publico(`${carpeta}/badge-96x96.png`))[25]).toBe(6);
+  });
 });

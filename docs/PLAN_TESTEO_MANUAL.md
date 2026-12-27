@@ -9836,6 +9836,28 @@ con el ícono **rojo de la bodega**.
 
 ---
 
+## Bloque 124 — El ícono de las notificaciones, según la empresa *(issue #115; necesita el central con `fix/push-icono-segun-empresa`)*
+
+Las notificaciones de la farmacia llegaban con el ícono y la silueta de la bodega. Ahora el central manda los de su
+empresa. **Se publica primero la PWA**: contra una PWA sin el archivo nuevo, Android muestra el ícono genérico.
+
+### 124.1 · Farmacia *(el que importa)*
+1. En un Android, con la app de `farmacia.app` y los avisos activados, mandarse una notificación › bajar la persiana
+
+**Esperado:** el logo de **Farmacia Franco** en el aviso y, en la barra de estado, un **círculo con una cruz**.
+
+### 124.2 · Bodega, como siempre
+1. Lo mismo con la app de `bodega.app`
+
+**Esperado:** el logo rojo de la bodega y la **botella** en la barra de estado.
+
+### 124.3 · El celular que mostraba un cuadrado blanco
+1. Repetir 124.1 o 124.2 en ese equipo › anotar modelo, versión de Android y de Chrome
+
+**Esperado:** la silueta. Si sigue el cuadrado, el equipo ignora el badge: **este cambio no lo corrige**.
+
+---
+
 ## Resumen para completar
 
 | Bloque | Casos | ✅ | ⚠️ | ❌ |
@@ -9963,7 +9985,8 @@ con el ícono **rojo de la bodega**.
 | 121 · La app alpha se distingue de la de beta | 3 | 2 | | |
 | 122 · Compras: cargar solo los productos reconocidos | 8 | 7 | | |
 | 123 · El logo y el nombre siguen al servidor elegido | 4 | | | |
-| **Total** | **976** | | | |
+| 124 · El ícono de las notificaciones, según la empresa | 3 | | | |
+| **Total** | **979** | | | |
 
 > El total se recalcula **sumando la columna «Casos»**, no arrastrando el
 > número anterior. Al 2026-09-04 la tabla venía diciendo **494** cuando las

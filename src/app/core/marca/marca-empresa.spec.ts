@@ -4,7 +4,10 @@ import { resolve } from 'node:path';
 import { aplicarMarca, marcaDeEmpresa, marcaInicial, tituloDeMarca } from './marca-empresa';
 
 describe('marca-empresa', () => {
-  afterEach(() => localStorage.removeItem('frc.marcaEmpresa'));
+  afterEach(() => {
+    localStorage.removeItem('frc.marcaEmpresa');
+    localStorage.removeItem('frc.serverBaseUrl');
+  });
 
   it('elige farmacia si el nombre lo dice, bodega en cualquier otro caso', () => {
     expect(marcaDeEmpresa('FARMACIA FRANCO AREVALOS S.A')).toBe('farmacia');
@@ -13,13 +16,35 @@ describe('marca-empresa', () => {
     expect(marcaDeEmpresa(null)).toBe('bodega');
   });
 
-  it('sin marca guardada usa el host; con marca guardada, la guardada', () => {
+  it('sin servidor elegido ni marca guardada usa el host', () => {
     expect(marcaInicial('farmacia.app.frcsuite.com')).toBe('farmacia');
     expect(marcaInicial('beta.app.frcsuite.com')).toBe('farmacia');
     expect(marcaInicial('bodega.app.frcsuite.com')).toBe('bodega');
     expect(marcaInicial('localhost')).toBe('bodega');
+  });
+
+  it('el servidor elegido a mano manda sobre el host y sobre la marca guardada', () => {
     localStorage.setItem('frc.marcaEmpresa', 'farmacia');
+    localStorage.setItem('frc.serverBaseUrl', 'https://bodega-api.frcsuite.com');
+    expect(marcaInicial('farmacia.app.frcsuite.com')).toBe('bodega');
+    localStorage.setItem('frc.marcaEmpresa', 'bodega');
+    localStorage.setItem('frc.serverBaseUrl', 'https://farmacia-api.frcsuite.com');
     expect(marcaInicial('bodega.app.frcsuite.com')).toBe('farmacia');
+  });
+
+  it('una marca guardada vieja no le gana al servidor de la puerta', () => {
+    localStorage.setItem('frc.marcaEmpresa', 'farmacia');
+    expect(marcaInicial('bodega.app.frcsuite.com')).toBe('bodega');
+  });
+
+  it('si el servidor no dice la empresa, vale la guardada y después el host', () => {
+    localStorage.setItem('frc.serverBaseUrl', 'http://172.25.1.200:8081');
+    expect(marcaInicial('farmacia.app.frcsuite.com')).toBe('farmacia');
+    localStorage.setItem('frc.marcaEmpresa', 'bodega');
+    expect(marcaInicial('farmacia.app.frcsuite.com')).toBe('bodega');
+    localStorage.removeItem('frc.serverBaseUrl');
+    localStorage.setItem('frc.marcaEmpresa', 'farmacia');
+    expect(marcaInicial('alpha.app.frcsuite.com')).toBe('farmacia');
   });
 
   it('cambia íconos, manifiesto y título de la app instalada', () => {

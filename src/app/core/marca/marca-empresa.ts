@@ -1,4 +1,4 @@
-import { apiParaHost } from '../config/api-por-host';
+import { apiParaHost, servidorElegido } from '../config/api-por-host';
 
 /**
  * Logo de la empresa: farmacia o bodega.
@@ -67,15 +67,29 @@ export function marcaDeEmpresa(nombreEmpresa: string | null | undefined): MarcaE
   return (nombreEmpresa ?? '').toUpperCase().includes('FARMACIA') ? 'farmacia' : 'bodega';
 }
 
+/** La empresa de un servidor conocido. `null` si la dirección no la dice (alpha, una IP local). */
+function marcaDeServidor(baseUrl: string | null): MarcaEmpresa | null {
+  if (baseUrl?.includes('farmacia-api')) return 'farmacia';
+  if (baseUrl?.includes('bodega-api')) return 'bodega';
+  return null;
+}
+
 /**
- * La marca a usar antes de hablar con el central: la última guardada en este
- * dispositivo o, si nunca entró nadie, la que sugiere el host (las puertas que
- * van a `farmacia-api` son de la farmacia).
+ * La marca a usar antes de hablar con el central. Manda el servidor al que va
+ * la app (el elegido a mano o el del host); si su dirección no dice la empresa,
+ * la última guardada en este dispositivo y, por último, la del host.
  */
 export function marcaInicial(hostname = location.hostname): MarcaEmpresa {
-  const guardada = leerGuardada();
-  if (guardada) return guardada;
-  return apiParaHost(hostname)?.includes('farmacia-api') ? 'farmacia' : 'bodega';
+  const delHost = apiParaHost(hostname);
+  return marcaDeServidor(servidorElegido() ?? delHost) ?? leerGuardada() ?? marcaDeServidor(delHost) ?? 'bodega';
+}
+
+/** Al cambiar de servidor. Si la dirección no dice la empresa, queda la marca que estaba hasta el login. */
+export function aplicarMarcaDeServidor(baseUrl: string): void {
+  const marca = marcaDeServidor(baseUrl);
+  if (!marca) return;
+  guardarMarca(marca);
+  aplicarMarca(marca);
 }
 
 export function tituloDeMarca(marca: MarcaEmpresa, hostname = location.hostname): string {

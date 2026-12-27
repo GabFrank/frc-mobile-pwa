@@ -9649,8 +9649,7 @@ los productos por unidad siguen enteros. Solo PWA, sin dependencia del central.
 ## Bloque 119 — El nombre de la empresa en el login
 
 En la farmacia, el login, la pestaña y el saludo de Inicio decían «Bodega Franco». Ahora siguen la misma marca que ya
-elegía el logo: la del último ingreso en el dispositivo o, si nunca entró nadie, la de la dirección (`farmacia.app` y
-`beta.app` → farmacia; `bodega.app` → bodega). Solo PWA, sin dependencia del central.
+elegía el logo: la del servidor al que va la app (ver bloque 123). Solo PWA, sin dependencia del central.
 
 ### 119.1 · Farmacia *(el que importa)*
 1. Abrir `farmacia.app.frcsuite.com` › si hay sesión, cerrarla
@@ -9667,8 +9666,7 @@ elegía el logo: la del último ingreso en el dispositivo o, si nunca entró nad
 
 **Esperado:** «Farmacia Franco» en el login.
 
-> ⚠️ Si desde el login se cambia el servidor a la otra empresa, el nombre sigue siendo el anterior hasta el primer
-> ingreso (lo mismo que el logo). La vista previa de un link en WhatsApp sigue diciendo «Bodega Franco»: no ejecuta
+> ⚠️ La vista previa de un link en WhatsApp sigue diciendo «Bodega Franco»: no ejecuta
 > la app.
 
 > Chrome, 2026-12-07 (build de producción en local): sin marca guardada «Bodega Franco»; con la marca farmacia
@@ -9806,6 +9804,38 @@ Uno marcado «No cargar» no muestra sugerencias.
 
 ---
 
+## Bloque 123 — El logo y el nombre siguen al servidor elegido *(issue #115)*
+
+Con el servidor de la bodega elegido a mano en `farmacia.app` o `beta.app`, la app se instalaba con el logo de la
+farmacia: antes del login la marca salía de la dirección web o del último ingreso, no del servidor. Ahora cambia en el
+momento. Solo PWA, sin dependencia del central.
+
+### 123.1 · Instalar con el servidor cambiado *(el que importa)*
+1. Desinstalar la app y borrar los datos del sitio › abrir `beta.app.frcsuite.com`, sin entrar
+2. **Configuración del servidor** › `https://bodega-api.frcsuite.com` › instalar la app
+
+**Esperado:** al cambiar el servidor, el login y la pestaña pasan a **«Bodega Franco»** sin recargar. La app se instala
+con el ícono **rojo de la bodega**.
+
+### 123.2 · De vuelta a la farmacia
+1. **Configuración del servidor** › `https://farmacia-api.frcsuite.com` › recargar
+
+**Esperado:** «Farmacia Franco» en el momento, y también después de recargar.
+
+### 123.3 · Un servidor por IP
+1. **Configuración del servidor** › una IP de la red local
+
+**Esperado:** quedan el nombre y el logo que estaban. Al entrar, toma los de esa empresa.
+
+### 123.4 · Cada puerta, sin tocar el servidor
+1. Con los datos del sitio borrados, abrir `bodega.app` y `farmacia.app`
+
+**Esperado:** «Bodega Franco» y «Farmacia Franco», cada una con su logo.
+
+> ⚠️ Una app ya instalada con el logo equivocado probablemente haya que desinstalarla y volver a instalarla.
+
+---
+
 ## Resumen para completar
 
 | Bloque | Casos | ✅ | ⚠️ | ❌ |
@@ -9932,7 +9962,8 @@ Uno marcado «No cargar» no muestra sugerencias.
 | 120 · Kiosco: un precio en dólares cargado con la sesión abierta | 6 | 6 | | |
 | 121 · La app alpha se distingue de la de beta | 3 | 2 | | |
 | 122 · Compras: cargar solo los productos reconocidos | 8 | 7 | | |
-| **Total** | **971** | | | |
+| 123 · El logo y el nombre siguen al servidor elegido | 4 | | | |
+| **Total** | **976** | | | |
 
 > El total se recalcula **sumando la columna «Casos»**, no arrastrando el
 > número anterior. Al 2026-09-04 la tabla venía diciendo **494** cuando las

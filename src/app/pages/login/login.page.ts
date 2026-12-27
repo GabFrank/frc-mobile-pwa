@@ -2,6 +2,7 @@ import {
   afterNextRender,
   ChangeDetectionStrategy,
   Component,
+  computed,
   ElementRef,
   inject,
   signal,
@@ -39,7 +40,7 @@ import { mensajeSesionNoCargada } from './mensaje-sesion-no-cargada';
     <div class="pantalla">
       <div class="marca">
         <div class="logo"><frc-icono nombre="sucursal" [tamano]="34" /></div>
-        <h1>{{ titulo }}</h1>
+        <h1>{{ titulo() }}</h1>
         <p class="servidor">{{ servidor.baseUrl() }}</p>
       </div>
 
@@ -198,8 +199,11 @@ export class LoginPage {
   private readonly router = inject(Router);
   private readonly notificacion = inject(NotificacionService);
   readonly servidor = inject(ServerConfigService);
-  // La del último ingreso o la del host; no sigue a un cambio de servidor hecho acá.
-  readonly titulo = tituloDeMarca(marcaInicial());
+  /** Lee `baseUrl` para recalcularse cuando se cambia el servidor desde esta pantalla. */
+  readonly titulo = computed(() => {
+    this.servidor.baseUrl();
+    return tituloDeMarca(marcaInicial());
+  });
   private readonly dialogo = inject(DialogoService);
 
   readonly form = this.fb.nonNullable.group({

@@ -31,6 +31,10 @@ import {
  * Alineado a la derecha y en monoespaciada, igual que se muestra después en
  * las listas.
  *
+ * **En guaraníes pone el punto de miles mientras se escribe** («1.500.000»).
+ * Con decimales no: ahí el punto puede ser la tecla decimal del teclado del
+ * celular, y se formatea recién al salir del campo.
+ *
  * **Sin `moneda` ni `simbolo` conserva los dos decimales de siempre**: el monto
  * puede cargarse antes de elegir la moneda (ver `monedaEfectiva`).
  */
@@ -65,7 +69,7 @@ import {
       <input
         matInput
         class="entrada"
-        inputmode="decimal"
+        [attr.inputmode]="precision() === 0 ? 'numeric' : 'decimal'"
         [value]="texto()"
         [disabled]="inhabilitado()"
         (input)="alEscribir($event)"
@@ -132,7 +136,30 @@ export class CampoImporteComponent implements ControlValueAccessor {
   private alCambiarFn: (valor: number | null) => void = () => undefined;
 
   alEscribir(evento: Event): void {
-    const crudo = (evento.target as HTMLInputElement).value;
+    const el = evento.target as HTMLInputElement;
+    let crudo = el.value;
+    if (this.precision() === 0) {
+      let cursor = el.selectionStart ?? crudo.length;
+      // Borrar un punto de miles no cambia el número: se borra el dígito de al lado.
+      const tipo = (evento as InputEvent).inputType;
+      if (tipo?.startsWith('delete') && digitos(crudo) === digitos(this.texto())) {
+        const atras = tipo === 'deleteContentBackward';
+        let k = cursor;
+        if (atras) while (k > 0 && !/\d/.test(crudo[k - 1]!)) k--;
+        else while (k < crudo.length && !/\d/.test(crudo[k]!)) k++;
+        if (atras ? k > 0 : k < crudo.length) {
+          crudo = atras ? crudo.slice(0, k - 1) + crudo.slice(k) : crudo.slice(0, k) + crudo.slice(k + 1);
+          cursor = atras ? k - 1 : k;
+        }
+      }
+      // Deja el cursor delante de los mismos dígitos que tenía a su derecha.
+      const aLaDerecha = digitos(crudo.slice(cursor));
+      crudo = conMiles(crudo);
+      el.value = crudo;
+      let pos = crudo.length;
+      for (let n = 0; n < aLaDerecha && pos > 0; ) if (/\d/.test(crudo[--pos]!)) n++;
+      el.setSelectionRange(pos, pos);
+    }
     this.enEdicion.set(crudo);
     const parseado = parsearImporte(crudo);
     this.valor.set(parseado);
@@ -169,4 +196,21 @@ export class CampoImporteComponent implements ControlValueAccessor {
   setDisabledState(deshabilitado: boolean): void {
     this.deshabilitadoPorForm.set(deshabilitado);
   }
+}
+
+function digitos(texto: string): number {
+  return texto.replace(/\D/g, '').length;
+}
+
+/**
+ * «1234567» → «1.234.567». Lo que venga después de una coma queda tal cual:
+ * el guaraní no lleva decimales, pero si alguien los escribe se redondean al
+ * salir del campo en vez de pegarse a la parte entera.
+ */
+export function conMiles(texto: string): string {
+  const coma = texto.indexOf(',');
+  const entera = (coma < 0 ? texto : texto.slice(0, coma)).replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+  const signo = texto.trim().startsWith('-') ? '-' : '';
+  const miles = entera.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return signo + miles + (coma < 0 ? '' : ',' + texto.slice(coma + 1).replace(/\D/g, ''));
 }

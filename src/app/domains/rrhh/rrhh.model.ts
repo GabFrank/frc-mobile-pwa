@@ -39,27 +39,102 @@ export interface Recibo {
   fechaPago?: string;
 }
 
+/** Lo que el funcionario tiene que tener cargado para pedir un vale. */
+export type DatoPersonal =
+  | 'DOCUMENTO'
+  | 'NACIMIENTO'
+  | 'SEXO'
+  | 'DIRECCION'
+  | 'CIUDAD'
+  | 'TELEFONO'
+  | 'EMERGENCIA_NOMBRE'
+  | 'EMERGENCIA_TELEFONO'
+  | 'FOTO_PERFIL'
+  | 'UBICACION';
+
+const ETIQUETA_DATO: Record<DatoPersonal, string> = {
+  DOCUMENTO: 'cédula',
+  NACIMIENTO: 'fecha de nacimiento',
+  SEXO: 'sexo',
+  DIRECCION: 'dirección',
+  CIUDAD: 'ciudad',
+  TELEFONO: 'teléfono',
+  EMERGENCIA_NOMBRE: 'contacto de emergencia',
+  EMERGENCIA_TELEFONO: 'teléfono de emergencia',
+  FOTO_PERFIL: 'foto de perfil',
+  UBICACION: 'ubicación de tu casa',
+};
+
+/** «foto de perfil, ciudad y ubicación de tu casa». Un código que esta versión no conoce se omite. */
+export function faltantesLegibles(faltantes: readonly string[]): string {
+  const nombres = faltantes.map((f) => ETIQUETA_DATO[f as DatoPersonal]).filter(Boolean);
+  return nombres.length > 1 ? `${nombres.slice(0, -1).join(', ')} y ${nombres.at(-1)}` : (nombres[0] ?? '');
+}
+
+/** Datos propios del funcionario en sesión. Los decide y valida el central. */
+export interface MisDatos {
+  documento?: string | null;
+  /** `yyyy-MM-dd` */
+  nacimiento?: string | null;
+  sexo?: string | null;
+  direccion?: string | null;
+  /** Ciudad lleva `descripcion`, no `nombre`. */
+  ciudad?: { id: number; descripcion?: string | null } | null;
+  telefono?: string | null;
+  /** El de la cuenta: a ese llega el código para recuperar la contraseña. */
+  email?: string | null;
+  contactoEmergenciaNombre?: string | null;
+  contactoEmergenciaTelefono?: string | null;
+  tieneFoto?: boolean;
+  ubicacionUrl?: string | null;
+  /** Puede traer códigos que esta versión no conoce: no se exigen. */
+  faltantes: DatoPersonal[];
+}
+
+/** Solo se guarda lo que viene. El documento lo carga RRHH. La ubicación va en coordenadas: el enlace lo arma el central. */
+export interface MisDatosInput {
+  nacimiento?: string;
+  sexo?: string;
+  direccion?: string;
+  telefono?: string;
+  ciudadId?: number;
+  email?: string;
+  contactoEmergenciaNombre?: string;
+  contactoEmergenciaTelefono?: string;
+  /** Data URI JPEG. Si ya hay foto, el central la ignora. */
+  fotoBase64?: string;
+  latitud?: number;
+  longitud?: number;
+  origenUbicacion?: OrigenUbicacion;
+  /** Margen del GPS en metros: solo con `GPS`. */
+  precision?: number;
+}
+
+/** GPS: tomada en la casa. MAPA: marcada a mano en el mapa de la app. */
+export type OrigenUbicacion = 'GPS' | 'MAPA';
+
 export type ValeEstado = 'SOLICITADO' | 'CONFIRMADO' | 'DESCONTADO' | 'ANULADO';
 
 export interface MotivoVale {
   id?: number;
+  nombre?: string;
   descripcion?: string;
 }
 
 /**
- * Vale o adelanto.
- *
- * ⚠️ **`esAdelanto` distingue dos cosas distintas, no es un detalle de UI.**
- * Un adelanto es dinero del sueldo del mes en curso; un vale común es un
- * préstamo que se descuenta en cuotas. La liquidación los trata distinto.
+ * Vale. La app no distingue adelantos: el central marca como adelanto todo
+ * lo pedido desde acá, y eso solo cambia el nombre del descuento en el recibo.
  */
 export interface Vale {
   id?: number;
   monto?: number;
+  /** Lo que pidió desde la app. RRHH puede aprobar menos. */
+  montoSolicitado?: number;
   fecha?: string;
   estado?: ValeEstado;
-  esAdelanto?: boolean;
   motivo?: MotivoVale;
+  /** Por qué RRHH lo rechazó. Sin motivo, un `ANULADO` se anuló. */
+  motivoRechazo?: string;
   funcionario?: Funcionario;
 }
 
@@ -104,3 +179,74 @@ export interface Jornada {
   minutosLlegadaTardia?: number;
   estado?: string;
 }
+
+export type SolicitudFuncionarioTipo =
+  | 'UNIFORME'
+  | 'CONSTANCIA_TRABAJO'
+  | 'PERMISO'
+  | 'CAMBIO_HORARIO'
+  | 'RECLAMO_MARCACION'
+  | 'OTRO';
+
+export type SolicitudFuncionarioEstado = 'PENDIENTE' | 'APROBADA' | 'RECHAZADA';
+
+/**
+ * Lo que se le pide a RRHH y no es vale ni vacaciones. Aprobarlo solo
+ * contesta: el horario, la marcación o el permiso los carga RRHH aparte.
+ */
+export interface SolicitudFuncionario {
+  id?: number;
+  tipo?: SolicitudFuncionarioTipo;
+  detalle?: string;
+  /** `yyyy-MM-dd`. */
+  fechaDesde?: string | null;
+  fechaHasta?: string | null;
+  estado?: SolicitudFuncionarioEstado;
+  /** Obligatoria al rechazar; opcional al aprobar. */
+  respuesta?: string | null;
+  creadoEn?: string;
+}
+
+/** Sin funcionario: el central lo toma de la sesión. */
+export interface SolicitudFuncionarioInput {
+  tipo: SolicitudFuncionarioTipo;
+  detalle: string;
+  fechaDesde?: string | null;
+  fechaHasta?: string | null;
+}
+
+/**
+ * Ids de los pedidos ya respondidos. Es lo que se guarda como «visto» para el
+ * punto de la pestaña Solicitudes: la hora de respuesta llega al minuto y no
+ * distingue dos respuestas del mismo minuto.
+ */
+export function idsRespondidas(lista: readonly SolicitudFuncionario[]): string[] {
+  return lista.filter((s) => s.id != null && s.estado && s.estado !== 'PENDIENTE').map((s) => String(s.id));
+}
+
+/** Hay novedad si algún pedido respondido no estaba entre los vistos. */
+export function hayRespuestaNueva(
+  lista: readonly SolicitudFuncionario[],
+  vistas: readonly string[],
+): boolean {
+  return idsRespondidas(lista).some((id) => !vistas.includes(id));
+}
+
+/** Qué fechas lleva cada pedido. El central rechaza las que sobran. */
+export const TIPOS_SOLICITUD: readonly {
+  valor: SolicitudFuncionarioTipo;
+  texto: string;
+  /** Etiqueta de la primera fecha; sin ella, el pedido no lleva fechas. */
+  desde?: string;
+  /** Solo el permiso tiene fecha de fin. */
+  hasta?: string;
+  /** No puede ser después de hoy. */
+  soloPasado?: boolean;
+}[] = [
+  { valor: 'UNIFORME', texto: 'Uniforme' },
+  { valor: 'CONSTANCIA_TRABAJO', texto: 'Constancia de trabajo' },
+  { valor: 'PERMISO', texto: 'Permiso', desde: 'Desde', hasta: 'Hasta' },
+  { valor: 'CAMBIO_HORARIO', texto: 'Cambio de horario', desde: 'Desde cuándo' },
+  { valor: 'RECLAMO_MARCACION', texto: 'Reclamo de marcación', desde: 'Día de la marcación', soloPasado: true },
+  { valor: 'OTRO', texto: 'Otro' },
+];

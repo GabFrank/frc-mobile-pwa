@@ -91,7 +91,7 @@ import { RrhhService } from './rrhh.service';
         @for (v of vales(); track v.id) {
           <frc-card
             [titulo]="nombreDeVale(v)"
-            [subtitulo]="(v.esAdelanto ? 'Adelanto' : 'Vale') + ' · ' + (fecha(v.fecha) ?? '')"
+            [subtitulo]="'Vale · ' + (fecha(v.fecha) ?? '')"
             icono="dinero"
             [clickable]="false"
           >

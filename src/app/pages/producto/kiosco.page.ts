@@ -444,7 +444,13 @@ export class KioscoPage implements AfterViewInit {
   private readonly precioMoneda = inject(PrecioMonedaService);
   private readonly monedasSesion = inject(MonedasSesion);
   private readonly empresa = this.monedasSesion.empresa;
-  /** Cuenta los escaneos: uno que esperaba la lista de monedas no pisa a uno más nuevo. */
+  /**
+   * La moneda de cada precio del producto en pantalla, por id de precio. Queda
+   * fija mientras se muestra: un refresco de la lista no cambia lo que el
+   * cliente está leyendo.
+   */
+  private readonly monedasDelProducto = signal<ReadonlyMap<string, Moneda | null>>(new Map());
+  /** Cuenta los escaneos: uno que esperaba una respuesta no pisa a uno más nuevo. */
   private escaneo = 0;
 
   /** Las monedas que el central sabe convertir. Vacía = sin selector. */
@@ -632,28 +638,9 @@ export class KioscoPage implements AfterViewInit {
 
     const escaneo = ++this.escaneo;
     this.busqueda.porEscaneo(codigo).subscribe({
-      next: (producto) => {
-        // Ya se sabe qué precios están en otra moneda casi siempre (se pide
-        // al entrar). Si todavía no llegó, se espera antes de mostrar un
-        // precio: mejor un instante de demora que un importe en la moneda
-        // equivocada ante un cliente.
-        // Si la lista quedó sin respuesta (#139), `listo()` la vuelve a pedir.
-        if (this.monedasSesion.preciosMonedaListos() && !this.monedasSesion.preciosMonedaSinRespuesta()) {
-          this.mostrar(producto, codigo);
-        } else {
-          void this.precioMoneda.listo().then(() => {
-            if (escaneo !== this.escaneo || this.saliendo) return;
-            if (this.monedasSesion.preciosMonedaSinRespuesta()) {
-              // Sigue sin saberse: ningún importe ante un cliente en una
-              // moneda que nadie confirmó.
-              this.sinMonedaConfirmada();
-              return;
-            }
-            this.mostrar(producto, codigo);
-          });
-        }
-      },
+      next: (producto) => void this.confirmarYMostrar(producto, codigo, escaneo),
       error: (err: Error) => {
+        if (this.escaneoViejo(escaneo)) return;
         this.buscando.set(false);
         this.texto.set('');
         this.enfocar();
@@ -661,6 +648,51 @@ export class KioscoPage implements AfterViewInit {
         this.programarLimpieza();
       },
     });
+  }
+
+  /** Llegó otro escaneo, o se salió, mientras este esperaba una respuesta. */
+  private escaneoViejo(escaneo: number): boolean {
+    return escaneo !== this.escaneo || this.saliendo;
+  }
+
+  /**
+   * Muestra el producto cuando se sabe en qué moneda está cada precio: mejor
+   * un instante de demora que un importe en la moneda equivocada ante un
+   * cliente.
+   */
+  private async confirmarYMostrar(producto: Producto | null, codigo: string, escaneo: number): Promise<void> {
+    if (this.escaneoViejo(escaneo)) return;
+    // La lista se pide al entrar: casi siempre ya está. Si quedó sin
+    // respuesta (#139), `listo()` la vuelve a pedir.
+    if (!this.monedasSesion.preciosMonedaListos() || this.monedasSesion.preciosMonedaSinRespuesta()) {
+      await this.precioMoneda.listo();
+      if (this.escaneoViejo(escaneo)) return;
+      if (this.monedasSesion.preciosMonedaSinRespuesta()) {
+        this.sinMonedaConfirmada();
+        return;
+      }
+    }
+
+    // Un precio que no está en la lista es de la moneda de la empresa o uno
+    // creado después de pedirla (#178): hay que preguntarle al central. Con
+    // un central viejo no hay qué preguntar.
+    const ids = (producto?.presentaciones ?? [])
+      .map((p) => precioConIdEscogido(p)?.id)
+      .filter((id) => id != null);
+    let monedas: ReadonlyMap<string, Moneda | null> = new Map(
+      ids.map((id) => [String(id), this.precioMoneda.monedaDe(id)]),
+    );
+    if (this.monedasSesion.preciosMonedaSoportado() && [...monedas.values()].includes(null)) {
+      const leidas = await this.precioMoneda.monedasDeProducto(Number(producto?.id));
+      if (this.escaneoViejo(escaneo)) return;
+      if (!leidas || ids.some((id) => !leidas.has(String(id)))) {
+        this.sinMonedaConfirmada();
+        return;
+      }
+      monedas = leidas;
+    }
+    this.monedasDelProducto.set(monedas);
+    this.mostrar(producto, codigo);
   }
 
   /** No se pudo saber en qué moneda están los precios: el aviso, sin importe (#139). */
@@ -765,7 +797,7 @@ export class KioscoPage implements AfterViewInit {
       return;
     }
     this.conversionSub?.unsubscribe();
-    // La moneda de cada precio sale de la lista de la sesión, sin consulta.
+    // La moneda de cada precio ya se confirmó al escanear.
     // Los importes en la moneda de la empresa van juntos a la consulta de
     // siempre; los que tienen moneda propia, por grupo.
     const grupos = agruparPorOrigen(
@@ -799,7 +831,8 @@ export class KioscoPage implements AfterViewInit {
   /** La moneda propia del precio de la presentación; `null` = la de la empresa. */
   private monedaPropiaDe(p: Presentacion | null): Moneda | null {
     const precioId = precioConIdEscogido(p)?.id;
-    return this.precioMoneda.monedaDe(precioId);
+    const leida = this.monedasDelProducto().get(String(precioId));
+    return leida !== undefined ? leida : this.precioMoneda.monedaDe(precioId);
   }
 
   /** La fila del selector que corresponde a la moneda en que está el precio. */

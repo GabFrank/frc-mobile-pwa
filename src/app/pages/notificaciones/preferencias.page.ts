@@ -34,7 +34,7 @@ import { NotificacionesService } from './notificacion.service';
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <frc-pagina titulo="Preferencias" [conVolver]="true">
+    <frc-pagina titulo="Preferencias" [conVolver]="true" [conEscaner]="false">
       @if (cargando()) {
         <frc-skeleton [cantidad]="5" />
       } @else if (error()) {

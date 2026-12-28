@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject } from '@angular/core';
+import { SwPush } from '@angular/service-worker';
 import { Router } from '@angular/router';
 
 import { AuthService } from 'src/app/core/auth/auth.service';
@@ -9,8 +10,10 @@ import { NotificacionesService } from 'src/app/pages/notificaciones/notificacion
 import { IconoComponent } from 'src/app/shared/icono/icono.component';
 import { PaginaComponent } from 'src/app/shared/layout/pagina.component';
 import { SeccionComponent } from 'src/app/shared/layout/seccion.component';
+import { AvisoDatosComponent } from './aviso-datos.component';
 import { AvisoPushComponent } from './aviso-push.component';
 import { CreditoResumenComponent } from './credito-resumen.component';
+import { RrhhService } from '../mi-trabajo/rrhh.service';
 
 interface AccesoRapido {
   etiqueta: string;
@@ -20,22 +23,40 @@ interface AccesoRapido {
   roles?: readonly string[];
   /** Cuántos pendientes mostrar en el badge. Sin esto, no lleva badge. */
   pendientes?: () => number;
+  /** Punto sin número: hay algo nuevo para mirar adentro. */
+  novedad?: () => boolean;
 }
+
+/** Cada cuánto se vuelve a contar lo no leído con Inicio a la vista. */
+export const REFRESCO_NO_LEIDAS_MS = 60_000;
 
 @Component({
   selector: 'frc-inicio',
   standalone: true,
-  imports: [PaginaComponent, SeccionComponent, IconoComponent, AvisoPushComponent, CreditoResumenComponent],
+  imports: [
+    PaginaComponent,
+    SeccionComponent,
+    IconoComponent,
+    AvisoPushComponent,
+    AvisoDatosComponent,
+    CreditoResumenComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <frc-pagina [titulo]="saludo()">
       <frc-aviso-push />
+      <frc-aviso-datos />
       <frc-credito-resumen />
 
       <frc-seccion titulo="Accesos rápidos">
         <div class="grilla">
           @for (a of accesos(); track a.ruta) {
-            <button type="button" class="acceso" (click)="ir(a.ruta)">
+            <button
+              type="button"
+              class="acceso"
+              (click)="ir(a.ruta)"
+              [attr.aria-label]="a.novedad?.() ? a.etiqueta + ', con novedades' : null"
+            >
               <span class="marco">
                 <frc-icono [nombre]="a.icono" [tamano]="24" />
                 <!--
@@ -52,6 +73,7 @@ interface AccesoRapido {
                     >{{ cuantas() > 99 ? '99+' : cuantas() }}</span>
                   }
                 }
+                @if (a.novedad?.()) { <span class="punto" aria-hidden="true"></span> }
               </span>
               <span>{{ a.etiqueta }}</span>
             </button>
@@ -87,6 +109,15 @@ interface AccesoRapido {
     .acceso:hover { background: var(--surface-sunken); }
 
     .marco { position: relative; display: inline-flex; line-height: 0; }
+    .punto {
+      position: absolute;
+      top: calc(-1 * var(--sp-1));
+      left: 100%;
+      width: var(--sp-2);
+      height: var(--sp-2);
+      border-radius: var(--radius-full);
+      background: var(--danger-fill);
+    }
     .badge {
       position: absolute;
       top: calc(-1 * var(--sp-1));
@@ -109,6 +140,7 @@ export class InicioPage {
   private readonly roleService = inject(RoleService);
   private readonly router = inject(Router);
   private readonly notificaciones = inject(NotificacionesService);
+  private readonly rrhh = inject(RrhhService);
 
   /**
    * Los roles salen de `PERMISOS`, la misma tabla que usan los guards de
@@ -157,7 +189,12 @@ export class InicioPage {
       icono: 'reloj',
       roles: PERMISOS.kioscoMarcacion,
     },
-    { etiqueta: 'Mi trabajo', ruta: '/mi-trabajo', icono: 'persona' },
+    {
+      etiqueta: 'Mi trabajo',
+      ruta: '/mi-trabajo',
+      icono: 'persona',
+      novedad: () => this.rrhh.respuestaNueva(),
+    },
   ];
 
   readonly saludo = computed(() => {
@@ -171,6 +208,28 @@ export class InicioPage {
       (a) => !a.roles?.length || this.roleService.tieneAlgunRol(roles, a.roles),
     );
   });
+
+  /**
+   * El número se vuelve a pedir al entrar a Inicio, al volver a la app, cuando
+   * llega un push y cada minuto: quien no activó los avisos no recibe push.
+   */
+  constructor() {
+    const refrescar = () => {
+      if (!document.hidden) {
+        this.notificaciones.refrescarConteo().subscribe({ error: () => undefined });
+        this.rrhh.refrescarRespuestaNueva(this.auth.usuario()?.id).subscribe();
+      }
+    };
+    refrescar();
+    const reloj = setInterval(refrescar, REFRESCO_NO_LEIDAS_MS);
+    document.addEventListener('visibilitychange', refrescar);
+    const push = inject(SwPush, { optional: true })?.messages.subscribe(refrescar);
+    inject(DestroyRef).onDestroy(() => {
+      clearInterval(reloj);
+      document.removeEventListener('visibilitychange', refrescar);
+      push?.unsubscribe();
+    });
+  }
 
   ir(ruta: string): void {
     void this.router.navigate([ruta]);

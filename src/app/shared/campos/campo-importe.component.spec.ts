@@ -53,9 +53,38 @@ describe('CampoImporteComponent', () => {
     expect(fixture.componentInstance.control.value).toBe(1235);
   });
 
-  it('no reformatea mientras se está escribiendo', () => {
-    escribir('1234');
-    expect(input().value).toBe('1234');
+  it('en guaraníes pone el punto de miles mientras se escribe', () => {
+    escribir('1234567');
+    expect(input().value).toBe('1.234.567');
+    expect(fixture.componentInstance.control.value).toBe(1234567);
+    // Un dígito más sobre un texto ya formateado se reacomoda.
+    escribir('1.234.5678');
+    expect(input().value).toBe('12.345.678');
+    expect(fixture.componentInstance.control.value).toBe(12345678);
+    // Borrar un punto no deja un número mal formado.
+    escribir('1234.567');
+    expect(input().value).toBe('1.234.567');
+  });
+
+  it('borrar con el cursor detrás de un punto borra el dígito anterior', () => {
+    escribir('12.500.000');
+    const el = input();
+    // Lo que deja el navegador tras borrar el punto de «12.|500.000».
+    el.value = '12500.000';
+    el.setSelectionRange(2, 2);
+    el.dispatchEvent(new InputEvent('input', { inputType: 'deleteContentBackward' }));
+    fixture.detectChanges();
+    expect(el.value).toBe('1.500.000');
+    expect(el.selectionStart).toBe(2); // «1.|500.000»
+    expect(fixture.componentInstance.control.value).toBe(1500000);
+  });
+
+  it('con decimales no reformatea mientras se está escribiendo', () => {
+    fixture.componentInstance.moneda.set('Dólar');
+    fixture.detectChanges();
+    escribir('1234.5');
+    expect(input().value).toBe('1234.5');
+    expect(fixture.componentInstance.control.value).toBe(1234.5);
   });
 
   it('formatea al recibir un valor desde el formulario', () => {

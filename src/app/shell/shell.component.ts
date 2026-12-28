@@ -8,8 +8,8 @@ import { ActualizacionService } from '../core/actualizacion/actualizacion.servic
 import { AuthService } from '../core/auth/auth.service';
 import { CargandoService } from '../core/ui/cargando.service';
 import { TemaService } from '../core/tema/tema.service';
-import { NotificacionesService } from '../pages/notificaciones/notificacion.service';
 import { IconoComponent } from '../shared/icono/icono.component';
+import { RrhhService } from '../pages/mi-trabajo/rrhh.service';
 import { DESTINOS } from './nav';
 
 /**
@@ -32,9 +32,12 @@ import { DESTINOS } from './nav';
               [routerLink]="d.ruta"
               routerLinkActive="activo"
               class="destino"
-              [attr.aria-label]="d.etiqueta"
+              [attr.aria-label]="d.etiqueta + (conAviso(d.ruta) ? ', datos por completar' : '')"
             >
-              <frc-icono [nombre]="d.icono" [tamano]="22" />
+              <span class="marco">
+                <frc-icono [nombre]="d.icono" [tamano]="22" />
+                @if (conAviso(d.ruta)) { <span class="punto" aria-hidden="true"></span> }
+              </span>
               <span>{{ d.etiqueta }}</span>
             </a>
           }
@@ -51,8 +54,12 @@ import { DESTINOS } from './nav';
       @if (!esTablet()) {
         <nav class="bottom" aria-label="Navegación principal">
           @for (d of destinos(); track d.ruta) {
-            <a [routerLink]="d.ruta" routerLinkActive="activo" class="destino">
-              <frc-icono [nombre]="d.icono" [tamano]="21" />
+            <a [routerLink]="d.ruta" routerLinkActive="activo" class="destino"
+              [attr.aria-label]="conAviso(d.ruta) ? d.etiqueta + ', datos por completar' : null">
+              <span class="marco">
+                <frc-icono [nombre]="d.icono" [tamano]="21" />
+                @if (conAviso(d.ruta)) { <span class="punto" aria-hidden="true"></span> }
+              </span>
               <span>{{ d.etiqueta }}</span>
             </a>
           }
@@ -126,6 +133,18 @@ import { DESTINOS } from './nav';
       padding: var(--sp-2) var(--sp-1);
     }
     .destino.activo { color: var(--brand-text); }
+    .marco { position: relative; display: inline-flex; line-height: 0; }
+    /* Punto de aviso: el mismo rojo que los badges de Inicio. */
+    .punto {
+      position: absolute;
+      top: 0;
+      right: calc(-1 * var(--sp-1));
+      width: var(--sp-2);
+      height: var(--sp-2);
+      border-radius: var(--radius-full);
+      background: var(--danger-fill);
+      box-shadow: 0 0 0 2px var(--surface);
+    }
     .destino:focus-visible { outline: 2px solid var(--brand-text); outline-offset: -2px; }
 
     .bottom {
@@ -155,7 +174,7 @@ export class ShellComponent {
   readonly cargando = inject(CargandoService);
   readonly tema = inject(TemaService);
   private readonly actualizacion = inject(ActualizacionService);
-  private readonly notificaciones = inject(NotificacionesService);
+  private readonly rrhh = inject(RrhhService);
 
   constructor() {
     // Se arranca acá y no en el arranque de la app porque el shell es la
@@ -163,11 +182,13 @@ export class ShellComponent {
     // todavía está escribiendo su contraseña.
     this.actualizacion.iniciar();
 
-    // El conteo de no leídas solo se pedía desde la propia pantalla de
-    // notificaciones, así que el badge de Inicio siempre habría mostrado
-    // cero hasta que alguien entrara a mirarlas — justo lo contrario de para
-    // qué existe un badge. Se pide una vez al entrar al área con sesión.
-    this.notificaciones.refrescarConteo().subscribe({ error: () => undefined });
+    // Datos del legajo que faltan para pedir vales (#794): punto en Cuenta.
+    this.rrhh.refrescarFaltantes();
+  }
+
+  /** Cuenta lleva punto mientras falte algún dato del legajo. */
+  conAviso(ruta: string): boolean {
+    return ruta === '/cuenta' && this.rrhh.faltantes().length > 0;
   }
 
   readonly esTablet = toSignal(

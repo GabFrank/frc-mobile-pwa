@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -12,7 +13,12 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 
-import { NotificacionComentario } from 'src/app/domains/notificacion/notificacion.model';
+import {
+  Notificacion,
+  NotificacionComentario,
+  TIPOS_SIN_COMENTARIOS,
+  descripcionDeTipo,
+} from 'src/app/domains/notificacion/notificacion.model';
 import { fechaLegible } from 'src/app/generic/utils/dateUtils';
 import { EstadoErrorComponent } from 'src/app/shared/estados-ui/estado-error.component';
 import { EstadoVacioComponent } from 'src/app/shared/estados-ui/estado-vacio.component';
@@ -27,7 +33,7 @@ interface Hilo {
 }
 
 /**
- * Hilo de comentarios de una notificación.
+ * Una notificación: el mensaje entero y su hilo de comentarios.
  *
  * ⚠️ **Los comentarios son un árbol, no una lista.** `comentarioPadre`
  * permite responder a uno puntual; el backend los devuelve planos y el
@@ -52,65 +58,81 @@ interface Hilo {
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <frc-pagina titulo="Comentarios" [conVolver]="true">
-      <div acciones>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="campo">
-          <mat-label>{{ respondiendoA() ? 'Respuesta' : 'Comentario' }}</mat-label>
-          <input
-            matInput
-            [ngModel]="texto()"
-            (ngModelChange)="texto.set($event)"
-            (keydown.enter)="enviar()"
-          />
-        </mat-form-field>
-        <button matButton="filled" [disabled]="!puedeEnviar()" (click)="enviar()">Enviar</button>
-      </div>
-
-      @if (respondiendoA(); as padre) {
-        <div class="respondiendo">
-          Respondiendo a {{ autor(padre) }}
-          <button matButton (click)="cancelarRespuesta()">Cancelar</button>
+    <frc-pagina titulo="Notificación" [conVolver]="true" [conEscaner]="false">
+      @if (conComentarios()) {
+        <div acciones>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="campo">
+            <mat-label>{{ respondiendoA() ? 'Respuesta' : 'Comentario' }}</mat-label>
+            <input
+              matInput
+              [ngModel]="texto()"
+              (ngModelChange)="texto.set($event)"
+              (keydown.enter)="enviar()"
+            />
+          </mat-form-field>
+          <button matButton="filled" [disabled]="!puedeEnviar()" (click)="enviar()">Enviar</button>
         </div>
       }
 
-      @if (cargando()) {
-        <frc-skeleton [cantidad]="4" />
-      } @else if (error()) {
-        <frc-estado-error [detalle]="error()!" (reintentar)="cargar()" />
-      } @else if (hilos().length === 0) {
-        <frc-estado-vacio
-          titulo="Sin comentarios"
-          detalle="Escribí el primero para dejar constancia de qué se hizo con este aviso."
-          icono="bandeja"
-        />
-      } @else {
-        @for (hilo of hilos(); track hilo.comentario.id) {
-          <article class="comentario">
-            <div class="cabecera">
-              <span class="autor">{{ autor(hilo.comentario) }}</span>
-              <span class="fecha">{{ cuando(hilo.comentario) }}</span>
-            </div>
-            <p class="texto">{{ hilo.comentario.comentario }}</p>
-            <button matButton class="responder" (click)="responder(hilo.comentario)">
-              Responder
-            </button>
+      @if (aviso(); as a) {
+        <article class="comentario">
+          <h2 class="titulo">{{ a.titulo || descripcion(a) }}</h2>
+          <span class="fecha">{{ fecha(a.creadoEn) }}</span>
+          <p class="texto mensaje">{{ a.mensaje }}</p>
+        </article>
+      }
 
-            @for (r of hilo.respuestas; track r.id) {
-              <article class="respuesta">
-                <div class="cabecera">
-                  <span class="autor">{{ autor(r) }}</span>
-                  <span class="fecha">{{ cuando(r) }}</span>
-                </div>
-                <p class="texto">{{ r.comentario }}</p>
-              </article>
-            }
-          </article>
+      @if (conComentarios()) {
+        <h3 class="seccion">Comentarios</h3>
+        @if (respondiendoA(); as padre) {
+          <div class="respondiendo">
+            Respondiendo a {{ autor(padre) }}
+            <button matButton (click)="cancelarRespuesta()">Cancelar</button>
+          </div>
+        }
+
+        @if (cargando()) {
+          <frc-skeleton [cantidad]="4" />
+        } @else if (error()) {
+          <frc-estado-error [detalle]="error()!" (reintentar)="cargar()" />
+        } @else if (hilos().length === 0) {
+          <frc-estado-vacio
+            titulo="Sin comentarios"
+            detalle="Escribí el primero para dejar constancia de qué se hizo con este aviso."
+            icono="bandeja"
+          />
+        } @else {
+          @for (hilo of hilos(); track hilo.comentario.id) {
+            <article class="comentario">
+              <div class="cabecera">
+                <span class="autor">{{ autor(hilo.comentario) }}</span>
+                <span class="fecha">{{ cuando(hilo.comentario) }}</span>
+              </div>
+              <p class="texto">{{ hilo.comentario.comentario }}</p>
+              <button matButton class="responder" (click)="responder(hilo.comentario)">
+                Responder
+              </button>
+
+              @for (r of hilo.respuestas; track r.id) {
+                <article class="respuesta">
+                  <div class="cabecera">
+                    <span class="autor">{{ autor(r) }}</span>
+                    <span class="fecha">{{ cuando(r) }}</span>
+                  </div>
+                  <p class="texto">{{ r.comentario }}</p>
+                </article>
+              }
+            </article>
+          }
         }
       }
     </frc-pagina>
   `,
   styles: `
     .campo { width: 100%; }
+    .titulo { margin: 0; font-size: var(--fs-title); font-weight: var(--fw-medium); }
+    .mensaje { white-space: pre-line; }
+    .seccion { margin: var(--sp-2) 0 0; font-size: var(--fs-label); color: var(--text-soft); }
     .respondiendo {
       display: flex;
       align-items: center;
@@ -158,6 +180,14 @@ export class ComentariosPage {
   /** Input opcional: el router lo asigna después de construir (NG0950). */
   readonly id = input<string>();
 
+  /** El aviso que se tocó en la bandeja. Nulo si se llegó por la dirección. */
+  readonly aviso = signal<Notificacion | null>(
+    (inject(Location).getState() as { aviso?: Notificacion } | null)?.aviso ?? null,
+  );
+  readonly conComentarios = computed(() => !TIPOS_SIN_COMENTARIOS.has(this.aviso()?.tipo ?? ''));
+  readonly descripcion = (a: Notificacion) => descripcionDeTipo(a.tipo);
+  readonly fecha = (f?: string) => fechaLegible(f) ?? '';
+
   readonly comentarios = signal<NotificacionComentario[]>([]);
   readonly texto = signal('');
   readonly respondiendoA = signal<NotificacionComentario | null>(null);
@@ -179,7 +209,7 @@ export class ComentariosPage {
 
   constructor() {
     effect(() => {
-      if (this.id() !== undefined) {
+      if (this.id() !== undefined && this.conComentarios()) {
         this.cargar();
       }
     });

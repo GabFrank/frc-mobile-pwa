@@ -24,6 +24,7 @@ describe('Mis finanzas · convenios', () => {
     venta: ReturnType<typeof vi.fn>;
     autorizarPorQr: ReturnType<typeof vi.fn>;
     creditoOtraEmpresa: ReturnType<typeof vi.fn>;
+    creditosRed: ReturnType<typeof vi.fn>;
   };
   let escaner: { escanear: ReturnType<typeof vi.fn>; disponible: boolean };
   let notificacion: {
@@ -66,6 +67,7 @@ describe('Mis finanzas · convenios', () => {
       venta: vi.fn(() => of({})),
       autorizarPorQr: vi.fn(() => of(true)),
       creditoOtraEmpresa: vi.fn(() => of(null)),
+      creditosRed: vi.fn(() => of([])),
     };
     escaner = { escanear: vi.fn(async () => undefined), disponible: true };
     notificacion = { ok: vi.fn(), warn: vi.fn(), danger: vi.fn() };
@@ -200,6 +202,33 @@ describe('Mis finanzas · convenios', () => {
 
       expect(texto(f)).toContain('Crédito en Bodega');
       expect(texto(f)).not.toContain('No se pudo consultar el crédito de la otra empresa');
+    });
+
+    it('muestra una sección por cada empresa de la red, además de la vieja (pwa #191)', () => {
+      servicio.creditoOtraEmpresa.mockReturnValue(of(otra));
+      servicio.creditosRed.mockReturnValue(
+        of([
+          { empresa: 'DON FRANCO', resumen: { limite: 1_000_000, utilizado: 358_698, disponible: 641_302, porcentaje: 35.9 } },
+        ]),
+      );
+      const f = TestBed.createComponent(MisFinanzasPage);
+      f.detectChanges();
+
+      expect(texto(f)).toContain('Crédito en Bodega');
+      expect(texto(f)).toContain('Crédito en DON FRANCO');
+      expect(texto(f)).toContain('641.302');
+    });
+
+    it('si la vieja falla, la red se muestra igual', () => {
+      servicio.creditoOtraEmpresa.mockReturnValue(throwError(() => new Error('caído')));
+      servicio.creditosRed.mockReturnValue(
+        of([{ empresa: 'DON FRANCO', resumen: { limite: 300_000, utilizado: 0, disponible: 300_000, porcentaje: 0 } }]),
+      );
+      const f = TestBed.createComponent(MisFinanzasPage);
+      f.detectChanges();
+
+      expect(texto(f)).toContain('No se pudo consultar el crédito de la otra empresa');
+      expect(texto(f)).toContain('Crédito en DON FRANCO');
     });
 
     it('se muestra aunque acá no sea cliente', () => {

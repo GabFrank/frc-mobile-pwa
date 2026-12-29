@@ -200,6 +200,27 @@ export const convenioRedMisCreditosQuery = gql`
   }
 `;
 
+/** Compras abiertas en cada empresa de la red; query aparte para que un fallo no tape la tarjeta. */
+export const convenioRedMisComprasQuery = gql`
+  query {
+    data: convenioRedMisCompras {
+      empresa
+      total
+      compras {
+        id
+        fecha
+        numeroComprobante
+        monto
+        montoOriginal
+        estado
+        periodo
+        fueraTermino
+        detalle
+      }
+    }
+  }
+`;
+
 export const convenioOtraEmpresaQuery = gql`
   query {
     data: convenioOtraEmpresa {

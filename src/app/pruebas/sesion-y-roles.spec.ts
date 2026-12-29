@@ -39,7 +39,7 @@ describe('Sesión y control de acceso por rol', () => {
         provideRouter([]),
         {
           provide: MisFinanzasService,
-          useValue: { resumenCredito: () => of(null), creditoOtraEmpresa: () => of(null) },
+          useValue: { resumenCredito: () => of(null), creditoOtraEmpresa: () => of(null), creditosRed: () => of([]) },
         },
       ],
     });

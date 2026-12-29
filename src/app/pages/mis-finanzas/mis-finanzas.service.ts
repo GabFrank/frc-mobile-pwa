@@ -8,7 +8,6 @@ import type { PageInfo } from 'src/app/domains/page-info.model';
 import { EstadoVentaCredito, VentaCredito } from 'src/app/domains/venta-credito/venta-credito.model';
 import { Venta } from 'src/app/domains/venta/venta.model';
 import {
-  ConvenioOtraEmpresaGQL,
   ConvenioRedCompra,
   ConvenioRedCompras,
   ConvenioRedMisComprasGQL,
@@ -107,7 +106,6 @@ export class MisFinanzasService {
   private readonly todosGQL = inject(VentaCreditoPorClienteGQL);
   private readonly ventaGQL = inject(VentaPorIdGQL);
   private readonly qrAuthGQL = inject(VentaCreditoQrAuthGQL);
-  private readonly otraEmpresaGQL = inject(ConvenioOtraEmpresaGQL);
   private readonly redGQL = inject(ConvenioRedMisCreditosGQL);
   private readonly redComprasGQL = inject(ConvenioRedMisComprasGQL);
 
@@ -186,37 +184,11 @@ export class MisFinanzasService {
   }
 
   /**
-   * Crédito de la persona en sesión en la otra empresa, que el central consulta
-   * por CI.
-   *
-   * Emite `null` si allá no tiene convenio o la integración no está configurada:
-   * no hay nada que mostrar. Si no se pudo preguntar, emite error, que es otra
-   * cosa. Sin toast ni carga global: es un bloque secundario de la pantalla.
-   */
-  creditoOtraEmpresa(): Observable<CreditoOtraEmpresa | null> {
-    return this.datos
-      .consultar<ConvenioRemoto | null>(this.otraEmpresaGQL, undefined, {
-        mostrarCarga: false,
-        notificarError: false,
-      })
-      .pipe(
-        map((c) =>
-          c
-            ? {
-                empresa: c.empresa || 'la otra empresa',
-                resumen: resumenDeTotales(c.limite ?? 0, c.utilizado ?? 0),
-              }
-            : null,
-        ),
-      );
-  }
-
-  /**
-   * Crédito de la persona en sesión en cada empresa de la red de convenios (pwa #191), aparte de la tarjeta
-   * vieja de {@link creditoOtraEmpresa}: el central ya omite la empresa que esa muestra.
+   * Crédito de la persona en sesión en cada empresa de la red de convenios (pwa #191). Es la única fuente del
+   * crédito en otra empresa: la conexión vieja (`convenioOtraEmpresa`) se dejó de usar (pwa #197).
    *
    * ⚠️ **Nunca emite error.** Cualquier fallo (un central que todavía no tiene la query, la base, la red) da una
-   * lista vacía: así no arrastra a la tarjeta vieja ni a la propia, que se piden por separado.
+   * lista vacía: así no arrastra a la tarjeta propia, que se pide por separado.
    */
   creditosRed(): Observable<CreditoOtraEmpresa[]> {
     return this.datos

@@ -15,10 +15,9 @@ import {
   ResumenCredito,
 } from '../pages/mis-finanzas/mis-finanzas.service';
 
-describe('Inicio · crédito con la otra empresa', () => {
+describe('Inicio · crédito en otras empresas (solo red, pwa #197)', () => {
   let servicio: {
     resumenCredito: ReturnType<typeof vi.fn>;
-    creditoOtraEmpresa: ReturnType<typeof vi.fn>;
     creditosRed: ReturnType<typeof vi.fn>;
   };
 
@@ -42,7 +41,6 @@ describe('Inicio · crédito con la otra empresa', () => {
     localStorage.clear();
     servicio = {
       resumenCredito: vi.fn(() => of(propio)),
-      creditoOtraEmpresa: vi.fn(() => of(null)),
       creditosRed: vi.fn(() => of([])),
     };
     TestBed.configureTestingModule({
@@ -69,7 +67,7 @@ describe('Inicio · crédito con la otra empresa', () => {
 
   it('el intercambio muestra la otra empresa y vuelve, sin navegar', () => {
     localStorage.setItem('frc.credito.visible', 'true');
-    servicio.creditoOtraEmpresa.mockReturnValue(of(otra));
+    servicio.creditosRed.mockReturnValue(of([otra]));
     const navegar = vi.spyOn(TestBed.inject(Router), 'navigate');
     const f = crear();
 
@@ -87,7 +85,7 @@ describe('Inicio · crédito con la otra empresa', () => {
   });
 
   it('con los valores ocultos, cambiar de empresa no los muestra', () => {
-    servicio.creditoOtraEmpresa.mockReturnValue(of(otra));
+    servicio.creditosRed.mockReturnValue(of([otra]));
     const f = crear();
 
     boton(f, 'Ver crédito en Farmacia')!.click();
@@ -106,7 +104,7 @@ describe('Inicio · crédito con la otra empresa', () => {
   it('si acá no es cliente pero allá sí, muestra la otra sin botón', () => {
     localStorage.setItem('frc.credito.visible', 'true');
     servicio.resumenCredito.mockReturnValue(of(null));
-    servicio.creditoOtraEmpresa.mockReturnValue(of(otra));
+    servicio.creditosRed.mockReturnValue(of([otra]));
     const f = crear();
 
     expect(texto(f)).toContain('Crédito disponible en Farmacia');
@@ -116,21 +114,21 @@ describe('Inicio · crédito con la otra empresa', () => {
 
   it('mientras acá no es cliente y la otra no respondió, queda cargando', () => {
     servicio.resumenCredito.mockReturnValue(of(null));
-    const pendiente = new Subject<CreditoOtraEmpresa | null>();
-    servicio.creditoOtraEmpresa.mockReturnValue(pendiente);
+    const pendiente = new Subject<CreditoOtraEmpresa[]>();
+    servicio.creditosRed.mockReturnValue(pendiente);
     const f = crear();
 
     expect((f.nativeElement as HTMLElement).querySelector('.cargando')).not.toBeNull();
 
-    pendiente.next(null);
+    pendiente.next([]);
     pendiente.complete();
     f.detectChanges();
     expect((f.nativeElement as HTMLElement).querySelector('.card')).toBeNull();
   });
 
-  it('si la otra empresa falla, no muestra error y lo propio queda igual', () => {
+  it('si la red no trae nada (también cuando falla: el servicio da lista vacía), lo propio queda igual', () => {
     localStorage.setItem('frc.credito.visible', 'true');
-    servicio.creditoOtraEmpresa.mockReturnValue(throwError(() => new Error('caído')));
+    servicio.creditosRed.mockReturnValue(of([]));
     const f = crear();
 
     expect(texto(f)).toContain('1.500.000');
@@ -139,7 +137,7 @@ describe('Inicio · crédito con la otra empresa', () => {
   });
 
   it('Enter sobre un botón no navega; sobre la card, sí', () => {
-    servicio.creditoOtraEmpresa.mockReturnValue(of(otra));
+    servicio.creditosRed.mockReturnValue(of([otra]));
     const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const f = crear();
     const enter = () => new KeyboardEvent('keydown', { key: 'Enter', bubbles: true });
@@ -152,7 +150,7 @@ describe('Inicio · crédito con la otra empresa', () => {
     expect(navegar).toHaveBeenCalledWith(['/mis-finanzas']);
   });
 
-  it('reintentar lo propio no vuelve a consultar a la otra empresa', () => {
+  it('reintentar lo propio no vuelve a consultar la red', () => {
     servicio.resumenCredito.mockReturnValueOnce(throwError(() => new Error('caído')));
     const f = crear();
     expect(texto(f)).toContain('No se pudo cargar tu crédito');
@@ -161,7 +159,7 @@ describe('Inicio · crédito con la otra empresa', () => {
     f.detectChanges();
 
     expect(servicio.resumenCredito).toHaveBeenCalledTimes(2);
-    expect(servicio.creditoOtraEmpresa).toHaveBeenCalledTimes(1);
+    expect(servicio.creditosRed).toHaveBeenCalledTimes(1);
   });
 
   describe('red de convenios (pwa #191)', () => {
@@ -170,10 +168,9 @@ describe('Inicio · crédito con la otra empresa', () => {
       resumen: { limite: 1_000_000, utilizado: 358_698, disponible: 641_302, porcentaje: 35.9 },
     };
 
-    it('el intercambio recorre la propia, la vieja y cada empresa de la red, y vuelve', () => {
+    it('el intercambio recorre la propia y cada empresa de la red, y vuelve', () => {
       localStorage.setItem('frc.credito.visible', 'true');
-      servicio.creditoOtraEmpresa.mockReturnValue(of(otra));
-      servicio.creditosRed.mockReturnValue(of([restaurante]));
+      servicio.creditosRed.mockReturnValue(of([otra, restaurante]));
       const f = crear();
 
       boton(f, 'Ver crédito en Farmacia')!.click();
@@ -191,7 +188,19 @@ describe('Inicio · crédito con la otra empresa', () => {
       expect(texto(f)).not.toContain('Crédito disponible en');
     });
 
-    it('sin la vieja, alterna entre la propia y la red', () => {
+    it('una empresa de la red aparece una sola vez en el intercambio (pwa #197)', () => {
+      localStorage.setItem('frc.credito.visible', 'true');
+      servicio.creditosRed.mockReturnValue(of([otra]));
+      const f = crear();
+
+      boton(f, 'Ver crédito en Farmacia')!.click();
+      f.detectChanges();
+      // Después de Farmacia vuelve a la propia: no hay una segunda tarjeta de Farmacia.
+      expect(boton(f, 'Ver mi crédito')).not.toBeNull();
+      expect(boton(f, 'Ver crédito en Farmacia')).toBeNull();
+    });
+
+    it('alterna entre la propia y la red', () => {
       localStorage.setItem('frc.credito.visible', 'true');
       servicio.creditosRed.mockReturnValue(of([restaurante]));
       const f = crear();

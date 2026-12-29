@@ -47,4 +47,15 @@ describe('MisFinanzasService · crédito en la red de convenios (pwa #191)', () 
     expect(c.empresa).toBe('la otra empresa');
     expect(c.resumen).toEqual({ limite: 0, utilizado: 0, disponible: 0, porcentaje: 0 });
   });
+
+  it('compras de la red por empresa; un error da vacío y no arrastra nada', async () => {
+    consultar.mockReturnValue(of([{ empresa: 'DON FRANCO', total: 3, compras: [{ id: 1, monto: 10 }] }, { empresa: null, compras: null }]));
+    const r = await firstValueFrom(servicio().comprasRed());
+    expect(r['DON FRANCO']).toEqual({ total: 3, compras: [{ id: 1, monto: 10 }] });
+    expect(r['la otra empresa']).toEqual({ total: 0, compras: [] });
+    expect(consultar.mock.calls[0][2]).toEqual({ mostrarCarga: false, notificarError: false });
+
+    consultar.mockReturnValue(throwError(() => new Error("Field 'convenioRedMisCompras' is undefined")));
+    expect(await firstValueFrom(servicio().comprasRed())).toEqual({});
+  });
 });

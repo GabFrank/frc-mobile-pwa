@@ -23,7 +23,9 @@ import { DatoComponent } from 'src/app/shared/layout/dato.component';
 import { PaginaComponent } from 'src/app/shared/layout/pagina.component';
 import { SeccionComponent } from 'src/app/shared/layout/seccion.component';
 import { PaginacionComponent } from 'src/app/shared/paginacion/paginacion.component';
+import { ConvenioRedCompra } from 'src/app/graphql/financiero/venta-credito/convenio-otra-empresa';
 import {
+  ComprasRed,
   CreditoOtraEmpresa,
   MisFinanzasService,
   ResumenCredito,
@@ -132,6 +134,29 @@ const FILTROS: readonly { clave: Filtro; etiqueta: string; estado: EstadoVentaCr
             <frc-importe [valor]="o.resumen.disponible" moneda="Guaraní" simbolo="₲" />
           </frc-dato>
         </frc-seccion>
+
+        <!-- Compras abiertas allá: query aparte; si falla, no hay lista y la tarjeta queda. -->
+        @if (comprasRed()[o.empresa]; as cr) {
+          @if (cr.compras.length === 0) {
+            <p class="red-nota">Sin compras abiertas en {{ o.empresa }}.</p>
+          } @else {
+            @for (c of cr.compras; track c.id) {
+              <frc-card
+                [titulo]="'Comprobante ' + (c.numeroComprobante || c.id)"
+                [subtitulo]="subtituloRed(c)"
+                icono="dinero"
+              >
+                <frc-importe aparte [valor]="c.monto ?? 0" moneda="Guaraní" simbolo="₲" />
+                @if (c.detalle) {
+                  <button pie matButton (click)="verDetalleRed(c)">Ver detalle</button>
+                }
+              </frc-card>
+            }
+            @if (cr.total > cr.compras.length) {
+              <p class="red-nota">Se muestran las {{ cr.compras.length }} más recientes de {{ cr.total }}.</p>
+            }
+          }
+        }
       }
 
       <mat-tab-group
@@ -191,6 +216,11 @@ const FILTROS: readonly { clave: Filtro; etiqueta: string; estado: EstadoVentaCr
     </frc-pagina>
   `,
   styles: `
+    .red-nota {
+      margin: 4px 16px 12px;
+      font-size: 0.85rem;
+      opacity: 0.75;
+    }
   `,
 })
 export class MisFinanzasPage {
@@ -224,6 +254,8 @@ export class MisFinanzasPage {
   readonly errorOtraEmpresa = signal(false);
   /** Crédito en cada empresa de la red de convenios (pwa #191). */
   readonly creditosRed = signal<CreditoOtraEmpresa[]>([]);
+  /** Compras abiertas en cada empresa de la red, por nombre de empresa. */
+  readonly comprasRed = signal<Record<string, ComprasRed>>({});
 
   readonly indiceFiltro = computed(() =>
     FILTROS.findIndex((f) => f.clave === this.filtroActivo()),
@@ -233,6 +265,7 @@ export class MisFinanzasPage {
     this.cargar();
     this.cargarOtraEmpresa();
     this.finanzas.creditosRed().subscribe((lista) => this.creditosRed.set(lista));
+    this.finanzas.comprasRed().subscribe((r) => this.comprasRed.set(r));
     // No espera a que cargue el cliente: la autorización se valida contra la
     // persona en sesión y el propio QR, no contra la lista de convenios.
     this.consumirQrEntrante();
@@ -345,6 +378,33 @@ export class MisFinanzasPage {
   subtitulo(convenio: VentaCredito): string {
     const partes = [convenio.sucursal?.nombre, fechaLegible(convenio.creadoEn)].filter(Boolean);
     return partes.join(' · ');
+  }
+
+  subtituloRed(c: ConvenioRedCompra): string {
+    const partes = [
+      fechaLegible(c.fecha, { conHora: false }),
+      c.estado === 'EN_RECLAMO' ? 'En reclamo' : null,
+      c.fueraTermino ? 'Fuera de término (' + c.periodo + ')' : null,
+      c.montoOriginal != null && c.monto != null && c.montoOriginal !== c.monto
+        ? 'Original ₲ ' + c.montoOriginal.toLocaleString('es-PY')
+        : null,
+    ].filter(Boolean);
+    return partes.join(' · ');
+  }
+
+  /** El detalle llega como lo mandó la otra empresa: JSON con formato si se puede, si no el texto tal cual. */
+  async verDetalleRed(c: ConvenioRedCompra): Promise<void> {
+    let texto = c.detalle ?? '';
+    try {
+      texto = JSON.stringify(JSON.parse(texto), null, 2);
+    } catch {
+      // texto plano
+    }
+    await this.dialogo.confirmar({
+      titulo: 'Comprobante ' + (c.numeroComprobante || c.id),
+      mensaje: texto,
+      confirmar: 'Cerrar',
+    });
   }
 
   /**

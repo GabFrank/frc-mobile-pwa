@@ -9,6 +9,9 @@ import { EstadoVentaCredito, VentaCredito } from 'src/app/domains/venta-credito/
 import { Venta } from 'src/app/domains/venta/venta.model';
 import {
   ConvenioOtraEmpresaGQL,
+  ConvenioRedCompra,
+  ConvenioRedCompras,
+  ConvenioRedMisComprasGQL,
   ConvenioRedMisCreditosGQL,
   ConvenioRemoto,
 } from 'src/app/graphql/financiero/venta-credito/convenio-otra-empresa';
@@ -20,6 +23,13 @@ import { ClientesSearchByPersonaIdGQL } from 'src/app/graphql/personas/cliente/g
 
 /** Convenios por página. Un mes de compras entra de sobra en la primera. */
 export const TAMANO_PAGINA_CONVENIOS = 10;
+
+/** Compras abiertas en una empresa de la red. */
+export interface ComprasRed {
+  /** Cuántas hay; si es mayor que `compras.length`, se muestran solo las más recientes. */
+  total: number;
+  compras: ConvenioRedCompra[];
+}
 
 /** Estado del crédito por convenio, listo para mostrar. */
 export interface ResumenCredito {
@@ -99,6 +109,7 @@ export class MisFinanzasService {
   private readonly qrAuthGQL = inject(VentaCreditoQrAuthGQL);
   private readonly otraEmpresaGQL = inject(ConvenioOtraEmpresaGQL);
   private readonly redGQL = inject(ConvenioRedMisCreditosGQL);
+  private readonly redComprasGQL = inject(ConvenioRedMisComprasGQL);
 
   /**
    * Cliente del funcionario.
@@ -221,6 +232,31 @@ export class MisFinanzasService {
           })),
         ),
         catchError(() => of([])),
+      );
+  }
+
+  /**
+   * Compras abiertas en cada empresa de la red, por nombre de empresa (el mismo de {@link creditosRed}).
+   *
+   * ⚠️ **Nunca emite error**, igual que {@link creditosRed}: si falla (un central sin la query), no hay lista y
+   * la tarjeta de crédito se sigue viendo.
+   */
+  comprasRed(): Observable<Record<string, ComprasRed>> {
+    return this.datos
+      .consultar<ConvenioRedCompras[] | null>(this.redComprasGQL, undefined, {
+        mostrarCarga: false,
+        notificarError: false,
+      })
+      .pipe(
+        map((lista) => {
+          const r: Record<string, ComprasRed> = {};
+          for (const c of lista ?? []) {
+            const compras = c.compras ?? [];
+            r[c.empresa || 'la otra empresa'] = { total: c.total ?? compras.length, compras };
+          }
+          return r;
+        }),
+        catchError(() => of({})),
       );
   }
 

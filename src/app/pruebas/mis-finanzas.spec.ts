@@ -25,6 +25,7 @@ describe('Mis finanzas · convenios', () => {
     autorizarPorQr: ReturnType<typeof vi.fn>;
     creditoOtraEmpresa: ReturnType<typeof vi.fn>;
     creditosRed: ReturnType<typeof vi.fn>;
+    comprasRed: ReturnType<typeof vi.fn>;
   };
   let escaner: { escanear: ReturnType<typeof vi.fn>; disponible: boolean };
   let notificacion: {
@@ -68,6 +69,7 @@ describe('Mis finanzas · convenios', () => {
       autorizarPorQr: vi.fn(() => of(true)),
       creditoOtraEmpresa: vi.fn(() => of(null)),
       creditosRed: vi.fn(() => of([])),
+      comprasRed: vi.fn(() => of({})),
     };
     escaner = { escanear: vi.fn(async () => undefined), disponible: true };
     notificacion = { ok: vi.fn(), warn: vi.fn(), danger: vi.fn() };
@@ -217,6 +219,51 @@ describe('Mis finanzas · convenios', () => {
       expect(texto(f)).toContain('Crédito en Bodega');
       expect(texto(f)).toContain('Crédito en DON FRANCO');
       expect(texto(f)).toContain('641.302');
+    });
+
+    it('lista las compras abiertas de cada empresa de la red, con aviso si se cortó', () => {
+      servicio.creditosRed.mockReturnValue(
+        of([{ empresa: 'DON FRANCO', resumen: { limite: 1_000_000, utilizado: 358_698, disponible: 641_302, porcentaje: 35.9 } }]),
+      );
+      servicio.comprasRed.mockReturnValue(
+        of({
+          'DON FRANCO': {
+            total: 120,
+            compras: [
+              { id: 1, fecha: '2026-12-19T12:00:00-03:00', numeroComprobante: '13620', monto: 68_572, montoOriginal: 68_572, estado: 'VIGENTE' },
+              { id: 2, fecha: '2026-12-20T12:00:00-03:00', numeroComprobante: '13621', monto: 50_000, montoOriginal: 70_000, estado: 'EN_RECLAMO' },
+            ],
+          },
+        }),
+      );
+      const f = TestBed.createComponent(MisFinanzasPage);
+      f.detectChanges();
+
+      expect(texto(f)).toContain('Comprobante 13620');
+      expect(texto(f)).toContain('68.572');
+      expect(texto(f)).toContain('En reclamo');
+      expect(texto(f)).toContain('Se muestran las 2 más recientes de 120');
+      expect(texto(f)).not.toContain('Ver detalle');
+    });
+
+    it('sin compras allá avisa, y con detalle muestra «Ver detalle»', () => {
+      servicio.creditosRed.mockReturnValue(
+        of([
+          { empresa: 'DON FRANCO', resumen: { limite: 300_000, utilizado: 0, disponible: 300_000, porcentaje: 0 } },
+          { empresa: 'OTRA', resumen: { limite: 300_000, utilizado: 1, disponible: 299_999, porcentaje: 0 } },
+        ]),
+      );
+      servicio.comprasRed.mockReturnValue(
+        of({
+          'DON FRANCO': { total: 0, compras: [] },
+          OTRA: { total: 1, compras: [{ id: 9, numeroComprobante: '1', monto: 1, estado: 'VIGENTE', detalle: '{"items":[]}' }] },
+        }),
+      );
+      const f = TestBed.createComponent(MisFinanzasPage);
+      f.detectChanges();
+
+      expect(texto(f)).toContain('Sin compras abiertas en DON FRANCO.');
+      expect(texto(f)).toContain('Ver detalle');
     });
 
     it('si la vieja falla, la red se muestra igual', () => {

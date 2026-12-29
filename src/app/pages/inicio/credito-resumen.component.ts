@@ -74,7 +74,7 @@ const UMBRAL_WARN = 75;
       >
         <div class="cabecera">
           <span class="etiqueta" aria-live="polite">
-            {{ viendoOtra() ? 'Crédito disponible en ' + otra()!.empresa : 'Crédito disponible' }}
+            {{ viendoOtra() ? 'Crédito disponible en ' + otraMostrada()!.empresa : 'Crédito disponible' }}
           </span>
           <button
             type="button"
@@ -141,7 +141,7 @@ const UMBRAL_WARN = 75;
             <button
               type="button"
               class="accion intercambio"
-              [attr.aria-label]="viendoOtra() ? 'Ver mi crédito' : 'Ver crédito en ' + otra()!.empresa"
+              [attr.aria-label]="etiquetaSiguiente()"
               (click)="alternarEmpresa($event)"
             >
               <frc-icono nombre="intercambio" [tamano]="20" />
@@ -273,21 +273,53 @@ export class CreditoResumenComponent {
   /** Crédito en la otra empresa; `null` si no hay o no se pudo preguntar. */
   readonly otra = signal<CreditoOtraEmpresa | null>(null);
   readonly cargandoOtra = signal(true);
-  /** Elección del usuario. No se guarda: Inicio arranca siempre en la propia. */
-  private readonly eligioOtra = signal(false);
+  /** Crédito en cada empresa de la red de convenios (pwa #191). Si falla, queda vacía. */
+  readonly red = signal<CreditoOtraEmpresa[]>([]);
+  /** Todas las otras empresas: la de la conexión vieja primero y después las de la red. */
+  readonly otras = computed<CreditoOtraEmpresa[]>(() => {
+    const vieja = this.otra();
+    return vieja ? [vieja, ...this.red()] : this.red();
+  });
+  /** Cuántas veces tocó el intercambio. No se guarda: Inicio arranca siempre en la propia. */
+  private readonly eleccion = signal(0);
+  /** Lo que se puede mostrar, en orden: la propia (si es cliente) y cada otra empresa. */
+  private readonly opciones = computed<(CreditoOtraEmpresa | null)[]>(() =>
+    this.resumen() !== null ? [null, ...this.otras()] : this.otras(),
+  );
 
-  /** Solo se alterna si hay las dos; si acá no es cliente, la otra se muestra sola. */
-  readonly puedeAlternar = computed(() => this.resumen() !== null && this.otra() !== null);
-  readonly viendoOtra = computed(
-    () => this.otra() !== null && (this.resumen() === null || this.eligioOtra()),
-  );
+  /** Se alterna si hay más de una; si acá no es cliente, la primera otra se muestra sola. */
+  readonly puedeAlternar = computed(() => this.opciones().length > 1);
+  /** La otra empresa que se está viendo; `null` si se ve la propia. */
+  readonly otraMostrada = computed<CreditoOtraEmpresa | null>(() => {
+    const o = this.opciones();
+    return o.length ? o[this.eleccion() % o.length] : null;
+  });
+  readonly viendoOtra = computed(() => this.otraMostrada() !== null);
   readonly mostrado = computed<ResumenCredito | null>(() =>
-    this.viendoOtra() ? this.otra()!.resumen : this.resumen(),
+    this.viendoOtra() ? this.otraMostrada()!.resumen : this.resumen(),
   );
+  /** Lo que muestra el próximo toque del intercambio. */
+  readonly etiquetaSiguiente = computed(() => {
+    const o = this.opciones();
+    const siguiente = o.length ? o[(this.eleccion() + 1) % o.length] : null;
+    return siguiente ? 'Ver crédito en ' + siguiente.empresa : 'Ver mi crédito';
+  });
 
   constructor() {
     this.cargar();
     this.cargarOtra();
+    this.cargarRed();
+  }
+
+  /** Una sola vez y en silencio, como la otra: nunca emite error. */
+  private cargarRed(): void {
+    if (this.auth.usuario()?.persona?.id == null) {
+      return;
+    }
+    this.finanzas
+      .creditosRed()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((lista) => this.red.set(lista));
   }
 
   /** Una sola vez: Reintentar es de la propia, y repetirla le pegaría de nuevo al otro central. */
@@ -353,7 +385,7 @@ export class CreditoResumenComponent {
 
   alternarEmpresa(evento: Event): void {
     evento.stopPropagation();
-    this.eligioOtra.set(!this.eligioOtra());
+    this.eleccion.update((e) => e + 1);
   }
 
   /**

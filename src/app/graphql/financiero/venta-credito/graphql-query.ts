@@ -186,6 +186,20 @@ export const countByClienteAndEstado = gql`
  * Crédito por convenio de la persona en sesión en el central de la otra empresa
  * (bodega ↔ farmacia). Sin variables a propósito: el central toma el CI de la sesión.
  */
+/**
+ * Crédito de la persona en sesión en cada empresa de la red de convenios (pwa #191). Lo arma su propio central
+ * con el límite que asignó y lo pendiente de descontar; sin variables: el funcionario sale de la sesión.
+ */
+export const convenioRedMisCreditosQuery = gql`
+  query {
+    data: convenioRedMisCreditos {
+      empresa
+      limite
+      utilizado
+    }
+  }
+`;
+
 export const convenioOtraEmpresaQuery = gql`
   query {
     data: convenioOtraEmpresa {

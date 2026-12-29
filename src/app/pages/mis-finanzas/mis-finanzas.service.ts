@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { Observable, of } from 'rxjs';
-import { map, switchMap } from 'rxjs/operators';
+import { catchError, map, switchMap } from 'rxjs/operators';
 
 import { DatosService, OpcionesOperacion } from 'src/app/core/graphql/datos.service';
 import { Cliente } from 'src/app/domains/cliente/cliente.model';
@@ -9,6 +9,7 @@ import { EstadoVentaCredito, VentaCredito } from 'src/app/domains/venta-credito/
 import { Venta } from 'src/app/domains/venta/venta.model';
 import {
   ConvenioOtraEmpresaGQL,
+  ConvenioRedMisCreditosGQL,
   ConvenioRemoto,
 } from 'src/app/graphql/financiero/venta-credito/convenio-otra-empresa';
 import { VentaCreditoPorClienteGQL } from 'src/app/graphql/financiero/venta-credito/venta-credito-por-cliente-id';
@@ -97,6 +98,7 @@ export class MisFinanzasService {
   private readonly ventaGQL = inject(VentaPorIdGQL);
   private readonly qrAuthGQL = inject(VentaCreditoQrAuthGQL);
   private readonly otraEmpresaGQL = inject(ConvenioOtraEmpresaGQL);
+  private readonly redGQL = inject(ConvenioRedMisCreditosGQL);
 
   /**
    * Cliente del funcionario.
@@ -195,6 +197,30 @@ export class MisFinanzasService {
               }
             : null,
         ),
+      );
+  }
+
+  /**
+   * Crédito de la persona en sesión en cada empresa de la red de convenios (pwa #191), aparte de la tarjeta
+   * vieja de {@link creditoOtraEmpresa}: el central ya omite la empresa que esa muestra.
+   *
+   * ⚠️ **Nunca emite error.** Cualquier fallo (un central que todavía no tiene la query, la base, la red) da una
+   * lista vacía: así no arrastra a la tarjeta vieja ni a la propia, que se piden por separado.
+   */
+  creditosRed(): Observable<CreditoOtraEmpresa[]> {
+    return this.datos
+      .consultar<ConvenioRemoto[] | null>(this.redGQL, undefined, {
+        mostrarCarga: false,
+        notificarError: false,
+      })
+      .pipe(
+        map((lista) =>
+          (lista ?? []).map((c) => ({
+            empresa: c.empresa || 'la otra empresa',
+            resumen: resumenDeTotales(c.limite ?? 0, c.utilizado ?? 0),
+          })),
+        ),
+        catchError(() => of([])),
       );
   }
 

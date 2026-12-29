@@ -19,6 +19,7 @@ describe('Inicio · crédito con la otra empresa', () => {
   let servicio: {
     resumenCredito: ReturnType<typeof vi.fn>;
     creditoOtraEmpresa: ReturnType<typeof vi.fn>;
+    creditosRed: ReturnType<typeof vi.fn>;
   };
 
   const propio: ResumenCredito = { limite: 2_000_000, utilizado: 500_000, disponible: 1_500_000, porcentaje: 25 };
@@ -42,6 +43,7 @@ describe('Inicio · crédito con la otra empresa', () => {
     servicio = {
       resumenCredito: vi.fn(() => of(propio)),
       creditoOtraEmpresa: vi.fn(() => of(null)),
+      creditosRed: vi.fn(() => of([])),
     };
     TestBed.configureTestingModule({
       providers: [
@@ -160,5 +162,60 @@ describe('Inicio · crédito con la otra empresa', () => {
 
     expect(servicio.resumenCredito).toHaveBeenCalledTimes(2);
     expect(servicio.creditoOtraEmpresa).toHaveBeenCalledTimes(1);
+  });
+
+  describe('red de convenios (pwa #191)', () => {
+    const restaurante: CreditoOtraEmpresa = {
+      empresa: 'DON FRANCO',
+      resumen: { limite: 1_000_000, utilizado: 358_698, disponible: 641_302, porcentaje: 35.9 },
+    };
+
+    it('el intercambio recorre la propia, la vieja y cada empresa de la red, y vuelve', () => {
+      localStorage.setItem('frc.credito.visible', 'true');
+      servicio.creditoOtraEmpresa.mockReturnValue(of(otra));
+      servicio.creditosRed.mockReturnValue(of([restaurante]));
+      const f = crear();
+
+      boton(f, 'Ver crédito en Farmacia')!.click();
+      f.detectChanges();
+      expect(texto(f)).toContain('Crédito disponible en Farmacia');
+
+      boton(f, 'Ver crédito en DON FRANCO')!.click();
+      f.detectChanges();
+      expect(texto(f)).toContain('Crédito disponible en DON FRANCO');
+      expect(texto(f)).toContain('641.302');
+
+      boton(f, 'Ver mi crédito')!.click();
+      f.detectChanges();
+      expect(texto(f)).toContain('1.500.000');
+      expect(texto(f)).not.toContain('Crédito disponible en');
+    });
+
+    it('sin la vieja, alterna entre la propia y la red', () => {
+      localStorage.setItem('frc.credito.visible', 'true');
+      servicio.creditosRed.mockReturnValue(of([restaurante]));
+      const f = crear();
+
+      boton(f, 'Ver crédito en DON FRANCO')!.click();
+      f.detectChanges();
+      expect(texto(f)).toContain('641.302');
+      expect(boton(f, 'Ver mi crédito')).not.toBeNull();
+    });
+
+    it('si acá no es cliente y solo hay una de la red, la muestra sin botón', () => {
+      localStorage.setItem('frc.credito.visible', 'true');
+      servicio.resumenCredito.mockReturnValue(of(null));
+      servicio.creditosRed.mockReturnValue(of([restaurante]));
+      const f = crear();
+
+      expect(texto(f)).toContain('Crédito disponible en DON FRANCO');
+      expect(boton(f, 'Ver')).toBeNull();
+    });
+
+    it('la red se pide una sola vez', () => {
+      const f = crear();
+      f.componentInstance.cargar();
+      expect(servicio.creditosRed).toHaveBeenCalledTimes(1);
+    });
   });
 });

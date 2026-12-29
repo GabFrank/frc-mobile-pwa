@@ -119,6 +119,21 @@ const FILTROS: readonly { clave: Filtro; etiqueta: string; estado: EstadoVentaCr
         </frc-seccion>
       }
 
+      <!-- Red de convenios (pwa #191): una por empresa. Si falla, no aparece: la vieja y la propia siguen. -->
+      @for (o of creditosRed(); track o.empresa) {
+        <frc-seccion [titulo]="'Crédito en ' + o.empresa" [panel]="true">
+          <frc-dato etiqueta="Límite">
+            <frc-importe [valor]="o.resumen.limite" moneda="Guaraní" simbolo="₲" />
+          </frc-dato>
+          <frc-dato etiqueta="Utilizado">
+            <frc-importe [valor]="o.resumen.utilizado" moneda="Guaraní" simbolo="₲" />
+          </frc-dato>
+          <frc-dato etiqueta="Disponible">
+            <frc-importe [valor]="o.resumen.disponible" moneda="Guaraní" simbolo="₲" />
+          </frc-dato>
+        </frc-seccion>
+      }
+
       <mat-tab-group
         [selectedIndex]="indiceFiltro()"
         (selectedIndexChange)="cambiarFiltro($event)"
@@ -207,6 +222,8 @@ export class MisFinanzasPage {
   readonly otraEmpresa = signal<CreditoOtraEmpresa | null>(null);
   readonly cargandoOtraEmpresa = signal(true);
   readonly errorOtraEmpresa = signal(false);
+  /** Crédito en cada empresa de la red de convenios (pwa #191). */
+  readonly creditosRed = signal<CreditoOtraEmpresa[]>([]);
 
   readonly indiceFiltro = computed(() =>
     FILTROS.findIndex((f) => f.clave === this.filtroActivo()),
@@ -215,6 +232,7 @@ export class MisFinanzasPage {
   constructor() {
     this.cargar();
     this.cargarOtraEmpresa();
+    this.finanzas.creditosRed().subscribe((lista) => this.creditosRed.set(lista));
     // No espera a que cargue el cliente: la autorización se valida contra la
     // persona en sesión y el propio QR, no contra la lista de convenios.
     this.consumirQrEntrante();

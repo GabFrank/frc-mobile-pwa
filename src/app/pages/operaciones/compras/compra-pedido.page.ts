@@ -24,6 +24,7 @@ import { aId } from './compras-reglas';
 import { ComprasService } from './compras.service';
 import { ElegirTipoFacturaComponent, type ElegirTipoFacturaData, type TipoFacturaElegido } from './elegir-tipo-factura.component';
 import { EscanearFacturaService } from './escanear-factura.service';
+import { RenglonesPendientesComponent } from './renglones-pendientes.component';
 
 /**
  * Un pedido en la etapa de notas: qué falta facturar, qué facturas ya se
@@ -47,6 +48,7 @@ import { EscanearFacturaService } from './escanear-factura.service';
     SkeletonComponent,
     EstadoErrorComponent,
     MatButtonModule,
+    RenglonesPendientesComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -73,6 +75,10 @@ import { EscanearFacturaService } from './escanear-factura.service';
             <p class="aviso">{{ p.motivoNoOpera }}</p>
           }
         </frc-seccion>
+
+        @if (p.estadoEtapa === 'EN_PLANIFICACION' && id(); as pedidoId) {
+          <frc-renglones-pendientes [pedidoId]="pedidoId" (pedidoCambio)="pedido.set($event)" />
+        }
 
         <frc-seccion [titulo]="'Facturas cargadas (' + p.notas.length + ')'">
           @for (n of p.notas; track n.id) {

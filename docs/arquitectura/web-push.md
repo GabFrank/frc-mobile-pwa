@@ -192,13 +192,18 @@ El central manda las dos como **rutas relativas** —`/icons/icon-192x192.png` y
 `/icons/badge-96x96.png`—: el service worker las resuelve contra su propio
 origen, así que el mismo payload sirve en todas las puertas.
 
+**La empresa la elige el central** por `configuracion_general.nombre_empresa`, con
+la misma regla que `marca-empresa.ts`: si dice «FARMACIA» manda
+`/icons/farmacia/icon-192x192.png` y `/icons/farmacia/badge-96x96.png`. En alpha
+va el de la empresa, sin la marca «ALPHA».
+
 **El badge no es un ícono más.** Android usa **solo su canal alfa** y lo tiñe
 con el color del sistema: cualquiera de los íconos a color se vería como un
 cuadrado gris. `public/icons/badge-96x96.png` es la botella del logo, blanca
-sobre transparente. Si se cambia el logo, se regenera a mano; no sale del
+sobre transparente; el de `farmacia/` es un círculo con la cruz calada. Si se cambia el logo, se regenera a mano; no sale del
 manifest.
 
-⚠️ **Renombrar o mover esos dos archivos rompe las notificaciones sin error**:
+⚠️ **Renombrar o mover esos cuatro archivos rompe las notificaciones sin error**:
 el `_redirects` responde `index.html` con 200 y el navegador vuelve a la
 campanita. Las rutas están escritas en `FCMService` del central.
 

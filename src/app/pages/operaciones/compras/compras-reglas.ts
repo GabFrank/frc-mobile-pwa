@@ -1,5 +1,6 @@
 import type {
   AvisoFactura,
+  FacturaProveedor,
   RenglonFactura,
   SugerenciaProducto,
 } from 'src/app/domains/compras/compras.model';
@@ -229,6 +230,20 @@ export function avisosVisibles(
  */
 export function facturaYaUsada(motivo: string | null | undefined): boolean {
   return /ya est[aá] cargada|ya cre[oó] la compra/i.test(motivo ?? '');
+}
+
+/** «1 renglón», «3 renglones». */
+export function cuantosRenglones(n: number): string {
+  return n === 1 ? '1 renglón' : n + ' renglones';
+}
+
+/** Los renglones que entran en la compra: todos o, si se cargan solo los reconocidos, los que tienen producto. */
+export function renglonesQueEntran(
+  factura: Pick<FacturaProveedor, 'renglones'> | null,
+  soloReconocidos: boolean,
+): RenglonFactura[] {
+  const todos = factura?.renglones ?? [];
+  return soloReconocidos ? todos.filter((r) => r.estado !== 'SIN_PRODUCTO') : todos;
 }
 
 /** Cuántas fotos admite una factura en papel (una factura larga ocupa varias hojas). */

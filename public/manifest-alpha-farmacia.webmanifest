@@ -1,0 +1,42 @@
+{
+  "name": "(Alpha) Farmacia Franco",
+  "short_name": "(Alpha) Farmacia Franco",
+  "display": "standalone",
+  "scope": "/",
+  "start_url": "/",
+  "icons": [
+    {
+      "src": "icons/alpha/farmacia/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/alpha/farmacia/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/alpha/farmacia/icon-maskable-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icons/alpha/farmacia/icon-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "description": "Operaciones del ERP Franco Systems: recepción, caja, inventario, devoluciones y marcación.",
+  "orientation": "portrait",
+  "background_color": "#f7f5f4",
+  "theme_color": "#db392e",
+  "lang": "es-PY",
+  "categories": [
+    "business",
+    "productivity"
+  ]
+}

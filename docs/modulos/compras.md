@@ -105,6 +105,29 @@ diálogo los muestra bloqueados; si la factura trae otro distinto, ofrece
 (`actualizarPersona`). La persona baja sola a las filiales; el
 proveedor es solo del central. Permiso: el mismo de Compras.
 
+## Cargar solo los productos reconocidos
+
+Con renglones sin producto, la factura nueva (QR o foto) ofrece **«Cargar solo
+los reconocidos»** (#124): dice cuántos entran, cuántos quedan afuera y por
+cuánto. Lo decide el central (`puedeCrearSoloReconocidos`) y viaja como
+`soloReconocidos` en `crearCompraDesdeFacturaMobile`. Solo para la compra nueva,
+no para cargar la factura a un pedido existente.
+
+Lo que quedó afuera se ve en el pedido mientras está en planificación
+(`renglones-pendientes.component.ts`):
+
+- **Cargar**: se elige el producto y la presentación (y el reparto, si el pedido
+  entrega en varias sucursales) y el central crea el ítem con
+  `cargarRenglonFacturaMobile`. ⚠️ No sirve `vincularRenglonFacturaMobile`: le
+  pone producto al renglón pero no crea el ítem en el pedido.
+- **¿Es alguno de estos?**: los mismos productos parecidos que al revisar la
+  factura (`sugerencias` del renglón, `sugerencias-renglon.component.ts`).
+  **Usar** abre el diálogo con ese producto ya elegido.
+- **No cargar**, con el motivo, y **Restaurar**.
+
+⚠️ **Mientras quede uno pendiente, el central no deja finalizar la
+planificación.** Los marcados «No cargar» no entran a la nota.
+
 ## Reglas que conviene saber
 
 - **Compra nueva y última compra:** sin pedido no hay precio contra el cual
@@ -154,6 +177,7 @@ sucursal y la nota de un proveedor **sin factura electrónica**.
 |---|---|
 | Pantallas | `pages/operaciones/compras/*.page.ts` |
 | Vincular un renglón | `vincular-renglon-dialog.component.ts` |
+| Renglones sin cargar del pedido | `renglones-pendientes.component.ts`, `repartir-renglon-dialog.component.ts` |
 | Escanear (lista, pedido y botón universal) | `escanear-factura.service.ts` |
 | Reglas de presentación + spec | `compras-reglas.ts` |
 | Operaciones | `graphql/operaciones/compras/` |

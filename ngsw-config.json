@@ -12,7 +12,11 @@
           "/index.html",
           "/manifest.webmanifest",
           "/manifest-farmacia.webmanifest",
+          "/manifest-alpha.webmanifest",
+          "/manifest-alpha-farmacia.webmanifest",
           "/icons/farmacia/favicon.ico",
+          "/icons/alpha/favicon.ico",
+          "/icons/alpha/farmacia/favicon.ico",
           "/*.css",
           "/*.js"
         ]

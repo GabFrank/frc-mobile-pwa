@@ -1,9 +1,8 @@
 import { Injectable, computed, signal } from '@angular/core';
 import { environment } from '../../../environments/environment';
 import { limpiarSesion } from '../auth/auth.tokens';
-import { apiParaHost } from './api-por-host';
-
-const KEY_BASE_URL = 'frc.serverBaseUrl';
+import { aplicarMarcaDeServidor } from '../marca/marca-empresa';
+import { apiParaHost, guardarServidorElegido, servidorElegido } from './api-por-host';
 
 /**
  * Resuelve contra qué instancia del central habla la app.
@@ -37,7 +36,11 @@ export class ServerConfigService {
     if (normalizada === this.baseUrl()) {
       return;
     }
-    localStorage.setItem(KEY_BASE_URL, normalizada);
+    guardarServidorElegido(normalizada);
+    // El logo y el nombre siguen al servidor ya, sin esperar al login: si no,
+    // quien instala la app antes de entrar se lleva el ícono de la otra empresa.
+    // Va antes que `baseUrl.set` para que el login relea el nombre ya cambiado.
+    aplicarMarcaDeServidor(normalizada);
     this.baseUrl.set(normalizada);
 
     // Invalida la sesión: el token de la instancia vieja no vale en la nueva,
@@ -58,13 +61,6 @@ export class ServerConfigService {
    * 3. El valor de `environment`, que es el de desarrollo.
    */
   private leerBaseUrl(): string {
-    const guardada = localStorage.getItem(KEY_BASE_URL);
-    // El repo anterior persistía la cadena "null" con
-    // `setItem(clave, null)`. Se contempla por si quedan
-    // instalaciones con ese valor.
-    if (guardada && guardada !== 'null') {
-      return guardada.replace(/\/+$/, '');
-    }
-    return apiParaHost(location.hostname) ?? environment.defaultServerUrl;
+    return servidorElegido() ?? apiParaHost(location.hostname) ?? environment.defaultServerUrl;
   }
 }

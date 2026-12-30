@@ -44,3 +44,21 @@ export const API_POR_HOST: Readonly<Record<string, string>> = {
 export function apiParaHost(hostname: string): string | null {
   return API_POR_HOST[hostname] ?? null;
 }
+
+const KEY_BASE_URL = 'frc.serverBaseUrl';
+
+/** El servidor que la persona eligió a mano en este dispositivo, sin barra final, o `null`. */
+export function servidorElegido(): string | null {
+  try {
+    const guardado = localStorage.getItem(KEY_BASE_URL);
+    // El repo anterior persistía la cadena "null" con `setItem(clave, null)`.
+    // Se contempla por si quedan instalaciones con ese valor.
+    return guardado && guardado !== 'null' ? guardado.replace(/\/+$/, '') : null;
+  } catch {
+    return null;
+  }
+}
+
+export function guardarServidorElegido(baseUrl: string): void {
+  localStorage.setItem(KEY_BASE_URL, baseUrl);
+}

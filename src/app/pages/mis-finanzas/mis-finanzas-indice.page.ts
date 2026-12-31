@@ -111,11 +111,12 @@ export class MisFinanzasIndicePage {
     });
   }
 
-  /** Límite y utilizado van en el subtítulo; el disponible, destacado a la derecha de la tarjeta. */
+  /** Utilizado y límite van en el subtítulo; el disponible, destacado a la derecha de la tarjeta. */
   detalleMontos(origen: string, r: ResumenCredito | null): string {
+    // Corto a propósito: la tarjeta corta el subtítulo en una línea.
     if (!r) return origen;
-    const gs = (v: number) => '₲ ' + v.toLocaleString('es-PY');
-    return origen + ' · Límite ' + gs(r.limite) + ' · Utilizado ' + gs(r.utilizado) + ' · Disponible';
+    const gs = (v: number) => v.toLocaleString('es-PY');
+    return 'Usado ' + gs(r.utilizado) + ' de ' + gs(r.limite);
   }
 
   verPropia(): void {

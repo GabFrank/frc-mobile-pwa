@@ -68,6 +68,7 @@ describe('Mis finanzas · tarjetas por convenio (pwa #202)', () => {
 
       expect(texto(f)).toContain('Bodega Franco');
       expect(texto(f)).toContain('1.850.000');
+      expect(texto(f)).toContain('Usado 150.000 de 2.000.000');
       expect(texto(f)).toContain('FRANCO EMPRENDIMIENTOS EAS');
       expect(texto(f)).toContain('641.302');
       expect(texto(f)).toContain('FARMACIA FRANCO AREVALOS S.A.');

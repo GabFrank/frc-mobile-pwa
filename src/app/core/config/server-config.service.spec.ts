@@ -64,4 +64,18 @@ describe('ServerConfigService', () => {
     config.cambiarServidor(actual);
     expect(localStorage.getItem(AUTH_TOKEN_KEY)).toBe('token');
   });
+
+  it('cambia la marca en el momento, sin esperar al login', () => {
+    config.cambiarServidor('https://farmacia-api.frcsuite.com');
+    expect(document.title).toBe('Farmacia Franco');
+    expect(localStorage.getItem('frc.marcaEmpresa')).toBe('farmacia');
+
+    // Una IP local no dice de qué empresa es: queda la que estaba.
+    config.cambiarServidor('http://172.25.1.200:8081');
+    expect(document.title).toBe('Farmacia Franco');
+
+    config.cambiarServidor('https://bodega-api.frcsuite.com');
+    expect(document.title).toBe('Bodega Franco');
+    expect(localStorage.getItem('frc.marcaEmpresa')).toBe('bodega');
+  });
 });

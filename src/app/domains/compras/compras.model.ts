@@ -193,6 +193,12 @@ export interface FacturaProveedor {
   totalIva10?: number | null;
   totalIva?: number | null;
   totalNota?: number | null;
+  /** Hay renglones sin producto, pero la compra se puede crear con los demás. Solo en la factura nueva. */
+  puedeCrearSoloReconocidos?: boolean | null;
+  renglonesReconocidos?: number | null;
+  montoReconocido?: number | null;
+  /** Lo que suman los renglones sin producto. */
+  montoSinCargar?: number | null;
   consultadaEn?: string | null;
   proveedorId?: number | null;
   proveedorNombre?: string | null;
@@ -207,6 +213,36 @@ export interface FacturaProveedor {
   avisos: AvisoFactura[];
   renglones: RenglonFactura[];
   itemsNoFacturados: CompraPedidoItem[];
+}
+
+/** Un renglón de la factura que no se cargó en la compra: falta cargarlo o está marcado «No cargar». */
+export interface RenglonPendiente {
+  id: number;
+  orden?: number | null;
+  codigoProveedor?: string | null;
+  gtin?: string | null;
+  descripcion?: string | null;
+  cantidad?: number | null;
+  unidadMedida?: string | null;
+  precioUnitario?: number | null;
+  total?: number | null;
+  descartado: boolean;
+  motivoDescarte?: string | null;
+  descartadoPor?: string | null;
+  /** Productos parecidos, los mismos que al revisar la factura; vacío si está descartado. */
+  sugerencias?: SugerenciaProducto[];
+}
+
+/** Una factura que espera la planificación, con los renglones que no se cargaron. */
+export interface FacturaPendiente {
+  documentoId: number;
+  numeroCompleto?: string | null;
+  monedaSimbolo?: string | null;
+  montoPendiente: number;
+  montoDescartado: number;
+  /** Las sucursales de entrega del pedido: con varias, cargar un renglón pide el reparto. */
+  sucursales: OpcionCompra[];
+  renglones: RenglonPendiente[];
 }
 
 export interface ResumenFinalizarNotas {

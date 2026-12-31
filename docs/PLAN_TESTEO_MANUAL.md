@@ -9649,8 +9649,7 @@ los productos por unidad siguen enteros. Solo PWA, sin dependencia del central.
 ## Bloque 119 — El nombre de la empresa en el login
 
 En la farmacia, el login, la pestaña y el saludo de Inicio decían «Bodega Franco». Ahora siguen la misma marca que ya
-elegía el logo: la del último ingreso en el dispositivo o, si nunca entró nadie, la de la dirección (`farmacia.app` y
-`beta.app` → farmacia; `bodega.app` → bodega). Solo PWA, sin dependencia del central.
+elegía el logo: la del servidor al que va la app (ver bloque 123). Solo PWA, sin dependencia del central.
 
 ### 119.1 · Farmacia *(el que importa)*
 1. Abrir `farmacia.app.frcsuite.com` › si hay sesión, cerrarla
@@ -9667,8 +9666,7 @@ elegía el logo: la del último ingreso en el dispositivo o, si nunca entró nad
 
 **Esperado:** «Farmacia Franco» en el login.
 
-> ⚠️ Si desde el login se cambia el servidor a la otra empresa, el nombre sigue siendo el anterior hasta el primer
-> ingreso (lo mismo que el logo). La vista previa de un link en WhatsApp sigue diciendo «Bodega Franco»: no ejecuta
+> ⚠️ La vista previa de un link en WhatsApp sigue diciendo «Bodega Franco»: no ejecuta
 > la app.
 
 > Chrome, 2026-12-07 (build de producción en local): sin marca guardada «Bodega Franco»; con la marca farmacia
@@ -9719,6 +9717,144 @@ el precio en su moneda.
 
 > Chrome, 2026-12-17 (central local con una copia de bodega): los 6 ✅. En 120.6 el pedido salió a los 901 s; con la
 > app oculta no se pide, y sale al volver. Sin probar en la tablet de la góndola ni con el lector físico.
+
+---
+
+## Bloque 121 — La app alpha se distingue de la de beta *(issue #115)*
+
+En `alpha.app`, el ícono es azul oscuro con «ALPHA» y el nombre es «(Alpha) Bodega Franco» o «(Alpha) Farmacia Franco»,
+según la empresa. Las otras puertas no cambian. Solo PWA, sin dependencia del central.
+
+### 121.1 · Instalar alpha *(el que importa)*
+1. Si la app alpha ya está instalada: Mi cuenta › Aplicación › **Actualizar**, y recién después desinstalarla
+2. Abrir `alpha.app.frcsuite.com` en el navegador del teléfono › instalarla
+
+**Esperado:** ícono **azul con «ALPHA»** y nombre que empieza con **«(Alpha)»**. Al lado de la app de beta no se confunden.
+
+### 121.2 · La pestaña y el login
+1. Abrir `alpha.app.frcsuite.com` sin sesión
+
+**Esperado:** el login y la pestaña dicen **«(Alpha) …»**, y la pestaña tiene el ícono azul.
+
+### 121.3 · Beta, farmacia y bodega, como siempre
+1. Abrir `beta.app`, `farmacia.app` y `bodega.app`
+
+**Esperado:** el logo y el nombre de la empresa, sin «Alpha».
+
+> ⚠️ Una app ya instalada probablemente no tome el ícono nuevo sola. El ícono de las notificaciones no cambia: lo manda
+> el central.
+
+> Chrome, 2026-12-26 (build de producción en local, con cada dominio apuntado a esta máquina): 121.2 y 121.3 ✅. 121.1
+> sin probar en un teléfono: necesita el deploy a alpha.
+
+---
+
+## Bloque 122 — Compras: cargar solo los productos reconocidos *(issue #124, probado en Chromium; necesita el central con `cargarRenglonFacturaMobile`)*
+
+Con una factura (QR o foto) que tenga al menos un renglón sin producto y otro reconocido.
+
+### 122.1 · Crear la compra con los reconocidos *(el que importa)*
+1. Compras › **Nueva compra con factura** › QR o foto, hasta la pantalla de la factura
+2. Elegir forma de pago y sucursal › **Cargar solo los reconocidos** › **Crear compra con los reconocidos**
+
+**Esperado:** el recuadro dice cuántos renglones entran, cuántos quedan afuera y por cuánto. La compra se crea y abre el
+pedido, con la sección «Factura …: sin cargar (N)».
+
+### 122.2 · Lo mismo con la otra clase de factura
+1. Repetir 122.1 con foto si fue con QR, o al revés
+
+**Esperado:** igual.
+
+### 122.3 · Cargar uno que quedó afuera
+1. En el pedido, en un renglón › **Cargar** › elegir producto y presentación › **Vincular**
+
+**Esperado:** sale de la lista y aparece en «Falta facturar», con la cantidad en unidades y el total del pedido más alto.
+
+### 122.4 · No cargar y restaurar
+1. **No cargar** › escribir el motivo › después **Restaurar**
+
+**Esperado:** queda gris con el motivo y quién lo marcó; al restaurar vuelve a estar pendiente.
+
+### 122.5 · La planificación espera a los pendientes
+1. Con un renglón pendiente, finalizar la planificación en el escritorio
+2. Cargarlo o marcarlo «No cargar» y finalizar de nuevo
+
+**Esperado:** primero no deja y nombra el renglón. Después finaliza y la nota se carga sola, sin los marcados «No cargar».
+
+### 122.6 · Varias sucursales
+1. Repetir 122.1 con dos sucursales y cargar un renglón pendiente
+
+**Esperado:** pide el reparto en partes iguales y no deja cargar si no suma el renglón.
+
+### 122.7 · Todo reconocido, como siempre
+1. Una factura con todos los renglones reconocidos
+
+**Esperado:** no aparece la opción y la compra se crea como antes.
+
+### 122.8 · Productos parecidos en el pendiente
+1. En el pedido, en un renglón pendiente con «¿Es alguno de estos?» › **Usar**
+
+**Esperado:** los mismos productos que sugería la pantalla de la factura; abre el diálogo con ese producto ya elegido.
+Uno marcado «No cargar» no muestra sugerencias.
+
+> Chromium, 2026-12-26 (central local, facturas de prueba en la base): 122.1 a 122.6 ✅; en 122.5 se finalizó por la
+> misma mutación del escritorio, no desde su pantalla. Después, en Chrome
+> con facturas electrónicas reales por CDC: MARVI (18 entran, 1 afuera, dos sucursales, reparto 20/4) ✅ y 122.7 hasta la
+> pantalla de la factura (GENFI, 82 de 82), sin crear la compra. 122.8 ✅ (MARVI). Sin probar: el escaneo del QR, una foto real y el teléfono.
+
+---
+
+## Bloque 123 — El logo y el nombre siguen al servidor elegido *(issue #115)*
+
+Con el servidor de la bodega elegido a mano en `farmacia.app` o `beta.app`, la app se instalaba con el logo de la
+farmacia: antes del login la marca salía de la dirección web o del último ingreso, no del servidor. Ahora cambia en el
+momento. Solo PWA, sin dependencia del central.
+
+### 123.1 · Instalar con el servidor cambiado *(el que importa)*
+1. Desinstalar la app y borrar los datos del sitio › abrir `beta.app.frcsuite.com`, sin entrar
+2. **Configuración del servidor** › `https://bodega-api.frcsuite.com` › instalar la app
+
+**Esperado:** al cambiar el servidor, el login y la pestaña pasan a **«Bodega Franco»** sin recargar. La app se instala
+con el ícono **rojo de la bodega**.
+
+### 123.2 · De vuelta a la farmacia
+1. **Configuración del servidor** › `https://farmacia-api.frcsuite.com` › recargar
+
+**Esperado:** «Farmacia Franco» en el momento, y también después de recargar.
+
+### 123.3 · Un servidor por IP
+1. **Configuración del servidor** › una IP de la red local
+
+**Esperado:** quedan el nombre y el logo que estaban. Al entrar, toma los de esa empresa.
+
+### 123.4 · Cada puerta, sin tocar el servidor
+1. Con los datos del sitio borrados, abrir `bodega.app` y `farmacia.app`
+
+**Esperado:** «Bodega Franco» y «Farmacia Franco», cada una con su logo.
+
+> ⚠️ Una app ya instalada con el logo equivocado probablemente haya que desinstalarla y volver a instalarla.
+
+---
+
+## Bloque 124 — El ícono de las notificaciones, según la empresa *(issue #115; necesita el central con `fix/push-icono-segun-empresa`)*
+
+Las notificaciones de la farmacia llegaban con el ícono y la silueta de la bodega. Ahora el central manda los de su
+empresa. **Se publica primero la PWA**: contra una PWA sin el archivo nuevo, Android muestra el ícono genérico.
+
+### 124.1 · Farmacia *(el que importa)*
+1. En un Android, con la app de `farmacia.app` y los avisos activados, mandarse una notificación › bajar la persiana
+
+**Esperado:** el logo de **Farmacia Franco** en el aviso y, en la barra de estado, un **círculo con una cruz**.
+
+### 124.2 · Bodega, como siempre
+1. Lo mismo con la app de `bodega.app`
+
+**Esperado:** el logo rojo de la bodega y la **botella** en la barra de estado.
+
+### 124.3 · El celular que mostraba un cuadrado blanco
+1. Repetir 124.1 o 124.2 en ese equipo › anotar modelo, versión de Android y de Chrome
+
+**Esperado:** la silueta. Si sigue el cuadrado, el equipo ignora el badge: **este cambio no lo corrige**.
 
 ---
 
@@ -9846,7 +9982,11 @@ el precio en su moneda.
 | 118 · Inventario: los pesables con los gramos | 3 | | | |
 | 119 · El nombre de la empresa en el login | 3 | | | |
 | 120 · Kiosco: un precio en dólares cargado con la sesión abierta | 6 | 6 | | |
-| **Total** | **961** | | | |
+| 121 · La app alpha se distingue de la de beta | 3 | 2 | | |
+| 122 · Compras: cargar solo los productos reconocidos | 8 | 7 | | |
+| 123 · El logo y el nombre siguen al servidor elegido | 4 | | | |
+| 124 · El ícono de las notificaciones, según la empresa | 3 | | | |
+| **Total** | **979** | | | |
 
 > El total se recalcula **sumando la columna «Casos»**, no arrastrando el
 > número anterior. Al 2026-09-04 la tabla venía diciendo **494** cuando las

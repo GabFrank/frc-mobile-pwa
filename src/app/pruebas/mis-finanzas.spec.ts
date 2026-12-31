@@ -157,102 +157,15 @@ describe('Mis finanzas · convenios', () => {
     expect(texto(f)).not.toContain('No se pudieron cargar');
   });
 
-  describe('crédito en otras empresas (solo red, pwa #197)', () => {
-    const otra = {
-      empresa: 'Bodega',
-      resumen: { limite: 1_000_000, utilizado: 250_000, disponible: 750_000, porcentaje: 25 },
-    };
+  it('el detalle propio ya no muestra la red (pwa #202): eso va en su propia página', () => {
+    servicio.creditosRed.mockReturnValue(
+      of([{ empresa: 'DON FRANCO', resumen: { limite: 1, utilizado: 0, disponible: 1, porcentaje: 0 } }]),
+    );
+    const f = TestBed.createComponent(MisFinanzasPage);
+    f.detectChanges();
 
-    it('sin empresas en la red no muestra la sección', () => {
-      const f = TestBed.createComponent(MisFinanzasPage);
-      f.detectChanges();
-
-      expect(texto(f)).not.toContain('Crédito en');
-      expect(texto(f)).not.toContain('otra empresa');
-    });
-
-    it('muestra límite, utilizado y disponible de la empresa de la red', () => {
-      servicio.creditosRed.mockReturnValue(of([otra]));
-      const f = TestBed.createComponent(MisFinanzasPage);
-      f.detectChanges();
-
-      expect(texto(f)).toContain('Crédito en Bodega');
-      expect(texto(f)).toContain('250.000');
-      expect(texto(f)).toContain('750.000');
-    });
-
-    it('una sola sección por empresa y sin la conexión vieja (pwa #197)', () => {
-      servicio.creditosRed.mockReturnValue(
-        of([
-          otra,
-          { empresa: 'DON FRANCO', resumen: { limite: 1_000_000, utilizado: 358_698, disponible: 641_302, porcentaje: 35.9 } },
-        ]),
-      );
-      servicio.conveniosPagina.mockReturnValue(of(pagina([convenio()])));
-      const f = TestBed.createComponent(MisFinanzasPage);
-      f.detectChanges();
-
-      expect(texto(f).match(/Crédito en Bodega/g)).toHaveLength(1);
-      expect(texto(f)).toContain('Crédito en DON FRANCO');
-      expect(texto(f)).toContain('641.302');
-      expect(texto(f)).toContain('Venta 900');
-      expect(texto(f)).not.toContain('No se pudo consultar el crédito de la otra empresa');
-    });
-
-    it('lista las compras abiertas de cada empresa de la red, con aviso si se cortó', () => {
-      servicio.creditosRed.mockReturnValue(
-        of([{ empresa: 'DON FRANCO', resumen: { limite: 1_000_000, utilizado: 358_698, disponible: 641_302, porcentaje: 35.9 } }]),
-      );
-      servicio.comprasRed.mockReturnValue(
-        of({
-          'DON FRANCO': {
-            total: 120,
-            compras: [
-              { id: 1, fecha: '2026-12-19T12:00:00-03:00', numeroComprobante: '13620', monto: 68_572, montoOriginal: 68_572, estado: 'VIGENTE' },
-              { id: 2, fecha: '2026-12-20T12:00:00-03:00', numeroComprobante: '13621', monto: 50_000, montoOriginal: 70_000, estado: 'EN_RECLAMO' },
-            ],
-          },
-        }),
-      );
-      const f = TestBed.createComponent(MisFinanzasPage);
-      f.detectChanges();
-
-      expect(texto(f)).toContain('Comprobante 13620');
-      expect(texto(f)).toContain('68.572');
-      expect(texto(f)).toContain('En reclamo');
-      expect(texto(f)).toContain('Se muestran las 2 más recientes de 120');
-      expect(texto(f)).not.toContain('Ver detalle');
-    });
-
-    it('sin compras allá avisa, y con detalle muestra «Ver detalle»', () => {
-      servicio.creditosRed.mockReturnValue(
-        of([
-          { empresa: 'DON FRANCO', resumen: { limite: 300_000, utilizado: 0, disponible: 300_000, porcentaje: 0 } },
-          { empresa: 'OTRA', resumen: { limite: 300_000, utilizado: 1, disponible: 299_999, porcentaje: 0 } },
-        ]),
-      );
-      servicio.comprasRed.mockReturnValue(
-        of({
-          'DON FRANCO': { total: 0, compras: [] },
-          OTRA: { total: 1, compras: [{ id: 9, numeroComprobante: '1', monto: 1, estado: 'VIGENTE', detalle: '{"items":[]}' }] },
-        }),
-      );
-      const f = TestBed.createComponent(MisFinanzasPage);
-      f.detectChanges();
-
-      expect(texto(f)).toContain('Sin compras abiertas en DON FRANCO.');
-      expect(texto(f)).toContain('Ver detalle');
-    });
-
-    it('se muestra aunque acá no sea cliente', () => {
-      servicio.clientePorPersona.mockReturnValue(of(undefined));
-      servicio.creditosRed.mockReturnValue(of([otra]));
-      const f = TestBed.createComponent(MisFinanzasPage);
-      f.detectChanges();
-
-      expect(texto(f)).toContain('No tenés convenio');
-      expect(texto(f)).toContain('Crédito en Bodega');
-    });
+    expect(texto(f)).not.toContain('Crédito en');
+    expect(servicio.creditosRed).not.toHaveBeenCalled();
   });
 
   it('cambiar de filtro vuelve a la primera página', () => {

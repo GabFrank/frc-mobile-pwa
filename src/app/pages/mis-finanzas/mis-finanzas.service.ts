@@ -191,6 +191,14 @@ export class MisFinanzasService {
    * lista vacía: así no arrastra a la tarjeta propia, que se pide por separado.
    */
   creditosRed(): Observable<CreditoOtraEmpresa[]> {
+    return this.creditosRedEstado().pipe(map((r) => r.lista));
+  }
+
+  /**
+   * Lo mismo que {@link creditosRed}, pero dice si la consulta falló (pwa #202): el índice de Mis finanzas no
+   * puede confundir «no tenés crédito en otra empresa» con «no se pudo averiguar». Tampoco emite error.
+   */
+  creditosRedEstado(): Observable<{ lista: CreditoOtraEmpresa[]; fallo: boolean }> {
     return this.datos
       .consultar<ConvenioRemoto[] | null>(this.redGQL, undefined, {
         mostrarCarga: false,
@@ -203,7 +211,8 @@ export class MisFinanzasService {
             resumen: resumenDeTotales(c.limite ?? 0, c.utilizado ?? 0),
           })),
         ),
-        catchError(() => of([])),
+        map((lista) => ({ lista, fallo: false })),
+        catchError(() => of({ lista: [] as CreditoOtraEmpresa[], fallo: true })),
       );
   }
 

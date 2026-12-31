@@ -1,23 +1,12 @@
 import { Injectable } from '@angular/core';
 import { Query } from 'src/app/core/graphql/gql-base';
-import { convenioOtraEmpresaQuery, convenioRedMisComprasQuery, convenioRedMisCreditosQuery } from './graphql-query';
+import { convenioRedMisComprasQuery, convenioRedMisCreditosQuery } from './graphql-query';
 
-/** Lo que devuelve el central: `null` si no hay convenio allá o no está configurado. */
+/** Crédito en una empresa de la red, como lo devuelve el central. */
 export interface ConvenioRemoto {
   empresa?: string;
   limite?: number;
   utilizado?: number;
-}
-
-export interface Response {
-  data?: ConvenioRemoto | null;
-}
-
-@Injectable({
-  providedIn: 'root',
-})
-export class ConvenioOtraEmpresaGQL extends Query<Response> {
-  document = convenioOtraEmpresaQuery;
 }
 
 export interface ResponseRed {

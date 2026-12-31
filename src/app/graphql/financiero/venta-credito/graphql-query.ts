@@ -220,13 +220,3 @@ export const convenioRedMisComprasQuery = gql`
     }
   }
 `;
-
-export const convenioOtraEmpresaQuery = gql`
-  query {
-    data: convenioOtraEmpresa {
-      empresa
-      limite
-      utilizado
-    }
-  }
-`;

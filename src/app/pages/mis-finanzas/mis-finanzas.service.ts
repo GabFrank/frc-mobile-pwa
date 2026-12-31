@@ -8,7 +8,6 @@ import type { PageInfo } from 'src/app/domains/page-info.model';
 import { EstadoVentaCredito, VentaCredito } from 'src/app/domains/venta-credito/venta-credito.model';
 import { Venta } from 'src/app/domains/venta/venta.model';
 import {
-  ConvenioOtraEmpresaGQL,
   ConvenioRedCompra,
   ConvenioRedCompras,
   ConvenioRedMisComprasGQL,
@@ -107,7 +106,6 @@ export class MisFinanzasService {
   private readonly todosGQL = inject(VentaCreditoPorClienteGQL);
   private readonly ventaGQL = inject(VentaPorIdGQL);
   private readonly qrAuthGQL = inject(VentaCreditoQrAuthGQL);
-  private readonly otraEmpresaGQL = inject(ConvenioOtraEmpresaGQL);
   private readonly redGQL = inject(ConvenioRedMisCreditosGQL);
   private readonly redComprasGQL = inject(ConvenioRedMisComprasGQL);
 
@@ -186,39 +184,21 @@ export class MisFinanzasService {
   }
 
   /**
-   * Crédito de la persona en sesión en la otra empresa, que el central consulta
-   * por CI.
+   * Crédito de la persona en sesión en cada empresa de la red de convenios (pwa #191). Es la única fuente del
+   * crédito en otra empresa: la conexión vieja (`convenioOtraEmpresa`) se dejó de usar (pwa #197).
    *
-   * Emite `null` si allá no tiene convenio o la integración no está configurada:
-   * no hay nada que mostrar. Si no se pudo preguntar, emite error, que es otra
-   * cosa. Sin toast ni carga global: es un bloque secundario de la pantalla.
+   * ⚠️ **Nunca emite error.** Cualquier fallo (un central que todavía no tiene la query, la base, la red) da una
+   * lista vacía: así no arrastra a la tarjeta propia, que se pide por separado.
    */
-  creditoOtraEmpresa(): Observable<CreditoOtraEmpresa | null> {
-    return this.datos
-      .consultar<ConvenioRemoto | null>(this.otraEmpresaGQL, undefined, {
-        mostrarCarga: false,
-        notificarError: false,
-      })
-      .pipe(
-        map((c) =>
-          c
-            ? {
-                empresa: c.empresa || 'la otra empresa',
-                resumen: resumenDeTotales(c.limite ?? 0, c.utilizado ?? 0),
-              }
-            : null,
-        ),
-      );
+  creditosRed(): Observable<CreditoOtraEmpresa[]> {
+    return this.creditosRedEstado().pipe(map((r) => r.lista));
   }
 
   /**
-   * Crédito de la persona en sesión en cada empresa de la red de convenios (pwa #191), aparte de la tarjeta
-   * vieja de {@link creditoOtraEmpresa}: el central ya omite la empresa que esa muestra.
-   *
-   * ⚠️ **Nunca emite error.** Cualquier fallo (un central que todavía no tiene la query, la base, la red) da una
-   * lista vacía: así no arrastra a la tarjeta vieja ni a la propia, que se piden por separado.
+   * Lo mismo que {@link creditosRed}, pero dice si la consulta falló (pwa #202): el índice de Mis finanzas no
+   * puede confundir «no tenés crédito en otra empresa» con «no se pudo averiguar». Tampoco emite error.
    */
-  creditosRed(): Observable<CreditoOtraEmpresa[]> {
+  creditosRedEstado(): Observable<{ lista: CreditoOtraEmpresa[]; fallo: boolean }> {
     return this.datos
       .consultar<ConvenioRemoto[] | null>(this.redGQL, undefined, {
         mostrarCarga: false,
@@ -231,7 +211,8 @@ export class MisFinanzasService {
             resumen: resumenDeTotales(c.limite ?? 0, c.utilizado ?? 0),
           })),
         ),
-        catchError(() => of([])),
+        map((lista) => ({ lista, fallo: false })),
+        catchError(() => of({ lista: [] as CreditoOtraEmpresa[], fallo: true })),
       );
   }
 

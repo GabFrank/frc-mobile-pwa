@@ -57,6 +57,8 @@ const SIN_FLOTANTE: readonly string[] = [
   'producto/editar/producto-nuevo.page.ts',
   // Tienen su propio escanear.
   'mis-finanzas/mis-finanzas.page.ts',
+  'mis-finanzas/mis-finanzas-indice.page.ts',
+  'mis-finanzas/mis-finanzas-red.page.ts',
   'operaciones/devolucion/devolucion-retiro.page.ts',
   'operaciones/gastos/gastos-lista.page.ts',
   'operaciones/recepcion/recepcion-detalle.page.ts',

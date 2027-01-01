@@ -71,47 +71,6 @@ export const ventaCreditoQrAuthQuery = gql`
   }
 `;
 
-export const ventaCreditoPorClienteQuery = gql`
-  query ($id: ID!, $estado: EstadoVentaCredito) {
-    data: ventaCreditoPorCliente(
-      id: $id
-      estado: $estado
-    ) {
-      id
-      sucursal {
-        id
-        nombre
-      }
-      venta {
-        id
-        usuario {
-          nickname
-          persona {
-            nombre
-          }
-        }
-        sucursalId
-      }
-      cliente {
-        id
-      }
-      tipoConfirmacion
-      cantidadCuotas
-      valorTotal
-      saldoTotal
-      plazoEnDias
-      interesPorDia
-      interesMoraDia
-      estado
-      creadoEn
-      usuario {
-        id
-        nickname
-      }
-    }
-  }
-`;
-
 export const ventaCreditoPorClientePageQuery = gql`
   query ($id: ID!, $estado: EstadoVentaCredito, $page: Int, $size: Int) {
     data: ventaCreditoPorClientePage(id: $id, estado: $estado, page: $page, size: $size) {

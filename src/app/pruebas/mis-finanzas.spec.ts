@@ -14,13 +14,13 @@ import type { Persona } from '../domains/personas/persona.model';
 import { Usuario } from '../domains/personas/usuario.model';
 import { EstadoVentaCredito, VentaCredito } from '../domains/venta-credito/venta-credito.model';
 import { MisFinanzasPage } from '../pages/mis-finanzas/mis-finanzas.page';
-import { MisFinanzasService } from '../pages/mis-finanzas/mis-finanzas.service';
+import { MisFinanzasService, resumenDeTotales } from '../pages/mis-finanzas/mis-finanzas.service';
 
 describe('Mis finanzas · convenios', () => {
   let servicio: {
     clientePorPersona: ReturnType<typeof vi.fn>;
     conveniosPagina: ReturnType<typeof vi.fn>;
-    conveniosAbiertos: ReturnType<typeof vi.fn>;
+    resumenCredito: ReturnType<typeof vi.fn>;
     venta: ReturnType<typeof vi.fn>;
     autorizarPorQr: ReturnType<typeof vi.fn>;
     creditosRed: ReturnType<typeof vi.fn>;
@@ -63,7 +63,7 @@ describe('Mis finanzas · convenios', () => {
     servicio = {
       clientePorPersona: vi.fn(() => of(cliente())),
       conveniosPagina: vi.fn(() => of(pagina([]))),
-      conveniosAbiertos: vi.fn(() => of([])),
+      resumenCredito: vi.fn(() => of(resumenDeTotales(2_000_000, 0))),
       venta: vi.fn(() => of({})),
       autorizarPorQr: vi.fn(() => of(true)),
       creditosRed: vi.fn(() => of([])),
@@ -117,38 +117,17 @@ describe('Mis finanzas · convenios', () => {
     expect(texto(f)).toContain('150.000');
   });
 
-  it('el disponible es el límite menos la suma de los convenios abiertos', () => {
-    servicio.conveniosAbiertos.mockReturnValue(
-      of([convenio({ valorTotal: 500_000 }), convenio({ id: 2, valorTotal: 300_000 })]),
-    );
+  it('muestra el resumen que da el servicio, pedido por la persona de la sesión', () => {
+    servicio.resumenCredito.mockReturnValue(of(resumenDeTotales(2_000_000, 800_000)));
     const f = TestBed.createComponent(MisFinanzasPage);
     f.detectChanges();
 
-    const pagina1 = f.componentInstance;
-    expect(pagina1.resumen()?.utilizado).toBe(800_000);
-    expect(pagina1.resumen()?.disponible).toBe(1_200_000);
+    expect(servicio.resumenCredito).toHaveBeenCalledWith(11, { notificarError: false });
+    expect(texto(f)).toContain('1.200.000');
   });
 
-  it('sin crédito propio usa el límite del grupo de convenio (#735)', () => {
-    servicio.clientePorPersona.mockReturnValue(of(cliente({ credito: null as any, limiteCreditoEfectivo: 500_000 })));
-    servicio.conveniosAbiertos.mockReturnValue(of([convenio({ valorTotal: 100_000 })]));
-    const f = TestBed.createComponent(MisFinanzasPage);
-    f.detectChanges();
-
-    expect(f.componentInstance.resumen()?.limite).toBe(500_000);
-    expect(f.componentInstance.resumen()?.disponible).toBe(400_000);
-  });
-
-  it('crédito 0 sigue bloqueado aunque el grupo tenga límite: el central ya lo resolvió (#735)', () => {
-    servicio.clientePorPersona.mockReturnValue(of(cliente({ credito: 0, limiteCreditoEfectivo: 0 })));
-    const f = TestBed.createComponent(MisFinanzasPage);
-    f.detectChanges();
-
-    expect(f.componentInstance.resumen()?.limite).toBe(0);
-  });
-
-  it('si falla el total utilizado, la lista igual se muestra', () => {
-    servicio.conveniosAbiertos.mockReturnValue(throwError(() => new Error('caído')));
+  it('si falla el saldo, la lista igual se muestra', () => {
+    servicio.resumenCredito.mockReturnValue(throwError(() => new Error('caído')));
     servicio.conveniosPagina.mockReturnValue(of(pagina([convenio()])));
     const f = TestBed.createComponent(MisFinanzasPage);
     f.detectChanges();

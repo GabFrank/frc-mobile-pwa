@@ -78,6 +78,21 @@ export const clienteSearchByPersonaId = gql`
   }
 `;
 
+/**
+ * Solo el crédito del cliente. Va aparte de `clienteSearchByPersonaId` para que un fallo al calcular `saldo`
+ * no se lleve también la lista de compras.
+ */
+export const clienteCreditoPorPersonaId = gql`
+  query ($id: ID) {
+    data: clientePorPersonaId(id: $id) {
+      id
+      credito
+      limiteCreditoEfectivo
+      saldo
+    }
+  }
+`;
+
 export const clientePorPersonaIdFromServer = gql`
   query ($id: ID) {
     data: clientePorPersonaIdFromServer(id: $id) {

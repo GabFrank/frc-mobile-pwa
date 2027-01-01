@@ -130,10 +130,13 @@ servicio (`FiltrosVencidos`, `FiltrosPreGasto`), no como parámetros sueltos.
 ### Cuándo el servicio hace más que transportar
 
 Cuando encadenar dos consultas es la única forma de responder una pregunta, y
-esa pregunta la hacen dos pantallas. `MisFinanzasService.resumenCredito()`
-encadena cliente → convenios porque el `id` de la segunda sale de la primera:
-dejar esa dependencia en cada pantalla la hace escribirse dos veces y
-desincronizarse a la tercera.
+esa pregunta la hacen dos pantallas: dejar esa dependencia en cada pantalla la
+hace escribirse dos veces y desincronizarse a la tercera.
+
+⚠️ **Si el central ya emite el resultado, se pide ese.** `resumenCredito()`
+sumaba las compras abiertas del cliente, y el 01/01/2027 mostró sin crédito a
+funcionarios que en la caja ya podían comprar. Ahora lee `Cliente.saldo`, el
+mismo número que valida la caja.
 
 ---
 
@@ -300,7 +303,7 @@ Lo mismo con `Number(null)` → `0` y `Number(' ')` → `0`.
   La moneda de un módulo se pide con `MonedaModuloService.monedaDe(modulo,
   sucursalId?)`, que contra un central viejo cae a la de la empresa.
 - **Restar dos totales que el backend ya emitió** para poder mostrarlos
-  juntos. `resumirCredito()` hace `limite − utilizado`, y eso no es calcular
+  juntos. `resumenDeTotales()` hace `limite − utilizado`, y eso no es calcular
   dinero: es presentar dos números que ya existen.
 
 Lo que **no** se hace: convertir monedas multiplicando por un tipo de cambio,

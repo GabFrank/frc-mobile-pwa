@@ -226,7 +226,7 @@ export class MisFinanzasPage {
    * error por no poder pintar una línea del resumen.
    */
   private cargarResumen(personaId: number): void {
-    this.finanzas.resumenCredito(personaId, { notificarError: false }).subscribe({
+    this.finanzas.resumenCredito(personaId).subscribe({
       next: (resumen) => this.resumen.set(resumen),
       // Sin resumen se oculta el bloque entero. Mostrarlo en cero diría que
       // no debe nada, que es una afirmación y no un «no pude averiguarlo».

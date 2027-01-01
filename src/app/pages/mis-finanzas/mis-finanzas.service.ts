@@ -64,7 +64,7 @@ export function resumenDeCliente(cliente: Cliente): ResumenCredito {
   return resumenDeTotales(limite, limite - cliente.saldo);
 }
 
-/** El resumen a partir del tope y lo utilizado, los dos emitidos por el backend. */
+/** El resumen a partir del tope y lo utilizado. */
 export function resumenDeTotales(limite: number, utilizado: number): ResumenCredito {
   // Sin límite no hay porcentaje que mostrar: dividir por cero daría
   // Infinity y la barra saldría llena, que es justo lo contrario de lo que

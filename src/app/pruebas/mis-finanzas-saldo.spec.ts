@@ -60,8 +60,11 @@ describe('Mis finanzas · el saldo es el de la caja', () => {
     await expect(resumen({ id: 7, limiteCreditoEfectivo: 300_000 })).rejects.toThrow('saldo');
   });
 
-  it('la consulta pide el saldo', async () => {
+  it('la consulta pide el saldo y el límite que rige', async () => {
     await resumen({ id: 7, limiteCreditoEfectivo: 1, saldo: 1 });
-    expect(print(porId.mock.calls[0][0].document)).toContain('saldo');
+    const query = print(porId.mock.calls[0][0].document);
+    expect(query).toContain('data: clientePorPersonaId');
+    expect(query).toContain('saldo');
+    expect(query).toContain('limiteCreditoEfectivo');
   });
 });

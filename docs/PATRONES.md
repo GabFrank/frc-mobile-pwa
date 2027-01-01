@@ -303,7 +303,7 @@ Lo mismo con `Number(null)` → `0` y `Number(' ')` → `0`.
   La moneda de un módulo se pide con `MonedaModuloService.monedaDe(modulo,
   sucursalId?)`, que contra un central viejo cae a la de la empresa.
 - **Restar dos totales que el backend ya emitió** para poder mostrarlos
-  juntos. `resumenDeTotales()` hace `limite − utilizado`, y eso no es calcular
+  juntos. `resumenDeCliente()` hace `limite − saldo`, y eso no es calcular
   dinero: es presentar dos números que ya existen.
 
 Lo que **no** se hace: convertir monedas multiplicando por un tipo de cambio,

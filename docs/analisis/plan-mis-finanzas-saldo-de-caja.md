@@ -28,7 +28,7 @@ Ninguno. `Cliente.saldo`: lo calcula `ClienteResolver` del central; lo lee `MisF
 ## Tests
 - `mis-finanzas.spec.ts`: con una compra abierta ya descontada, el disponible es el `saldo`; límite de grupo; crédito 0;
   si falla el saldo no hay resumen y la lista se ve igual.
-- Servicio real con Apollo de prueba: `resumenCredito` usa `saldo` y la query lo pide.
+- Servicio real con `DatosService` doblado: `resumenCredito` usa `saldo` y la query lo pide.
 - Revertir el cambio y ver que fallan.
 
 ## Prueba por pantalla

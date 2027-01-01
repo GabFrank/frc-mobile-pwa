@@ -122,7 +122,7 @@ describe('Mis finanzas · convenios', () => {
     const f = TestBed.createComponent(MisFinanzasPage);
     f.detectChanges();
 
-    expect(servicio.resumenCredito).toHaveBeenCalledWith(11, { notificarError: false });
+    expect(servicio.resumenCredito).toHaveBeenCalledWith(11);
     expect(texto(f)).toContain('1.200.000');
   });
 

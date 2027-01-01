@@ -26,8 +26,6 @@ import { PaginacionComponent } from 'src/app/shared/paginacion/paginacion.compon
 import {
   MisFinanzasService,
   ResumenCredito,
-  limiteDeCliente,
-  resumirCredito,
 } from './mis-finanzas.service';
 import { nombreEmpresaPropia } from './mis-finanzas-indice.page';
 import { VentaDetalleData, VentaDetalleDialogComponent } from './venta-detalle-dialog.component';
@@ -210,7 +208,7 @@ export class MisFinanzasPage {
           this.cargando.set(false);
           return;
         }
-        this.cargarResumen(cliente.id, limiteDeCliente(cliente));
+        this.cargarResumen(personaId);
         this.cargarPagina(0);
       },
       error: (err: Error) => {
@@ -223,15 +221,13 @@ export class MisFinanzasPage {
   /**
    * El resumen no bloquea la lista.
    *
-   * Son dos consultas independientes: si la suma falla, la lista de
+   * Son dos consultas independientes: si el saldo falla, la lista de
    * convenios igual se muestra. Al revés sería peor — dejar la pantalla en
    * error por no poder pintar una línea del resumen.
    */
-  private cargarResumen(clienteId: number, limite: number): void {
-    this.finanzas.conveniosAbiertos(clienteId).subscribe({
-      next: (abiertos) => {
-        this.resumen.set(resumirCredito(limite, abiertos));
-      },
+  private cargarResumen(personaId: number): void {
+    this.finanzas.resumenCredito(personaId).subscribe({
+      next: (resumen) => this.resumen.set(resumen),
       // Sin resumen se oculta el bloque entero. Mostrarlo en cero diría que
       // no debe nada, que es una afirmación y no un «no pude averiguarlo».
       error: () => this.resumen.set(null),

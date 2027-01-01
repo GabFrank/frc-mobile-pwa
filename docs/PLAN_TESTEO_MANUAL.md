@@ -800,8 +800,19 @@ punto rojo en **Solicitudes**.
 1. Inicio → **Mis finanzas**
 
 **Esperado:** Límite, Utilizado y Disponible. `Disponible = Límite −
-Utilizado`, y si es negativo sale en rojo. **Utilizado** es la suma de los
-convenios **abiertos**, no de la página que se está viendo.
+Utilizado`, y si es negativo sale en rojo. El **Disponible** es el mismo saldo
+que ve la caja. Una compra ya descontada en una liquidación **aprobada** no
+cuenta como utilizada, aunque en la lista siga **Abierto** hasta que se pague.
+
+### 9.1.1 · El crédito vuelve al aprobar la liquidación *(el que importa)*
+1. Con un funcionario con compras a crédito, anotar el disponible en Inicio, en
+   la tarjeta de Mis finanzas y en su detalle
+2. En el desktop, aprobar su liquidación del mes y recargar la app
+3. Volver la liquidación a borrador y recargar
+
+**Esperado:** en 2 el disponible sube en los tres lugares lo que se descontó,
+igual que el saldo que ve la caja. En 3 vuelve al valor de 1. Las compras
+siguen **Abierto** todo el tiempo.
 
 ### 9.2 · Páginas numeradas
 1. Con más de 10 convenios abiertos, ir al pie de la lista
@@ -9870,7 +9881,7 @@ empresa. **Se publica primero la PWA**: contra una PWA sin el archivo nuevo, And
 | 6 · Accesibilidad | 5 | | | |
 | 7 · Abrir y cerrar caja | 9 | | | |
 | 8 · Mi trabajo | 15 | | | |
-| 9 · Mis finanzas | 7 | | | |
+| 9 · Mis finanzas | 8 | | | |
 | 10 · Escáner, vía ZXing (Safari en Mac) | 6 | 6 | | |
 | 11 · iOS real *(necesita dispositivo)* | 7 | | | |
 | 12 · Buscar producto | 9 | | | |
@@ -9986,7 +9997,7 @@ empresa. **Se publica primero la PWA**: contra una PWA sin el archivo nuevo, And
 | 122 · Compras: cargar solo los productos reconocidos | 8 | 7 | | |
 | 123 · El logo y el nombre siguen al servidor elegido | 4 | | | |
 | 124 · El ícono de las notificaciones, según la empresa | 3 | | | |
-| **Total** | **979** | | | |
+| **Total** | **980** | | | |
 
 > El total se recalcula **sumando la columna «Casos»**, no arrastrando el
 > número anterior. Al 2026-09-04 la tabla venía diciendo **494** cuando las

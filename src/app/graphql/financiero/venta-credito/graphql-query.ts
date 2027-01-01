@@ -71,47 +71,6 @@ export const ventaCreditoQrAuthQuery = gql`
   }
 `;
 
-export const ventaCreditoPorClienteQuery = gql`
-  query ($id: ID!, $estado: EstadoVentaCredito) {
-    data: ventaCreditoPorCliente(
-      id: $id
-      estado: $estado
-    ) {
-      id
-      sucursal {
-        id
-        nombre
-      }
-      venta {
-        id
-        usuario {
-          nickname
-          persona {
-            nombre
-          }
-        }
-        sucursalId
-      }
-      cliente {
-        id
-      }
-      tipoConfirmacion
-      cantidadCuotas
-      valorTotal
-      saldoTotal
-      plazoEnDias
-      interesPorDia
-      interesMoraDia
-      estado
-      creadoEn
-      usuario {
-        id
-        nickname
-      }
-    }
-  }
-`;
-
 export const ventaCreditoPorClientePageQuery = gql`
   query ($id: ID!, $estado: EstadoVentaCredito, $page: Int, $size: Int) {
     data: ventaCreditoPorClientePage(id: $id, estado: $estado, page: $page, size: $size) {
@@ -186,12 +145,37 @@ export const countByClienteAndEstado = gql`
  * Crédito por convenio de la persona en sesión en el central de la otra empresa
  * (bodega ↔ farmacia). Sin variables a propósito: el central toma el CI de la sesión.
  */
-export const convenioOtraEmpresaQuery = gql`
+/**
+ * Crédito de la persona en sesión en cada empresa de la red de convenios (pwa #191). Lo arma su propio central
+ * con el límite que asignó y lo pendiente de descontar; sin variables: el funcionario sale de la sesión.
+ */
+export const convenioRedMisCreditosQuery = gql`
   query {
-    data: convenioOtraEmpresa {
+    data: convenioRedMisCreditos {
       empresa
       limite
       utilizado
+    }
+  }
+`;
+
+/** Compras abiertas en cada empresa de la red; query aparte para que un fallo no tape la tarjeta. */
+export const convenioRedMisComprasQuery = gql`
+  query {
+    data: convenioRedMisCompras {
+      empresa
+      total
+      compras {
+        id
+        fecha
+        numeroComprobante
+        monto
+        montoOriginal
+        estado
+        periodo
+        fueraTermino
+        detalle
+      }
     }
   }
 `;

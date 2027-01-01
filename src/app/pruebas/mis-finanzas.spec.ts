@@ -14,16 +14,17 @@ import type { Persona } from '../domains/personas/persona.model';
 import { Usuario } from '../domains/personas/usuario.model';
 import { EstadoVentaCredito, VentaCredito } from '../domains/venta-credito/venta-credito.model';
 import { MisFinanzasPage } from '../pages/mis-finanzas/mis-finanzas.page';
-import { MisFinanzasService } from '../pages/mis-finanzas/mis-finanzas.service';
+import { MisFinanzasService, resumenDeTotales } from '../pages/mis-finanzas/mis-finanzas.service';
 
 describe('Mis finanzas · convenios', () => {
   let servicio: {
     clientePorPersona: ReturnType<typeof vi.fn>;
     conveniosPagina: ReturnType<typeof vi.fn>;
-    conveniosAbiertos: ReturnType<typeof vi.fn>;
+    resumenCredito: ReturnType<typeof vi.fn>;
     venta: ReturnType<typeof vi.fn>;
     autorizarPorQr: ReturnType<typeof vi.fn>;
-    creditoOtraEmpresa: ReturnType<typeof vi.fn>;
+    creditosRed: ReturnType<typeof vi.fn>;
+    comprasRed: ReturnType<typeof vi.fn>;
   };
   let escaner: { escanear: ReturnType<typeof vi.fn>; disponible: boolean };
   let notificacion: {
@@ -62,10 +63,11 @@ describe('Mis finanzas · convenios', () => {
     servicio = {
       clientePorPersona: vi.fn(() => of(cliente())),
       conveniosPagina: vi.fn(() => of(pagina([]))),
-      conveniosAbiertos: vi.fn(() => of([])),
+      resumenCredito: vi.fn(() => of(resumenDeTotales(2_000_000, 0))),
       venta: vi.fn(() => of({})),
       autorizarPorQr: vi.fn(() => of(true)),
-      creditoOtraEmpresa: vi.fn(() => of(null)),
+      creditosRed: vi.fn(() => of([])),
+      comprasRed: vi.fn(() => of({})),
     };
     escaner = { escanear: vi.fn(async () => undefined), disponible: true };
     notificacion = { ok: vi.fn(), warn: vi.fn(), danger: vi.fn() };
@@ -115,38 +117,17 @@ describe('Mis finanzas · convenios', () => {
     expect(texto(f)).toContain('150.000');
   });
 
-  it('el disponible es el límite menos la suma de los convenios abiertos', () => {
-    servicio.conveniosAbiertos.mockReturnValue(
-      of([convenio({ valorTotal: 500_000 }), convenio({ id: 2, valorTotal: 300_000 })]),
-    );
+  it('muestra el resumen que da el servicio, pedido por la persona de la sesión', () => {
+    servicio.resumenCredito.mockReturnValue(of(resumenDeTotales(2_000_000, 800_000)));
     const f = TestBed.createComponent(MisFinanzasPage);
     f.detectChanges();
 
-    const pagina1 = f.componentInstance;
-    expect(pagina1.resumen()?.utilizado).toBe(800_000);
-    expect(pagina1.resumen()?.disponible).toBe(1_200_000);
+    expect(servicio.resumenCredito).toHaveBeenCalledWith(11);
+    expect(texto(f)).toContain('1.200.000');
   });
 
-  it('sin crédito propio usa el límite del grupo de convenio (#735)', () => {
-    servicio.clientePorPersona.mockReturnValue(of(cliente({ credito: null as any, limiteCreditoEfectivo: 500_000 })));
-    servicio.conveniosAbiertos.mockReturnValue(of([convenio({ valorTotal: 100_000 })]));
-    const f = TestBed.createComponent(MisFinanzasPage);
-    f.detectChanges();
-
-    expect(f.componentInstance.resumen()?.limite).toBe(500_000);
-    expect(f.componentInstance.resumen()?.disponible).toBe(400_000);
-  });
-
-  it('crédito 0 sigue bloqueado aunque el grupo tenga límite: el central ya lo resolvió (#735)', () => {
-    servicio.clientePorPersona.mockReturnValue(of(cliente({ credito: 0, limiteCreditoEfectivo: 0 })));
-    const f = TestBed.createComponent(MisFinanzasPage);
-    f.detectChanges();
-
-    expect(f.componentInstance.resumen()?.limite).toBe(0);
-  });
-
-  it('si falla el total utilizado, la lista igual se muestra', () => {
-    servicio.conveniosAbiertos.mockReturnValue(throwError(() => new Error('caído')));
+  it('si falla el saldo, la lista igual se muestra', () => {
+    servicio.resumenCredito.mockReturnValue(throwError(() => new Error('caído')));
     servicio.conveniosPagina.mockReturnValue(of(pagina([convenio()])));
     const f = TestBed.createComponent(MisFinanzasPage);
     f.detectChanges();
@@ -155,62 +136,15 @@ describe('Mis finanzas · convenios', () => {
     expect(texto(f)).not.toContain('No se pudieron cargar');
   });
 
-  describe('crédito en la otra empresa', () => {
-    const otra = {
-      empresa: 'Bodega',
-      resumen: { limite: 1_000_000, utilizado: 250_000, disponible: 750_000, porcentaje: 25 },
-    };
+  it('el detalle propio ya no muestra la red (pwa #202): eso va en su propia página', () => {
+    servicio.creditosRed.mockReturnValue(
+      of([{ empresa: 'DON FRANCO', resumen: { limite: 1, utilizado: 0, disponible: 1, porcentaje: 0 } }]),
+    );
+    const f = TestBed.createComponent(MisFinanzasPage);
+    f.detectChanges();
 
-    it('sin convenio allá no muestra la sección', () => {
-      const f = TestBed.createComponent(MisFinanzasPage);
-      f.detectChanges();
-
-      expect(texto(f)).not.toContain('Crédito en');
-      expect(texto(f)).not.toContain('otra empresa');
-    });
-
-    it('muestra límite, utilizado y disponible de la otra empresa', () => {
-      servicio.creditoOtraEmpresa.mockReturnValue(of(otra));
-      const f = TestBed.createComponent(MisFinanzasPage);
-      f.detectChanges();
-
-      expect(texto(f)).toContain('Crédito en Bodega');
-      expect(texto(f)).toContain('250.000');
-      expect(texto(f)).toContain('750.000');
-    });
-
-    it('si no se pudo consultar lo dice, y lo propio carga igual', () => {
-      servicio.creditoOtraEmpresa.mockReturnValue(throwError(() => new Error('caído')));
-      servicio.conveniosPagina.mockReturnValue(of(pagina([convenio()])));
-      const f = TestBed.createComponent(MisFinanzasPage);
-      f.detectChanges();
-
-      expect(texto(f)).toContain('No se pudo consultar el crédito de la otra empresa');
-      expect(texto(f)).toContain('Venta 900');
-    });
-
-    it('reintentar vuelve a preguntar', () => {
-      servicio.creditoOtraEmpresa.mockReturnValueOnce(throwError(() => new Error('caído')));
-      servicio.creditoOtraEmpresa.mockReturnValueOnce(of(otra));
-      const f = TestBed.createComponent(MisFinanzasPage);
-      f.detectChanges();
-
-      f.componentInstance.cargarOtraEmpresa();
-      f.detectChanges();
-
-      expect(texto(f)).toContain('Crédito en Bodega');
-      expect(texto(f)).not.toContain('No se pudo consultar el crédito de la otra empresa');
-    });
-
-    it('se muestra aunque acá no sea cliente', () => {
-      servicio.clientePorPersona.mockReturnValue(of(undefined));
-      servicio.creditoOtraEmpresa.mockReturnValue(of(otra));
-      const f = TestBed.createComponent(MisFinanzasPage);
-      f.detectChanges();
-
-      expect(texto(f)).toContain('No tenés convenio');
-      expect(texto(f)).toContain('Crédito en Bodega');
-    });
+    expect(texto(f)).not.toContain('Crédito en');
+    expect(servicio.creditosRed).not.toHaveBeenCalled();
   });
 
   it('cambiar de filtro vuelve a la primera página', () => {

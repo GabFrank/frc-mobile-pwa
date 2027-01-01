@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { Observable, of } from 'rxjs';
-import { map, switchMap } from 'rxjs/operators';
+import { catchError, map } from 'rxjs/operators';
 
 import { DatosService, OpcionesOperacion } from 'src/app/core/graphql/datos.service';
 import { Cliente } from 'src/app/domains/cliente/cliente.model';
@@ -8,23 +8,33 @@ import type { PageInfo } from 'src/app/domains/page-info.model';
 import { EstadoVentaCredito, VentaCredito } from 'src/app/domains/venta-credito/venta-credito.model';
 import { Venta } from 'src/app/domains/venta/venta.model';
 import {
-  ConvenioOtraEmpresaGQL,
+  ConvenioRedCompra,
+  ConvenioRedCompras,
+  ConvenioRedMisComprasGQL,
+  ConvenioRedMisCreditosGQL,
   ConvenioRemoto,
 } from 'src/app/graphql/financiero/venta-credito/convenio-otra-empresa';
-import { VentaCreditoPorClienteGQL } from 'src/app/graphql/financiero/venta-credito/venta-credito-por-cliente-id';
 import { VentaCreditoPorClientePageGQL } from 'src/app/graphql/financiero/venta-credito/venta-credito-por-cliente-id-page';
 import { VentaCreditoQrAuthGQL } from 'src/app/graphql/financiero/venta-credito/venta-credito-qr-auth';
 import { VentaPorIdGQL } from 'src/app/graphql/operaciones/venta/graphql/ventaPorId';
+import { ClienteCreditoPorPersonaIdGQL } from 'src/app/graphql/personas/cliente/graphql/clienteCreditoPorPersonaId';
 import { ClientesSearchByPersonaIdGQL } from 'src/app/graphql/personas/cliente/graphql/clienteSearchByPersonaId';
 
 /** Convenios por página. Un mes de compras entra de sobra en la primera. */
 export const TAMANO_PAGINA_CONVENIOS = 10;
 
+/** Compras abiertas en una empresa de la red. */
+export interface ComprasRed {
+  /** Cuántas hay; si es mayor que `compras.length`, se muestran solo las más recientes. */
+  total: number;
+  compras: ConvenioRedCompra[];
+}
+
 /** Estado del crédito por convenio, listo para mostrar. */
 export interface ResumenCredito {
   /** Tope que le asignó la empresa. */
   limite: number;
-  /** Suma de los convenios abiertos. */
+  /** Lo que ocupa del tope: compras abiertas menos lo que ya se descontó o cobró. */
   utilizado: number;
   /** Lo que le queda. Puede ser negativo si se pasó del tope. */
   disponible: number;
@@ -33,18 +43,6 @@ export interface ResumenCredito {
 }
 
 /**
- * Arma el resumen a partir de los dos números que **emite el backend**: el
- * tope del cliente y sus convenios abiertos.
- *
- * Vive acá y no en cada pantalla porque lo consumen dos —el resumen de
- * Inicio y la pantalla de Mis finanzas— y tienen que coincidir: dos restas
- * escritas por separado se desincronizan en cuanto una de las dos aprende
- * algo que la otra no.
- *
- * No contradice la regla 6 del proyecto: no calcula dinero, suma totales ya
- * emitidos para poder mostrarlos juntos.
- */
-/**
  * Límite que rige para el cliente (#735): el que calcula el central (crédito propio o, sin él, el del grupo de
  * convenio principal). `credito` queda de respaldo para un central que todavía no lo expone.
  */
@@ -52,15 +50,21 @@ export function limiteDeCliente(cliente: Pick<Cliente, 'credito' | 'limiteCredit
   return cliente?.limiteCreditoEfectivo ?? cliente?.credito ?? 0;
 }
 
-export function resumirCredito(
-  limite: number,
-  abiertos: readonly VentaCredito[] | null,
-): ResumenCredito {
-  const utilizado = (abiertos ?? []).reduce((suma, c) => suma + (c.valorTotal ?? 0), 0);
-  return resumenDeTotales(limite, utilizado);
+/**
+ * Resumen del crédito propio con el `saldo` del central, el mismo número que valida la caja.
+ *
+ * ⚠️ No sumar las compras abiertas: siguen ABIERTO hasta que se paga la liquidación, pero dejan de ocupar
+ * crédito cuando se aprueba. Esa suma mostraba sin crédito a quien en la caja ya podía comprar (01/01/2027).
+ */
+export function resumenDeCliente(cliente: Cliente): ResumenCredito {
+  if (cliente.saldo == null) {
+    throw new Error('El servidor no informó el saldo del crédito.');
+  }
+  const limite = limiteDeCliente(cliente);
+  return resumenDeTotales(limite, limite - cliente.saldo);
 }
 
-/** El resumen a partir del tope y lo utilizado, los dos emitidos por el backend. */
+/** El resumen a partir del tope y lo utilizado. */
 export function resumenDeTotales(limite: number, utilizado: number): ResumenCredito {
   // Sin límite no hay porcentaje que mostrar: dividir por cero daría
   // Infinity y la barra saldría llena, que es justo lo contrario de lo que
@@ -93,10 +97,11 @@ export class MisFinanzasService {
   private readonly datos = inject(DatosService);
   private readonly clienteGQL = inject(ClientesSearchByPersonaIdGQL);
   private readonly paginaGQL = inject(VentaCreditoPorClientePageGQL);
-  private readonly todosGQL = inject(VentaCreditoPorClienteGQL);
+  private readonly creditoGQL = inject(ClienteCreditoPorPersonaIdGQL);
   private readonly ventaGQL = inject(VentaPorIdGQL);
   private readonly qrAuthGQL = inject(VentaCreditoQrAuthGQL);
-  private readonly otraEmpresaGQL = inject(ConvenioOtraEmpresaGQL);
+  private readonly redGQL = inject(ConvenioRedMisCreditosGQL);
+  private readonly redComprasGQL = inject(ConvenioRedMisComprasGQL);
 
   /**
    * Cliente del funcionario.
@@ -124,77 +129,77 @@ export class MisFinanzasService {
   }
 
   /**
-   * Todos los convenios abiertos, sin paginar, para totalizar lo utilizado.
-   *
-   * ⚠️ **No se puede sacar el total de la página.** `VentaCreditoPage` trae
-   * la cantidad de elementos pero no la suma de `valorTotal`, así que sumar
-   * lo que muestra la página daría el total de esa página y no la deuda.
-   * Se acepta traer la lista completa porque los convenios abiertos de un
-   * funcionario se saldan cada mes: son decenas, no miles. Si algún día deja
-   * de ser cierto, esto va al backend como un `sum()`.
-   */
-  conveniosAbiertos(clienteId: number): Observable<VentaCredito[]> {
-    return this.datos.consultar<VentaCredito[]>(this.todosGQL, {
-      id: clienteId,
-      estado: EstadoVentaCredito.ABIERTO,
-    });
-  }
-
-  /**
    * Resumen del crédito de la persona en sesión, en una sola llamada.
    *
    * Emite `null` cuando la persona no está registrada como cliente: no tiene
    * convenio, así que no hay resumen que mostrar. Es un caso normal —no todo
    * empleado compra por convenio— y el llamador lo trata como «sin crédito»,
    * no como error.
-   *
-   * Encadena las dos consultas en vez de exponerlas sueltas porque la
-   * segunda necesita el `id` de cliente que devuelve la primera, y esa
-   * dependencia se escribía igual en cada pantalla que la quería.
    */
   resumenCredito(
     personaId: number,
     opciones?: OpcionesOperacion,
   ): Observable<ResumenCredito | null> {
-    return this.datos.porId<Cliente>(this.clienteGQL, personaId, undefined, opciones).pipe(
-      switchMap((cliente) => {
-        if (cliente?.id == null) {
-          return of(null);
-        }
-        return this.datos
-          .consultar<VentaCredito[]>(
-            this.todosGQL,
-            { id: cliente.id, estado: EstadoVentaCredito.ABIERTO },
-            opciones,
-          )
-          .pipe(map((abiertos) => resumirCredito(limiteDeCliente(cliente), abiertos)));
-      }),
-    );
+    return this.datos
+      .porId<Cliente>(this.creditoGQL, personaId, undefined, opciones)
+      .pipe(map((cliente) => (cliente?.id == null ? null : resumenDeCliente(cliente))));
   }
 
   /**
-   * Crédito de la persona en sesión en la otra empresa, que el central consulta
-   * por CI.
+   * Crédito de la persona en sesión en cada empresa de la red de convenios (pwa #191). Es la única fuente del
+   * crédito en otra empresa: la conexión vieja (`convenioOtraEmpresa`) se dejó de usar (pwa #197).
    *
-   * Emite `null` si allá no tiene convenio o la integración no está configurada:
-   * no hay nada que mostrar. Si no se pudo preguntar, emite error, que es otra
-   * cosa. Sin toast ni carga global: es un bloque secundario de la pantalla.
+   * ⚠️ **Nunca emite error.** Cualquier fallo (un central que todavía no tiene la query, la base, la red) da una
+   * lista vacía: así no arrastra a la tarjeta propia, que se pide por separado.
    */
-  creditoOtraEmpresa(): Observable<CreditoOtraEmpresa | null> {
+  creditosRed(): Observable<CreditoOtraEmpresa[]> {
+    return this.creditosRedEstado().pipe(map((r) => r.lista));
+  }
+
+  /**
+   * Lo mismo que {@link creditosRed}, pero dice si la consulta falló (pwa #202): el índice de Mis finanzas no
+   * puede confundir «no tenés crédito en otra empresa» con «no se pudo averiguar». Tampoco emite error.
+   */
+  creditosRedEstado(): Observable<{ lista: CreditoOtraEmpresa[]; fallo: boolean }> {
     return this.datos
-      .consultar<ConvenioRemoto | null>(this.otraEmpresaGQL, undefined, {
+      .consultar<ConvenioRemoto[] | null>(this.redGQL, undefined, {
         mostrarCarga: false,
         notificarError: false,
       })
       .pipe(
-        map((c) =>
-          c
-            ? {
-                empresa: c.empresa || 'la otra empresa',
-                resumen: resumenDeTotales(c.limite ?? 0, c.utilizado ?? 0),
-              }
-            : null,
+        map((lista) =>
+          (lista ?? []).map((c) => ({
+            empresa: c.empresa || 'la otra empresa',
+            resumen: resumenDeTotales(c.limite ?? 0, c.utilizado ?? 0),
+          })),
         ),
+        map((lista) => ({ lista, fallo: false })),
+        catchError(() => of({ lista: [] as CreditoOtraEmpresa[], fallo: true })),
+      );
+  }
+
+  /**
+   * Compras abiertas en cada empresa de la red, por nombre de empresa (el mismo de {@link creditosRed}).
+   *
+   * ⚠️ **Nunca emite error**, igual que {@link creditosRed}: si falla (un central sin la query), no hay lista y
+   * la tarjeta de crédito se sigue viendo.
+   */
+  comprasRed(): Observable<Record<string, ComprasRed>> {
+    return this.datos
+      .consultar<ConvenioRedCompras[] | null>(this.redComprasGQL, undefined, {
+        mostrarCarga: false,
+        notificarError: false,
+      })
+      .pipe(
+        map((lista) => {
+          const r: Record<string, ComprasRed> = {};
+          for (const c of lista ?? []) {
+            const compras = c.compras ?? [];
+            r[c.empresa || 'la otra empresa'] = { total: c.total ?? compras.length, compras };
+          }
+          return r;
+        }),
+        catchError(() => of({})),
       );
   }
 

@@ -35,8 +35,9 @@ const UMBRAL_WARN = 75;
  * crédito agotado, que es exactamente lo contrario. Lo mismo si la consulta
  * falla: se ofrece reintentar, no se inventa un cero.
  *
- * **La otra empresa (bodega ↔ farmacia).** Si la persona tiene convenio en la
- * otra empresa, el botón de intercambio alterna entre las dos. Si acá no es
+ * **Las otras empresas (red de convenios, pwa #191).** Si la persona tiene
+ * crédito en otras empresas de la red, el botón de intercambio alterna entre
+ * todas. La conexión vieja (`convenioOtraEmpresa`) ya no se usa (pwa #197). Si acá no es
  * cliente pero allá sí, la card muestra la otra directamente. Un fallo de la
  * otra empresa no se muestra acá —Inicio es la primera pantalla y Mis finanzas
  * ya lo dice—: simplemente no aparece el botón.
@@ -47,7 +48,7 @@ const UMBRAL_WARN = 75;
   imports: [IconoComponent, ImporteComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @if (cargando() || (resumen() === null && !error() && cargandoOtra())) {
+    @if (cargando() || (resumen() === null && !error() && cargandoRed())) {
       <div class="card cargando" aria-hidden="true">
         <div class="sk linea corta"></div>
         <div class="sk linea larga"></div>
@@ -74,7 +75,7 @@ const UMBRAL_WARN = 75;
       >
         <div class="cabecera">
           <span class="etiqueta" aria-live="polite">
-            {{ viendoOtra() ? 'Crédito disponible en ' + otra()!.empresa : 'Crédito disponible' }}
+            {{ viendoOtra() ? 'Crédito disponible en ' + otraMostrada()!.empresa : 'Crédito disponible' }}
           </span>
           <button
             type="button"
@@ -141,7 +142,7 @@ const UMBRAL_WARN = 75;
             <button
               type="button"
               class="accion intercambio"
-              [attr.aria-label]="viendoOtra() ? 'Ver mi crédito' : 'Ver crédito en ' + otra()!.empresa"
+              [attr.aria-label]="etiquetaSiguiente()"
               (click)="alternarEmpresa($event)"
             >
               <frc-icono nombre="intercambio" [tamano]="20" />
@@ -270,43 +271,54 @@ export class CreditoResumenComponent {
   readonly error = signal(false);
   readonly visible = signal(localStorage.getItem(CREDITO_VISIBLE_KEY) === 'true');
 
-  /** Crédito en la otra empresa; `null` si no hay o no se pudo preguntar. */
-  readonly otra = signal<CreditoOtraEmpresa | null>(null);
-  readonly cargandoOtra = signal(true);
-  /** Elección del usuario. No se guarda: Inicio arranca siempre en la propia. */
-  private readonly eligioOtra = signal(false);
+  /** Hasta que responde la red: si acá no es cliente, la card espera a saber si hay otra empresa. */
+  readonly cargandoRed = signal(true);
+  /** Crédito en cada empresa de la red de convenios (pwa #191). Si falla, queda vacía. */
+  readonly red = signal<CreditoOtraEmpresa[]>([]);
+  /** Todas las otras empresas: solo las de la red (pwa #197). */
+  readonly otras = computed<CreditoOtraEmpresa[]>(() => this.red());
+  /** Cuántas veces tocó el intercambio. No se guarda: Inicio arranca siempre en la propia. */
+  private readonly eleccion = signal(0);
+  /** Lo que se puede mostrar, en orden: la propia (si es cliente) y cada otra empresa. */
+  private readonly opciones = computed<(CreditoOtraEmpresa | null)[]>(() =>
+    this.resumen() !== null ? [null, ...this.otras()] : this.otras(),
+  );
 
-  /** Solo se alterna si hay las dos; si acá no es cliente, la otra se muestra sola. */
-  readonly puedeAlternar = computed(() => this.resumen() !== null && this.otra() !== null);
-  readonly viendoOtra = computed(
-    () => this.otra() !== null && (this.resumen() === null || this.eligioOtra()),
-  );
+  /** Se alterna si hay más de una; si acá no es cliente, la primera otra se muestra sola. */
+  readonly puedeAlternar = computed(() => this.opciones().length > 1);
+  /** La otra empresa que se está viendo; `null` si se ve la propia. */
+  readonly otraMostrada = computed<CreditoOtraEmpresa | null>(() => {
+    const o = this.opciones();
+    return o.length ? o[this.eleccion() % o.length] : null;
+  });
+  readonly viendoOtra = computed(() => this.otraMostrada() !== null);
   readonly mostrado = computed<ResumenCredito | null>(() =>
-    this.viendoOtra() ? this.otra()!.resumen : this.resumen(),
+    this.viendoOtra() ? this.otraMostrada()!.resumen : this.resumen(),
   );
+  /** Lo que muestra el próximo toque del intercambio. */
+  readonly etiquetaSiguiente = computed(() => {
+    const o = this.opciones();
+    const siguiente = o.length ? o[(this.eleccion() + 1) % o.length] : null;
+    return siguiente ? 'Ver crédito en ' + siguiente.empresa : 'Ver mi crédito';
+  });
 
   constructor() {
     this.cargar();
-    this.cargarOtra();
+    this.cargarRed();
   }
 
-  /** Una sola vez: Reintentar es de la propia, y repetirla le pegaría de nuevo al otro central. */
-  private cargarOtra(): void {
+  /** Una sola vez y en silencio: nunca emite error. */
+  private cargarRed(): void {
     if (this.auth.usuario()?.persona?.id == null) {
-      this.cargandoOtra.set(false);
+      this.cargandoRed.set(false);
       return;
     }
     this.finanzas
-      .creditoOtraEmpresa()
+      .creditosRed()
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (credito) => {
-          this.otra.set(credito);
-          this.cargandoOtra.set(false);
-        },
-        // Silencioso a propósito: también es lo que pasa contra un central que
-        // todavía no tiene la query.
-        error: () => this.cargandoOtra.set(false),
+      .subscribe((lista) => {
+        this.red.set(lista);
+        this.cargandoRed.set(false);
       });
   }
 
@@ -353,7 +365,7 @@ export class CreditoResumenComponent {
 
   alternarEmpresa(evento: Event): void {
     evento.stopPropagation();
-    this.eligioOtra.set(!this.eligioOtra());
+    this.eleccion.update((e) => e + 1);
   }
 
   /**

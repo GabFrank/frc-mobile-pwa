@@ -11,6 +11,7 @@ import { DeletePresentacionGQL } from '../graphql/productos/deletePresentacion';
 import { SavePresentacionGQL } from '../graphql/productos/savePresentacion';
 import { TiposPresentacionGQL } from '../graphql/productos/tiposPresentacion';
 import { PresentacionEditarPage } from '../pages/producto/editar/presentacion-editar.page';
+import { PresentacionFotoService } from '../pages/producto/editar/presentacion-foto.service';
 import { ProductoEditarService } from '../pages/producto/editar/producto-editar.service';
 
 /**
@@ -47,6 +48,10 @@ describe('Marcar una presentación principal', () => {
       providers: [
         { provide: Router, useValue: { navigate: vi.fn() } },
         { provide: ProductoEditarService, useValue: estado },
+        {
+          provide: PresentacionFotoService,
+          useValue: { fotos: () => new Map(), error: () => false, cargar: vi.fn() },
+        },
         { provide: DialogoService, useValue: { confirmarEliminacion: vi.fn(async () => true) } },
         { provide: NotificacionService, useValue: notificacion },
         { provide: AuthService, useValue: { sucursal: () => null, roles: () => [] } },
@@ -123,5 +128,25 @@ describe('Marcar una presentación principal', () => {
 
     expect(datos.guardar).toHaveBeenCalledTimes(1);
     expect(datos.guardar.mock.calls[0][1].principal).toBe(false);
+  });
+
+  it('al crear una, abre la creada para seguir con la foto, los códigos y los precios', () => {
+    datos = {
+      guardar: vi.fn().mockReturnValue(of({ id: '9' })),
+      paginado: vi.fn().mockReturnValue(of([])),
+    };
+    const f = TestBed.createComponent(PresentacionEditarPage);
+    f.componentRef.setInput('id', '1');
+    f.componentRef.setInput('presentacionId', 'nueva');
+    f.detectChanges();
+
+    f.componentInstance.descripcion.set('UNIDAD');
+    f.componentInstance.guardar();
+
+    expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(
+      ['/producto', '1', 'editar', 'presentacion', '9'],
+      { replaceUrl: true },
+    );
+    expect(f.componentInstance.guardando()).toBe(false);
   });
 });

@@ -23,6 +23,7 @@ import {
   etiquetaCategoria,
   faltaParaActivar,
 } from './producto-editar.reglas';
+import { PresentacionFotoService } from './presentacion-foto.service';
 import { ProductoEditarService } from './producto-editar.service';
 
 /** Una fila del hub. */
@@ -121,6 +122,7 @@ interface Seccion {
         border: none;
         background: transparent;
         color: var(--text);
+        font: inherit;
         text-align: left;
         cursor: pointer;
       }
@@ -150,6 +152,7 @@ export class ProductoEditarPage {
   readonly id = input<string>();
 
   protected readonly estado = inject(ProductoEditarService);
+  private readonly fotos = inject(PresentacionFotoService);
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
   private readonly roles = inject(RoleService);
@@ -193,6 +196,18 @@ export class ProductoEditarPage {
     });
   }
 
+  /** Cuántas presentaciones tienen foto. La foto cuelga de la presentación, no del producto. */
+  private readonly detalleFotos = computed(() => {
+    const presentaciones = this.estado.presentaciones();
+    if (presentaciones.length === 0) return 'Falta una presentación para cargarla';
+    if (this.fotos.error()) return 'No se pudieron consultar';
+    const fotos = this.fotos.fotos();
+    if (fotos == null) return 'Consultando…';
+    const con = presentaciones.filter((p) => fotos.has(Number(p.id))).length;
+    if (con === 0) return 'Sin foto · sacala o buscala en internet';
+    return `${con} de ${presentaciones.length} · se cargan en cada presentación`;
+  });
+
   readonly secciones = computed<Seccion[]>(() => {
     const p = this.estado.producto();
     if (p == null) return [];
@@ -224,6 +239,17 @@ export class ProductoEditarPage {
         habilitada: true,
       },
       {
+        clave: 'fotos',
+        etiqueta: 'Fotos',
+        detalle: this.detalleFotos(),
+        // Con una sola presentación no hay nada que elegir en la lista.
+        ruta:
+          this.estado.presentaciones().length === 1
+            ? `presentacion/${this.estado.presentaciones()[0].id}`
+            : 'presentaciones',
+        habilitada: true,
+      },
+      {
         clave: 'codigos',
         etiqueta: 'Códigos',
         // Se cuentan acá pero se editan dentro de la presentación: un código
@@ -249,17 +275,18 @@ export class ProductoEditarPage {
     // asigna después de construir el componente.
     effect(() => {
       if (this.id() !== undefined) {
-        this.estado.cargar(Number(this.id()));
+        this.recargar();
       }
     });
   }
 
   abrir(s: Seccion): void {
     if (!s.habilitada) return;
-    this.router.navigate(['/producto', this.id(), 'editar', s.ruta]);
+    this.router.navigate(['/producto', this.id(), 'editar', ...s.ruta.split('/')]);
   }
 
   recargar(): void {
     this.estado.cargar(Number(this.id()));
+    this.fotos.cargar(Number(this.id()));
   }
 }

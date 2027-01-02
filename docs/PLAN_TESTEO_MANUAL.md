@@ -9819,8 +9819,8 @@ ACCORD 100 COMP `7840653006935` (dos presentaciones), LOREAL ELVIVE `75095529114
 ### 125.1 · Precio en guaraníes (bodega)
 1. Escanear `7841134003016`
 
-**Esperado:** «₲ 107.800» grande al instante; debajo «R$» y «US$» con su bandera, y «Importes convertidos según la
-cotización del día». La foto **no se mueve** cuando llegan. Sin «AR$» ni botón de banderas.
+**Esperado:** «₲ 107.800» grande al instante; debajo «R$» y «US$» con su bandera, los dos del mismo tamaño. La foto **no
+se mueve** cuando llegan. Sin «AR$» ni botón de banderas.
 
 ### 125.2 · Precio en dólares (farmacia) *(el que importa)*
 1. Escanear `7840058000675` › comparar los tres importes con lo que muestra la caja para ese producto
@@ -9861,6 +9861,13 @@ Lo mismo contra un central que no tenga esas consultas. Ningún aviso de error.
 1. En la tablet real, parada y con el lector, repetir 125.1 a 125.3 mirando desde donde se para el cliente
 
 **Esperado:** los tres importes se leen sin acercarse.
+
+### 125.9 · La línea de tiempo
+1. Escanear `7840653006935` y mirar la línea naranja bajo la barra roja
+2. Antes de que se termine, tocar **×1**
+
+**Esperado:** en 1, se va achicando y se termina a los 20 s, justo cuando se borra el producto. En 2, vuelve a empezar
+llena. Con «Buscando…» y en la pantalla de espera no hay línea.
 
 > Chrome, 2027-01-02 (central alpha local, 800×1280, 360×740 y 1280×800, claro y oscuro): 125.1 a 125.5 ✅. 125.6 con la
 > respuesta del central alterada, sin apagar la moneda: ⚠️. 125.7 ✅ escribiendo el código a mano en el escáner, sin cámara.
@@ -9996,8 +10003,8 @@ Lo mismo contra un central que no tenga esas consultas. Ningún aviso de error.
 | 122 · Compras: cargar solo los productos reconocidos | 8 | 7 | | |
 | 123 · El logo y el nombre siguen al servidor elegido | 4 | | | |
 | 124 · El ícono de las notificaciones, según la empresa | 3 | | | |
-| 125 · Kiosco: guaraníes, reales y dólares a la vez | 8 | 6 | 1 | |
-| **Total** | **981** | | | |
+| 125 · Kiosco: guaraníes, reales y dólares a la vez | 9 | 7 | 1 | |
+| **Total** | **982** | | | |
 
 > El total se recalcula **sumando la columna «Casos»**, no arrastrando el
 > número anterior. Al 2026-09-04 la tabla venía diciendo **494** cuando las

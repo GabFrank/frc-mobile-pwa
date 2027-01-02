@@ -104,6 +104,15 @@ const LETRAS_POR_RENGLON = 20;
         </button>
       </header>
 
+      <!-- El @for de un solo elemento vuelve a crear la línea en cada vuelta, y así arranca llena. -->
+      <div class="tiempo" aria-hidden="true">
+        @if (producto() && !buscando()) {
+          @for (vuelta of [vueltaLimpieza()]; track vuelta) {
+            <div class="tiempo-resta" [style.--duracion]="duracionLimpieza"></div>
+          }
+        }
+      </div>
+
       <main class="panel" [style.--renglones]="renglonesNombre()">
         @if (buscando()) {
           <p class="mensaje">Buscando…</p>
@@ -212,6 +221,22 @@ const LETRAS_POR_RENGLON = 20;
     }
     .icono-btn:hover { background: rgb(255 255 255 / 0.16); }
 
+    /* Cuánto queda del producto en pantalla. El alto está siempre, para que nada salte. */
+    .tiempo { flex-shrink: 0; height: var(--sp-2); }
+    .tiempo-resta {
+      height: 100%;
+      background: var(--brand-accent);
+      transform-origin: left;
+      /*
+        !important: con «reducir movimiento», styles.scss lleva toda animación a
+        0,01 ms y la línea saldría vacía. Esta no es un adorno, es información.
+      */
+      animation: agotar var(--duracion) linear both !important;
+    }
+    @keyframes agotar {
+      to { transform: scaleX(0); }
+    }
+
     .panel {
       /*
         El lado máximo de la foto: el alto que queda después de la barra, los
@@ -224,8 +249,7 @@ const LETRAS_POR_RENGLON = 20;
         calc(
           100dvh - var(--kiosco-alto-barra) - 5 * var(--sp-8)
             - 1.2 * var(--renglones) * var(--fs-kiosco-nombre) - var(--fs-kiosco-precio)
-            - 1.3 * var(--fs-kiosco-real) - 1.3 * var(--fs-kiosco-dolar)
-            - 1.5 * var(--fs-kiosco-etiqueta) - 1.5 * var(--fs-kiosco-nota)
+            - 2.6 * var(--fs-kiosco-otra) - 1.5 * var(--fs-kiosco-etiqueta)
         )
       );
       flex: 1;
@@ -452,6 +476,9 @@ export class KioscoPage implements AfterViewInit {
   private conversionSub: Subscription | null = null;
 
   private limpiezaId: ReturnType<typeof setTimeout> | null = null;
+  /** Cambia cada vez que la cuenta de limpieza arranca de nuevo: reinicia la línea de tiempo. */
+  readonly vueltaLimpieza = signal(0);
+  readonly duracionLimpieza = `${MS_ANTES_DE_LIMPIAR}ms`;
   private rearmeId: ReturnType<typeof setTimeout> | null = null;
   /** Cambia al cancelar el rearme: el escaneo que venía en curso ya no reabre la cámara. */
   private cadenaRearme = 0;
@@ -728,6 +755,7 @@ export class KioscoPage implements AfterViewInit {
     if (this.limpiezaId) {
       clearTimeout(this.limpiezaId);
     }
+    this.vueltaLimpieza.update((n) => n + 1);
     this.limpiezaId = setTimeout(() => {
       this.producto.set(null);
       this.escaneadaId.set(null);

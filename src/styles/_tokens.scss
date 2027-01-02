@@ -132,10 +132,8 @@
   --fs-kiosco-nombre:   clamp(22px, 6vmin, 52px);
   --fs-kiosco-precio:   clamp(44px, 14vmin, 140px);
   --fs-kiosco-etiqueta: clamp(18px, 3vmin, 28px);
-  // Debajo del precio grande: reales, dólares y la aclaración de la cotización.
-  --fs-kiosco-real:     clamp(28px, 8vmin, 80px);
-  --fs-kiosco-dolar:    clamp(20px, 4.6vmin, 46px);
-  --fs-kiosco-nota:     clamp(13px, 2vmin, 18px);
+  // Debajo del precio grande: reales y dólares.
+  --fs-kiosco-otra:     clamp(28px, 8vmin, 80px);
   // Ancho de la tira de miniaturas.
   --kiosco-miniatura: clamp(68px, 12vmin, 128px);
   // Alto de la barra roja del kiosco (campo + relleno). Entra en la cuenta

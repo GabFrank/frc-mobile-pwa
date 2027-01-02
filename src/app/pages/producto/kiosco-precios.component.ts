@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 import type { LineaPrecio } from 'src/app/domains/moneda/lineas-precio';
 
@@ -19,23 +19,17 @@ import type { LineaPrecio } from 'src/app/domains/moneda/lineas-precio';
     @if (convirtiendo()) {
       <!-- Ocupa el lugar de reales y dólares sin verse, así la foto no salta. -->
       <div class="otras reservado"><span class="otra">R$</span><span class="otra">US$</span></div>
-      <span class="nota reservado">{{ nota }}</span>
-    } @else {
-      @if (lineas().length > 1) {
-        <div class="otras">
-          @for (linea of lineas().slice(1); track $index) {
-            <span class="otra">
-              @if (linea.bandera; as src) {
-                <img class="bandera" [src]="src" alt="" />
-              }
-              {{ linea.texto }}
-            </span>
-          }
-        </div>
-      }
-      @if (hayConvertidos()) {
-        <span class="nota">{{ nota }}</span>
-      }
+    } @else if (lineas().length > 1) {
+      <div class="otras">
+        @for (linea of lineas().slice(1); track $index) {
+          <span class="otra">
+            @if (linea.bandera; as src) {
+              <img class="bandera" [src]="src" alt="" />
+            }
+            {{ linea.texto }}
+          </span>
+        }
+      </div>
     }
   `,
   styles: `
@@ -75,14 +69,10 @@ import type { LineaPrecio } from 'src/app/domains/moneda/lineas-precio';
       display: flex;
       align-items: center;
       gap: var(--sp-3);
-      font-size: var(--fs-kiosco-dolar);
+      font-size: var(--fs-kiosco-otra);
+      font-weight: var(--fw-bold);
       line-height: 1.1;
       white-space: nowrap;
-      color: var(--text-soft);
-    }
-    .otra:first-child {
-      font-size: var(--fs-kiosco-real);
-      font-weight: var(--fw-bold);
       color: var(--text);
     }
     .bandera {
@@ -90,11 +80,6 @@ import type { LineaPrecio } from 'src/app/domains/moneda/lineas-precio';
       height: 1em;
       object-fit: cover;
       border-radius: var(--radius-full);
-    }
-    .nota {
-      margin-top: var(--sp-2);
-      font-size: var(--fs-kiosco-nota);
-      color: var(--text-mute);
     }
     /* Mientras se convierte: ocupa su lugar sin verse, así la foto no salta. */
     .reservado { visibility: hidden; }
@@ -121,7 +106,4 @@ export class KioscoPreciosComponent {
   readonly lineas = input.required<readonly LineaPrecio[]>();
   /** Ya está el precio en guaraníes y faltan llegar las otras monedas. */
   readonly convirtiendo = input(false);
-
-  readonly nota = 'Importes convertidos según la cotización del día';
-  readonly hayConvertidos = computed(() => this.lineas().some((l) => l.convertida));
 }

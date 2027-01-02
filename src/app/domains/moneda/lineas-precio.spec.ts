@@ -19,7 +19,6 @@ describe('lineasDePrecio', () => {
     const lineas = lineasDePrecio({ monto: 4500, propia: null, empresa: guarani, convertidos });
 
     expect(lineas.map((l) => l.texto)).toEqual(['₲ 4.500', 'R$ 4,50', 'US$ 0,75']);
-    expect(lineas.map((l) => l.convertida)).toEqual([false, true, true]);
     expect(lineas[1].bandera).toContain('brazil');
   });
 
@@ -28,7 +27,6 @@ describe('lineasDePrecio', () => {
     const lineas = lineasDePrecio({ monto: 27.26, propia: dolar, empresa: guarani, convertidos });
 
     expect(lineas.map((l) => l.texto)).toEqual(['₲ 169.012', 'R$ 158,25', 'US$ 27,26']);
-    expect(lineas.map((l) => l.convertida)).toEqual([true, true, false]);
   });
 
   it('precio en dólares sin conversión: solo el dólar, una vez y sin inventar guaraníes', () => {

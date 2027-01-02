@@ -298,4 +298,24 @@ describe('Kiosco: los precios en las tres monedas', () => {
     await pasar(100);
     expect(campo.value).toBe('');
   });
+
+  it('la línea de tiempo arranca de nuevo al tocar otra presentación y se va con el producto', async () => {
+    const c = montar();
+    const linea = () => document.querySelector<HTMLElement>('.tiempo-resta');
+    await pasar(100);
+    expect(linea()).toBeNull();
+
+    await escanear(c, 'cerveza');
+    await pasar(15_000);
+    const primera = linea();
+    expect(primera?.style.getPropertyValue('--duracion')).toBe('20000ms');
+
+    c.elegir(c.presentaciones()[1]);
+    await pasar(19_900);
+    expect(linea()).not.toBeNull();
+    expect(linea()).not.toBe(primera);
+
+    await pasar(200);
+    expect(linea()).toBeNull();
+  });
 });

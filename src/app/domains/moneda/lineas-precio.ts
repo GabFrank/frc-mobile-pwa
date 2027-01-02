@@ -14,8 +14,6 @@ export interface PrecioConvertido {
 export interface LineaPrecio {
   texto: string;
   bandera: string | null;
-  /** `false` en la moneda en que está cargado el precio. */
-  convertida: boolean;
 }
 
 /** Las monedas del kiosco, en el orden en que se muestran. Otra moneda no sale. */
@@ -40,7 +38,6 @@ export function lineasDePrecio(datos: {
   const original: LineaPrecio = {
     texto: formatearImporte(monto, ref.moneda, ref.simbolo),
     bandera: banderaDeMoneda(propia ?? empresa ?? { denominacion: 'GUARANI' }),
-    convertida: false,
   };
 
   const lineas = ORDEN.map((bandera): LineaPrecio | null => {
@@ -52,7 +49,7 @@ export function lineasDePrecio(datos: {
       return null;
     }
     const simbolo = bandera === ORDEN[0] ? '₲' : (c.moneda.simbolo ?? '');
-    return { texto: `${simbolo} ${formatearCantidad(c.monto, c.decimales)}`.trim(), bandera, convertida: true };
+    return { texto: `${simbolo} ${formatearCantidad(c.monto, c.decimales)}`.trim(), bandera };
   });
 
   const visibles = lineas.filter((l): l is LineaPrecio => l != null);

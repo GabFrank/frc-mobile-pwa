@@ -138,3 +138,5 @@ producto no tiene tope propio (ya era así).
 - La auditoría del diff encontró, y se corrigió con pruebas: dos pases del mismo producto durante la espera juntaban los
   códigos; el botón de escanear en medio de la espera dejaba dos cámaras en cadena; y la cámara podía tapar reales y
   dólares todavía en camino.
+- Pedido de Franco al probarlo: dólares del mismo tamaño que reales, sin el texto de la cotización, y una línea que se
+  agota en los 20 s que el producto queda en pantalla.

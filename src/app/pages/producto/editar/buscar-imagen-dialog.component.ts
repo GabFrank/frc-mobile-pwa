@@ -33,6 +33,10 @@ interface Grupo {
   imagenes: ImagenSugerida[];
 }
 
+function enMayuscula(s: string): string {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
 /** Lo que había en pantalla, para volver de «Parecidas» sin buscar de nuevo. */
 interface Resultado {
   grupos: Grupo[];
@@ -275,7 +279,8 @@ export class BuscarImagenDialogComponent {
             avisos,
             grupos: [
               { titulo: `Por código de barras ${r.codigo ?? ''}`.trim(), imagenes: r.porCodigo ?? [] },
-              { titulo: `Pack ${r.pack ?? ''}`.trim(), imagenes: r.porPack ?? [] },
+              // «pack x 4» o «caja x 6»: la palabra ya viene del central.
+              { titulo: enMayuscula(r.pack ?? 'pack'), imagenes: r.porPack ?? [] },
               { titulo: 'Por descripción', imagenes: r.porDescripcion ?? [] },
             ],
           });

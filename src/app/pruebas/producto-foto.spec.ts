@@ -140,6 +140,22 @@ describe('PresentacionFotoService', () => {
     expect(servicio.fotos()!.has(7)).toBe(false);
   });
 
+  it('un corte de red se avisa en castellano, no con el texto de Angular', () => {
+    datos.mutar.mockReturnValue(
+      throwError(() => new Error('Http failure response for http://x/graphql: 0 Unknown Error')),
+    );
+    const error = vi.fn();
+    servicio.guardar(7, NUEVA).subscribe({ error });
+    expect(error.mock.calls[0][0].message).toContain('No se pudo conectar');
+  });
+
+  it('un rechazo del central conserva su motivo', () => {
+    datos.consultar.mockReturnValue(throwError(() => new Error('La imagen es demasiado pesada.')));
+    const error = vi.fn();
+    servicio.descargar('a', 'a').subscribe({ error });
+    expect(error.mock.calls[0][0].message).toBe('La imagen es demasiado pesada.');
+  });
+
   it('si el sitio no entrega la original, baja la miniatura y lo dice', () => {
     datos.consultar
       .mockReturnValueOnce(throwError(() => new Error('403')))
@@ -178,6 +194,11 @@ describe('Buscar foto en internet', () => {
     expect(buscar).toHaveBeenCalledWith(7, undefined, undefined);
     expect(c.texto()).toBe('COCA COLA');
     expect(f.nativeElement.querySelectorAll('.celda')).toHaveLength(1);
+  });
+
+  it('el grupo del pack no repite la palabra', () => {
+    const { c } = montar({ buscar: () => of({ ...respuesta(), pack: 'pack x 4', porPack: [img('p')] }) });
+    expect(c.grupos()[0].titulo).toBe('Pack x 4');
   });
 
   it('borrar el código busca sin código, no con el de la presentación', () => {

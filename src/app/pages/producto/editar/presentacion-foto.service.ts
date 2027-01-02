@@ -1,7 +1,7 @@
 import { inject, Injectable, signal } from '@angular/core';
 import { catchError, map, Observable, Subscription, tap, throwError, timeout } from 'rxjs';
 
-import { DatosService, type OpcionesOperacion } from 'src/app/core/graphql/datos.service';
+import { DatosService, esFalloDeTransporte, type OpcionesOperacion } from 'src/app/core/graphql/datos.service';
 import type { ParecidasImagen, SugerenciasImagen } from 'src/app/domains/productos/imagen-sugerida.model';
 import { DescargarImagenSugeridaGQL } from 'src/app/graphql/productos/descargarImagenSugerida';
 import { ImagenesParecidasDeGQL } from 'src/app/graphql/productos/imagenesParecidasDe';
@@ -13,6 +13,19 @@ import { imagenDePresentacion } from 'src/app/shared/producto/presentacion.util'
 /** La pantalla que llama muestra su propia espera y su propio error. */
 const EN_PANTALLA: OpcionesOperacion = { mostrarCarga: false, notificarError: false };
 const ESPERA_BUSQUEDA_MS = 30_000;
+
+/** Un corte de red llega con el texto crudo de Angular («Http failure response…»). */
+function conAvisoDeRed<T>(origen: Observable<T>): Observable<T> {
+  return origen.pipe(
+    catchError((e: unknown) =>
+      throwError(() =>
+        esFalloDeTransporte(e)
+          ? new Error('No se pudo conectar con el servidor. Revisá la conexión y probá de nuevo.')
+          : e,
+      ),
+    ),
+  );
+}
 
 /**
  * Las fotos de las presentaciones del producto que se está editando.
@@ -84,6 +97,7 @@ export class PresentacionFotoService {
           }
           this._fotos.set(new Map(actuales).set(presentacionId, imagen));
         }),
+        conAvisoDeRed,
       );
   }
 
@@ -118,6 +132,7 @@ export class PresentacionFotoService {
 
   private conTope<T>(origen: Observable<T>): Observable<T> {
     return origen.pipe(
+      conAvisoDeRed,
       timeout({
         each: ESPERA_BUSQUEDA_MS,
         with: () => throwError(() => new Error('El servidor tardó demasiado. Probá de nuevo.')),

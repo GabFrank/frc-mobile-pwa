@@ -9940,8 +9940,8 @@ sale acostada y al arrastrar no se mueve la pantalla. Después se ve la foto nue
 
 **Esperado:** la foto nueva en los tres.
 
-> Chrome sin ventana, 2027-01-02 (central local, 370×755): 126.1 ⚠️ con un archivo de prueba en vez de la cámara; 126.3 ⚠️
-> hasta el encuadre, sin guardar; «Parecidas» de 126.4 ✅. Falta el teléfono.
+> Chrome, 2027-01-02 (central local, 520×763, oscuro): 126.2 a 126.7 ✅ (el corte de red, simulado). 126.1 ⚠️ con un
+> archivo en vez de la cámara; 126.8 ⚠️ solo el kiosco. **Falta el teléfono**, y mirar Buscar y el escritorio.
 
 ---
 
@@ -10074,7 +10074,7 @@ sale acostada y al arrastrar no se mueve la pantalla. Después se ve la foto nue
 | 123 · El logo y el nombre siguen al servidor elegido | 4 | | | |
 | 124 · El ícono de las notificaciones, según la empresa | 3 | | | |
 | 125 · Kiosco: guaraníes, reales y dólares a la vez | 9 | 7 | 1 | |
-| 126 · Foto de las presentaciones: cámara, galería e internet | 8 | | 2 | |
+| 126 · Foto de las presentaciones: cámara, galería e internet | 8 | 6 | 2 | |
 | **Total** | **992** | | | |
 
 > El total se recalcula **sumando la columna «Casos»**, no arrastrando el

@@ -11,7 +11,7 @@ import {
 
 import { Router } from '@angular/router';
 
-import { esFalloDeTransporte, DatosService } from 'src/app/core/graphql/datos.service';
+import { esCampoDesconocido, DatosService } from 'src/app/core/graphql/datos.service';
 import { MonedasSesion } from 'src/app/core/moneda/monedas-sesion';
 import type { Moneda } from 'src/app/domains/moneda/moneda.model';
 import {
@@ -247,7 +247,7 @@ export class ProductoDetallePage {
 
   /** La moneda de cada precio del producto (activos e inactivos), o `null` si no llegó. */
   private readonly monedasDelProducto = signal<ReadonlyMap<string, Moneda | null> | null>(null);
-  /** La lectura por producto respondió con error de GraphQL: el central no la tiene. */
+  /** El central rechazó la lectura por producto por esquema: no la tiene. */
   private readonly productoSinConsulta = signal(false);
   private lecturaMonedas = 0;
 
@@ -423,8 +423,8 @@ export class ProductoDetallePage {
         },
         error: (err: unknown) => {
           if (lectura !== this.lecturaMonedas || idRuta !== this.id()) return;
-          // GraphQL: un central sin la moneda de los precios. Transporte: no se sabe.
-          if (!esFalloDeTransporte(err)) this.productoSinConsulta.set(true);
+          // Solo un central sin la moneda de los precios; cualquier otro fallo, no se sabe.
+          if (esCampoDesconocido(err)) this.productoSinConsulta.set(true);
         },
       });
   }

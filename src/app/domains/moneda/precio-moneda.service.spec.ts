@@ -14,6 +14,13 @@ describe('PrecioMonedaService', () => {
   let servicio: PrecioMonedaService;
   let sesion: MonedasSesion;
 
+  const centralViejo = () =>
+    throwError(
+      () => new Error(
+        "Validation error of type FieldUndefined: Field 'preciosEnOtraMoneda' in type 'Query' is undefined @ 'preciosEnOtraMoneda'",
+      ),
+    );
+
   beforeEach(() => {
     respuesta = () => of([{ precioId: '10', moneda: { id: '2', denominacion: 'DOLAR', simbolo: 'US$', decimales: 2 } }]);
     consultar = vi.fn(() => respuesta());
@@ -51,7 +58,7 @@ describe('PrecioMonedaService', () => {
   });
 
   it('central viejo: no soportado, mapa vacío y sin lanzar', async () => {
-    respuesta = () => throwError(() => new Error("Field 'preciosEnOtraMoneda' is undefined"));
+    respuesta = centralViejo;
     await expect(servicio.cargar()).resolves.toBeUndefined();
     expect(sesion.preciosMonedaSoportado()).toBe(false);
     expect(sesion.preciosMonedaListos()).toBe(true);
@@ -104,8 +111,8 @@ describe('PrecioMonedaService', () => {
     expect(sesion.preciosMonedaListos()).toBe(true);
   });
 
-  it('un error de GraphQL sigue siendo central viejo, no «sin respuesta»', async () => {
-    respuesta = () => throwError(() => new Error("Validation error of type FieldUndefined: Field 'preciosEnOtraMoneda'"));
+  it('un rechazo por esquema es un central viejo, no «sin respuesta»', async () => {
+    respuesta = centralViejo;
     await servicio.cargar();
 
     expect(sesion.preciosMonedaSinRespuesta()).toBe(false);
@@ -121,10 +128,35 @@ describe('PrecioMonedaService', () => {
     expect(sesion.preciosMonedaSinRespuesta()).toBe(false);
     expect(sesion.preciosMonedaSoportado()).toBe(true);
 
-    respuesta = () => throwError(() => new Error('Field undefined'));
+    respuesta = centralViejo;
     await servicio.cargar();
     await servicio.listo();
     expect(consultar).toHaveBeenCalledTimes(3);
+  });
+
+  // #209: un central que falla no es un central viejo.
+  it.each([
+    ['una excepción del resolver', () => throwError(() => new Error('could not extract ResultSet'))],
+    ['un 401', () => throwError(() => Object.assign(new Error('Unauthorized'), { statusCode: 401 }))],
+  ])('%s al entrar no pone todo en la moneda de la empresa, y listo() la vuelve a pedir', async (_, fallo) => {
+    respuesta = fallo;
+    await servicio.cargar();
+    expect(sesion.preciosMonedaSinRespuesta()).toBe(true);
+
+    respuesta = () => of([{ precioId: '10', moneda: { id: '2' } }]);
+    await servicio.listo();
+    expect(sesion.preciosMonedaSinRespuesta()).toBe(false);
+    expect(sesion.preciosMonedaSoportado()).toBe(true);
+    expect(servicio.monedaDe(10)?.id).toBe(2);
+  });
+
+  it('una excepción del resolver tras guardar conserva la lista, marcada', async () => {
+    await servicio.cargar();
+    respuesta = () => throwError(() => new Error('could not extract ResultSet'));
+    await servicio.cargar();
+
+    expect(sesion.preciosMonedaSinRespuesta()).toBe(true);
+    expect(servicio.monedaDe(10)?.id).toBe(2);
   });
 
   it('dos listo() mientras reintenta hacen un solo pedido', async () => {
@@ -198,6 +230,18 @@ describe('PrecioMonedaService', () => {
       volverAlFrente();
       await asentar();
       expect(servicio.monedaDe(17564)?.id).toBe(2);
+    });
+
+    it('recupera una primera carga que falló', async () => {
+      respuesta = () => throwError(() => new Error('could not extract ResultSet'));
+      await servicio.cargar();
+      expect(sesion.preciosMonedaSinRespuesta()).toBe(true);
+      respuesta = conPrecioNuevo;
+      volverAlFrente();
+      await asentar();
+
+      expect(sesion.preciosMonedaSinRespuesta()).toBe(false);
+      expect(servicio.monedaDe(10)?.id).toBe(2);
     });
 
     it('sin sesión no pide nada', async () => {

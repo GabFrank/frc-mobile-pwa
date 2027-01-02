@@ -650,22 +650,26 @@ export class KioscoPage implements AfterViewInit {
     if (!this.monedasSesion.preciosMonedaListos() || this.monedasSesion.preciosMonedaSinRespuesta()) {
       await this.precioMoneda.listo();
       if (this.escaneoViejo(escaneo)) return;
-      if (this.monedasSesion.preciosMonedaSinRespuesta()) {
-        this.sinMonedaConfirmada();
-        return;
-      }
     }
+    // Si sigue sin saberse, se pregunta por este producto (#209): negar todos
+    // los precios dejaría al kiosco mudo aunque estén todos en guaraníes.
+    const sinLista = this.monedasSesion.preciosMonedaSinRespuesta();
 
     // Un precio que no está en la lista es de la moneda de la empresa o uno
     // creado después de pedirla (#178): hay que preguntarle al central. Con
     // un central viejo no hay qué preguntar.
-    const ids = (producto?.presentaciones ?? [])
-      .map((p) => precioConIdEscogido(p)?.id)
-      .filter((id) => id != null);
+    const conImporte = (producto?.presentaciones ?? []).filter((p) => precioDe(p) != null);
+    const ids = conImporte.map((p) => precioConIdEscogido(p)?.id).filter((id) => id != null);
+    if (sinLista && ids.length < conImporte.length) {
+      // Un precio sin id no se puede preguntar.
+      this.sinMonedaConfirmada();
+      return;
+    }
     let monedas: ReadonlyMap<string, Moneda | null> = new Map(
       ids.map((id) => [String(id), this.precioMoneda.monedaDe(id)]),
     );
-    if (this.monedasSesion.preciosMonedaSoportado() && [...monedas.values()].includes(null)) {
+    const faltaAlguna = this.monedasSesion.preciosMonedaSoportado() && [...monedas.values()].includes(null);
+    if (ids.length > 0 && (sinLista || faltaAlguna)) {
       const leidas = await this.precioMoneda.monedasDeProducto(Number(producto?.id));
       if (this.escaneoViejo(escaneo)) return;
       if (!leidas || ids.some((id) => !leidas.has(String(id)))) {

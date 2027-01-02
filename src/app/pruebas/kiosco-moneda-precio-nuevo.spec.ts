@@ -38,7 +38,7 @@ describe('Kiosco con un precio que no está en la lista de la sesión (#178)', (
 
   type Monedas = Map<string, Moneda | null> | null;
 
-  const montar = (monedasDeProducto: (id: number) => Promise<Monedas>, opciones: { soportado?: boolean; lista?: Map<string, Moneda> } = {}) => {
+  const montar = (monedasDeProducto: (id: number) => Promise<Monedas>, opciones: { soportado?: boolean; sinRespuesta?: boolean; lista?: Map<string, Moneda> } = {}) => {
     const consulta = vi.fn(monedasDeProducto);
     const porEscaneo = vi.fn((codigo: string) => of<unknown>(codigo === '2' ? producto(2, 20, 5000) : lattafa));
     TestBed.configureTestingModule({
@@ -63,6 +63,7 @@ describe('Kiosco con un precio que no está en la lista de la sesión (#178)', (
     sesion.empresa.set(guarani);
     sesion.preciosMonedaListos.set(true);
     sesion.preciosMonedaSoportado.set(opciones.soportado ?? true);
+    sesion.preciosMonedaSinRespuesta.set(opciones.sinRespuesta ?? false);
     sesion.preciosOtraMoneda.set(opciones.lista ?? new Map());
     const c = TestBed.createComponent(KioscoPage).componentInstance;
     return { c, consulta, porEscaneo, sesion };
@@ -125,6 +126,46 @@ describe('Kiosco con un precio que no está en la lista de la sesión (#178)', (
 
     expect(consulta).not.toHaveBeenCalled();
     expect(c.vitrina()?.lineas[0].texto).toBe('₲ 9.000');
+  });
+
+  describe('si la lista de la sesión sigue sin responder (#209)', () => {
+    const sinLista = { soportado: false, sinRespuesta: true };
+
+    it.each<[string, string, Monedas, string]>([
+      ['en dólares', '1', new Map([['17564', dolar]]), 'US$ 27,26'],
+      ['en guaraníes', '2', new Map([['20', null]]), '₲ 5.000'],
+    ])('le pregunta al central por el producto: un precio %s sale bien', async (_, codigo, respuesta, precio) => {
+      const { c, consulta } = montar(async () => respuesta, sinLista);
+      await escanear(c, codigo);
+
+      expect(consulta).toHaveBeenCalledTimes(1);
+      expect(c.vitrina()?.lineas[0].texto).toBe(precio);
+    });
+
+    it('no confía en lo que había en la lista', async () => {
+      const { c, consulta } = montar(async () => null, { ...sinLista, lista: new Map([['17564', dolar]]) });
+      await escanear(c);
+
+      expect(consulta).toHaveBeenCalledTimes(1);
+      expect(c.vitrina()).toBeNull();
+    });
+
+    it('si tampoco responde por el producto, avisa y no muestra ningún importe', async () => {
+      const { c } = montar(async () => null, sinLista);
+      await escanear(c, '2');
+
+      expect(c.vitrina()).toBeNull();
+      expect(c.error()).toBe('No se pudo confirmar el precio. Probá de nuevo.');
+    });
+
+    it('un precio sin id no se puede confirmar: avisa', async () => {
+      const { c, porEscaneo } = montar(async () => new Map(), sinLista);
+      porEscaneo.mockReturnValue(of(producto(7, null, 9000)));
+      await escanear(c);
+
+      expect(c.vitrina()).toBeNull();
+      expect(c.error()).toBe('No se pudo confirmar el precio. Probá de nuevo.');
+    });
   });
 
   it('la respuesta de un escaneo viejo no pisa al nuevo', async () => {

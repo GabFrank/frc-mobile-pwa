@@ -33,6 +33,8 @@ import { PaginaComponent } from 'src/app/shared/layout/pagina.component';
 import { SeccionComponent } from 'src/app/shared/layout/seccion.component';
 import { OpcionSeleccion, SelectorComponent } from 'src/app/shared/selector/selector.component';
 
+import { PresentacionFotoComponent } from './presentacion-foto.component';
+import { PresentacionFotoService } from './presentacion-foto.service';
 import {
   esIdDeRutaInvalido,
   idDeRutaNum,
@@ -73,6 +75,8 @@ function construirPresentacionInput(
  *
  * `presentacionId = 'nueva'` es el modo alta: no hay id todavía, así que los
  * accesos a códigos y precios quedan deshabilitados hasta el primer guardado.
+ * Al crearla se abre ahí mismo, ya con id, para seguir con la foto, los códigos
+ * y los precios sin volver a buscarla en la lista.
  *
  * Al marcar «Principal» se degrada primero, con `concatMap` —nunca en
  * paralelo—, a las que devuelve `presentacionesADegradar()`: a diferencia de
@@ -90,6 +94,7 @@ function construirPresentacionInput(
     SkeletonComponent,
     EstadoErrorComponent,
     SelectorComponent,
+    PresentacionFotoComponent,
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
@@ -126,6 +131,18 @@ function construirPresentacionInput(
           (reintentar)="volver()"
         />
       } @else {
+        <frc-seccion titulo="Foto" [panel]="true">
+          @if (presentacionActual(); as p) {
+            <frc-presentacion-foto
+              [productoId]="+id()!"
+              [presentacionId]="+p.id!"
+              [producto]="estado.producto()?.descripcion ?? ''"
+            />
+          } @else {
+            <p class="ayuda">Guardá la presentación para poder cargarle la foto.</p>
+          }
+        </frc-seccion>
+
         <frc-seccion titulo="Datos" [panel]="true">
           <mat-form-field appearance="outline" subscriptSizing="dynamic" class="campo">
             <mat-label>Descripción</mat-label>
@@ -253,6 +270,7 @@ export class PresentacionEditarPage {
   readonly presentacionId = input<string>();
 
   protected readonly estado = inject(ProductoEditarService);
+  private readonly fotos = inject(PresentacionFotoService);
   private readonly datos = inject(DatosService);
   private readonly dialogo = inject(DialogoService);
   private readonly notificacion = inject(NotificacionService);
@@ -315,7 +333,7 @@ export class PresentacionEditarPage {
     // asigna después de construir el componente.
     effect(() => {
       if (this.id() !== undefined) {
-        this.estado.cargar(Number(this.id()));
+        this.recargar();
       }
     });
 
@@ -349,6 +367,7 @@ export class PresentacionEditarPage {
 
   recargar(): void {
     this.estado.cargar(Number(this.id()));
+    this.fotos.cargar(Number(this.id()));
   }
 
   volver(): void {
@@ -396,6 +415,7 @@ export class PresentacionEditarPage {
       ? presentacionesADegradar(this.estado.presentaciones(), this.presentacionIdNum())
       : [];
 
+    const eraNueva = this.esNueva();
     this.guardando.set(true);
     from(aDegradar)
       .pipe(
@@ -430,7 +450,13 @@ export class PresentacionEditarPage {
         ),
       )
       .subscribe({
-        next: () => this.volverYRecargar(),
+        next: (guardada) => {
+          if (eraNueva && guardada?.id != null) {
+            this.abrirCreada(guardada.id);
+          } else {
+            this.volverYRecargar();
+          }
+        },
         error: () => {
           // Con `notificarError: false` en las degradaciones, este es el
           // ÚNICO lugar que avisa si la cadena falla. Sin este toast, un
@@ -478,6 +504,15 @@ export class PresentacionEditarPage {
       this.presentacionId(),
       'precios',
     ]);
+  }
+
+  /** `replaceUrl`: «Volver» tiene que ir a la lista, no a otra alta vacía. */
+  private abrirCreada(id: number): void {
+    this.guardando.set(false);
+    this.estado.recargar();
+    this.router.navigate(['/producto', this.id(), 'editar', 'presentacion', id], {
+      replaceUrl: true,
+    });
   }
 
   private volverYRecargar(): void {

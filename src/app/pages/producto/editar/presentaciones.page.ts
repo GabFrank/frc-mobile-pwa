@@ -9,7 +9,9 @@ import { EstadoVacioComponent } from 'src/app/shared/estados-ui/estado-vacio.com
 import { SkeletonComponent } from 'src/app/shared/estados-ui/skeleton.component';
 import { PaginaComponent } from 'src/app/shared/layout/pagina.component';
 import { SeccionComponent } from 'src/app/shared/layout/seccion.component';
+import { IconoComponent } from 'src/app/shared/icono/icono.component';
 
+import { PresentacionFotoService } from './presentacion-foto.service';
 import { ProductoEditarService } from './producto-editar.service';
 
 /**
@@ -33,6 +35,7 @@ import { ProductoEditarService } from './producto-editar.service';
     EstadoErrorComponent,
     EstadoVacioComponent,
     MatButtonModule,
+    IconoComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -62,6 +65,13 @@ import { ProductoEditarService } from './producto-editar.service';
           <frc-seccion [panel]="true">
             @for (p of presentaciones(); track p.id) {
               <button type="button" class="fila" (click)="abrir(p)">
+                <span class="foto">
+                  @if (foto(p); as f) {
+                    <img [src]="f" alt="" />
+                  } @else {
+                    <frc-icono nombre="galeria" />
+                  }
+                </span>
                 <span class="datos">
                   <span class="titulo">
                     {{ etiqueta(p) }}
@@ -88,7 +98,7 @@ import { ProductoEditarService } from './producto-editar.service';
     .fila {
       display: flex;
       align-items: center;
-      justify-content: space-between;
+      gap: var(--sp-3);
       width: 100%;
       padding: var(--sp-3);
       border: none;
@@ -101,7 +111,25 @@ import { ProductoEditarService } from './producto-editar.service';
     }
     .fila:last-child { border-bottom: none; }
     .fila:hover { background: var(--surface-sunken); }
+    .foto {
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      width: var(--sp-12);
+      height: var(--sp-12);
+      overflow: hidden;
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      color: var(--text-mute);
+    }
+    .foto img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: var(--vitrina-fondo);
+    }
     .datos {
+      flex: 1;
       display: flex;
       flex-direction: column;
       gap: var(--sp-1);
@@ -135,6 +163,7 @@ export class PresentacionesPage {
   readonly id = input<string>();
 
   protected readonly estado = inject(ProductoEditarService);
+  private readonly fotos = inject(PresentacionFotoService);
   private readonly router = inject(Router);
 
   readonly presentaciones = computed(() => this.estado.presentaciones());
@@ -144,13 +173,18 @@ export class PresentacionesPage {
     // asigna después de construir el componente.
     effect(() => {
       if (this.id() !== undefined) {
-        this.estado.cargar(Number(this.id()));
+        this.recargar();
       }
     });
   }
 
   recargar(): void {
     this.estado.cargar(Number(this.id()));
+    this.fotos.cargar(Number(this.id()));
+  }
+
+  foto(p: Presentacion): string | null {
+    return this.fotos.fotos()?.get(Number(p.id)) ?? null;
   }
 
   etiqueta(p: Presentacion): string {

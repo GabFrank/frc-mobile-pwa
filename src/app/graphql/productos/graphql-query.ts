@@ -541,3 +541,66 @@ export const presentacionesImagenesQuery = gql`
     }
   }
 `;
+
+/**
+ * Solo la miniatura de cada presentación, para las pantallas de edición.
+ *
+ * Aparte de `presentacionesImagenesQuery` porque aquella trae además la
+ * mediana (hasta 800 px), que acá no se dibuja y pesa en el teléfono.
+ */
+export const presentacionesMiniaturasQuery = gql`
+  query ($id: Int) {
+    data: presentacionesPorProductoId(id: $id) {
+      id
+      imagenPrincipal
+    }
+  }
+`;
+
+/** Guarda la foto de una presentación. El archivo se llama `{presentacionId}.jpg`. */
+export const saveImagenPresentacionMutation = gql`
+  mutation saveImagenPresentacion($image: String!, $filename: String!) {
+    data: saveImagenPresentacion(image: $image, filename: $filename)
+  }
+`;
+
+/**
+ * Fotos de internet para una presentación. `codigo` ausente = el de la
+ * presentación, `''` = no buscar por código; `texto` ausente = el que arma el
+ * central.
+ */
+export const sugerenciasImagenPresentacionQuery = gql`
+  query ($presentacionId: ID!, $codigo: String, $texto: String) {
+    data: sugerenciasImagenPresentacion(
+      presentacionId: $presentacionId
+      codigo: $codigo
+      texto: $texto
+    ) {
+      codigo
+      codigoDescartado
+      texto
+      pack
+      porCodigo { url miniatura ancho alto titulo sitio fuente exacta similares }
+      porPack { url miniatura ancho alto titulo sitio fuente exacta similares }
+      porDescripcion { url miniatura ancho alto titulo sitio fuente exacta similares }
+      avisos
+    }
+  }
+`;
+
+export const imagenesParecidasDeQuery = gql`
+  query ($url: String!, $texto: String, $similares: String) {
+    data: imagenesParecidasDe(url: $url, texto: $texto, similares: $similares) {
+      aproximada
+      porTexto
+      imagenes { url miniatura ancho alto titulo sitio fuente exacta similares }
+    }
+  }
+`;
+
+/** La baja el central: muchos sitios no dejan leer sus fotos desde otro origen. */
+export const descargarImagenSugeridaQuery = gql`
+  query ($url: String!) {
+    data: descargarImagenSugerida(url: $url)
+  }
+`;

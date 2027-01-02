@@ -1,9 +1,12 @@
 import { inject, Injectable } from '@angular/core';
 import { Observable, of } from 'rxjs';
-import { catchError, map } from 'rxjs/operators';
+import { catchError, map, timeout } from 'rxjs/operators';
 
 import { DatosService } from 'src/app/core/graphql/datos.service';
 import { ConvertirPreciosDesdeGQL, ConvertirPreciosGQL, PreciosEnMoneda } from 'src/app/graphql/operaciones/moneda/convertirPrecios';
+
+/** Tope de una conversión: hay un cliente esperando el precio. */
+export const TOPE_CONVERSION_MS = 4_000;
 
 /**
  * Precios en otras monedas, convertidos por el central.
@@ -13,8 +16,9 @@ import { ConvertirPreciosDesdeGQL, ConvertirPreciosGQL, PreciosEnMoneda } from '
  * importe llega convertido y redondeado con los decimales de la moneda, que
  * es lo que tiene que coincidir con lo que cobra la caja (regla 6).
  *
- * Silencioso: si el central no tiene la query —un central viejo— o falla,
- * devuelve una lista vacía y la pantalla sigue en guaraníes.
+ * Silencioso: si el central no contesta, falla o tarda más de
+ * `TOPE_CONVERSION_MS`, devuelve una lista vacía y la pantalla muestra solo el
+ * precio en su moneda.
  */
 @Injectable({ providedIn: 'root' })
 export class ConversionPrecioService {
@@ -22,42 +26,30 @@ export class ConversionPrecioService {
   private readonly gql = inject(ConvertirPreciosGQL);
   private readonly gqlDesde = inject(ConvertirPreciosDesdeGQL);
 
-  convertir(montosGs: (number | null)[]): Observable<PreciosEnMoneda[]> {
-    return this.datos
-      .consultar(
-        this.gql,
-        { montosGs },
-        // `network-only`: una cotización cacheada de la mañana no sirve a la
-        // tarde, y esta pantalla la mira un cliente.
-        { mostrarCarga: false, notificarError: false, gql: { fetchPolicy: 'network-only' } },
-      )
-      .pipe(
-        map((filas) => filas ?? []),
-        catchError(() => of([])),
-      );
-  }
-
   /**
-   * Los importes de `montos` están en `monedaOrigenId`, no en la moneda de
-   * la empresa. Con `null` es `convertir()` de siempre.
+   * Convierte `montos`, que están en `monedaOrigenId` (`null` = la moneda de
+   * la empresa).
    *
-   * Si el central no tiene `convertirPreciosDesdeMobile` (uno viejo, que
-   * tampoco tiene precios en otra moneda) se vuelve a `convertirPreciosMobile`
-   * tratando el importe como de la empresa: la pantalla queda como hoy.
+   * ⚠️ **Ante un error no se reintenta como si fueran de la empresa**: un corte
+   * de red convertía US$ 27,26 como ₲ 27.
    */
   convertirDesde(montos: (number | null)[], monedaOrigenId: number | null): Observable<PreciosEnMoneda[]> {
-    if (monedaOrigenId == null) {
-      return this.convertir(montos);
-    }
-    return this.datos
-      .consultar(
-        this.gqlDesde,
-        { montos, monedaOrigenId },
-        { mostrarCarga: false, notificarError: false, gql: { fetchPolicy: 'network-only' } },
-      )
-      .pipe(
-        map((filas) => filas ?? []),
-        catchError(() => this.convertir(montos)),
-      );
+    const opciones = {
+      mostrarCarga: false,
+      notificarError: false,
+      // `network-only`: una cotización cacheada de la mañana no sirve a la
+      // tarde, y esta pantalla la mira un cliente. Sin deduplicar: otro
+      // escaneo del mismo producto se engancharía a una consulta colgada.
+      gql: { fetchPolicy: 'network-only' as const, context: { queryDeduplication: false } },
+    };
+    const consulta =
+      monedaOrigenId == null
+        ? this.datos.consultar(this.gql, { montosGs: montos }, opciones)
+        : this.datos.consultar(this.gqlDesde, { montos, monedaOrigenId }, opciones);
+    return consulta.pipe(
+      timeout(TOPE_CONVERSION_MS),
+      map((filas) => filas ?? []),
+      catchError(() => of([])),
+    );
   }
 }

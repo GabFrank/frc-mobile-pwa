@@ -10,7 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
-import { forkJoin, Subscription } from 'rxjs';
+import { firstValueFrom, forkJoin, Observable, of, Subscription } from 'rxjs';
 import { map } from 'rxjs/operators';
 
 import { DialogoService } from 'src/app/core/ui/dialogo.service';
@@ -22,16 +22,14 @@ import { Producto } from 'src/app/domains/productos/producto.model';
 import { codigosParaBuscar, normalizarCodigo } from 'src/app/generic/utils/barcodeUtils';
 import { MonedasSesion } from 'src/app/core/moneda/monedas-sesion';
 import { Moneda } from 'src/app/domains/moneda/moneda.model';
-import { agruparPorOrigen, mismaMoneda, referenciaDePrecio } from 'src/app/domains/moneda/precio-moneda';
+import { lineasDePrecio, type PrecioConvertido } from 'src/app/domains/moneda/lineas-precio';
+import { agruparPorOrigen, type GrupoOrigen } from 'src/app/domains/moneda/precio-moneda';
 import { PrecioMonedaService } from 'src/app/domains/moneda/precio-moneda.service';
-import { esMonedaEmpresa } from 'src/app/pages/operaciones/recepcion/recepcion-moneda';
-import { esGuarani, formatearCantidad, formatearImporte } from 'src/app/generic/utils/moneda.util';
 import { ConversionPrecioService } from 'src/app/domains/moneda/conversion-precio.service';
-import type { PreciosEnMoneda } from 'src/app/graphql/operaciones/moneda/convertirPrecios';
 import { IconoComponent } from 'src/app/shared/icono/icono.component';
 import { etiquetaPresentacion, precioConIdEscogido, precioDe, resolverPresentacionPorCodigo } from 'src/app/shared/producto/presentacion.util';
 import { KioscoConfigDialogComponent } from './kiosco-config-dialog.component';
-import { KioscoMonedasComponent } from './kiosco-monedas.component';
+import { KioscoPreciosComponent } from './kiosco-precios.component';
 import { KioscoTiraComponent } from './kiosco-tira.component';
 import { KioscoConfigService } from './kiosco-config.service';
 
@@ -46,6 +44,9 @@ const MS_ANTES_DE_LIMPIAR = 20_000;
  * vuelva a taparla.
  */
 const MS_ANTES_DE_REARMAR = 2_500;
+
+/** Desde cuántas letras se reserva otro renglón para el nombre del producto. */
+const NOMBRE_LARGO = 40;
 
 /**
  * Consulta de precios para el salón.
@@ -66,19 +67,19 @@ const MS_ANTES_DE_REARMAR = 2_500;
  * lo resolvía con cuatro `setTimeout` repartidos; acá es un listener de
  * click en el documento más un refoco después de cada búsqueda.
  *
- * **El selector de moneda sí se porta, pero la cuenta no.** `frc-mobile`
- * multiplicaba el precio por `1 / cambio` en el cliente; acá el dinero lo
- * calcula el backend (regla 6): `convertirPreciosMobile` devuelve cada
- * precio ya convertido y redondeado con los decimales de la moneda. Contra
- * un central sin esa query el selector no aparece y todo queda en guaraníes.
+ * **Guaraníes, reales y dólares a la vez, sin selector.** Lo miran clientes
+ * paraguayos y brasileños, y nadie toca la pantalla. Las cuentas no se hacen
+ * acá (regla 6): `convertirPreciosDesdeMobile` devuelve cada precio ya
+ * convertido y redondeado con los decimales de la moneda. El orden y qué va en
+ * grande lo decide `lineasDePrecio()`.
  */
 @Component({
   selector: 'frc-kiosco',
   standalone: true,
-  imports: [IconoComponent, KioscoMonedasComponent, KioscoTiraComponent],
+  imports: [IconoComponent, KioscoPreciosComponent, KioscoTiraComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="kiosco" [class.con-monedas]="monedas().length > 1">
+    <div class="kiosco">
       <header class="barra">
         <input
           #campo
@@ -92,9 +93,6 @@ const MS_ANTES_DE_REARMAR = 2_500;
           (input)="texto.set($any($event.target).value)"
           (keydown.enter)="buscar()"
         />
-        @if (monedas().length > 1) {
-          <frc-kiosco-monedas [monedas]="monedas()" [actual]="monedaActual()" (elegir)="elegirMoneda($event)" />
-        }
         <button type="button" class="icono-btn" aria-label="Escanear con la cámara" (click)="escanear()">
           <frc-icono nombre="escanear" [tamano]="26" />
         </button>
@@ -106,7 +104,7 @@ const MS_ANTES_DE_REARMAR = 2_500;
         </button>
       </header>
 
-      <main class="panel">
+      <main class="panel" [class.nombre-largo]="nombreLargo()">
         @if (buscando()) {
           <p class="mensaje">Buscando…</p>
         } @else if (error(); as e) {
@@ -145,11 +143,11 @@ const MS_ANTES_DE_REARMAR = 2_500;
 
               <div class="importe" aria-live="polite">
                 @for (actual of [sel]; track actual.id) {
-                  <span class="cantidad">{{ v?.etiqueta }}</span>
-                  <span class="precio" [style.--largo]="v?.precio?.length">{{ v?.precio }}</span>
-                  @if (v?.referencia; as ref) {
-                    <span class="referencia">{{ ref }}</span>
-                  }
+                  <frc-kiosco-precios
+                    [etiqueta]="v?.etiqueta ?? ''"
+                    [lineas]="v?.lineas ?? []"
+                    [convirtiendo]="convirtiendo()"
+                  />
                 }
               </div>
             </section>
@@ -178,9 +176,6 @@ const MS_ANTES_DE_REARMAR = 2_500;
     .kiosco { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; }
 
     .barra {
-      /* Ancla del selector de moneda: ver KioscoMonedasComponent. */
-      position: relative;
-      z-index: 1;
       display: flex;
       align-items: center;
       gap: var(--sp-2);
@@ -220,16 +215,18 @@ const MS_ANTES_DE_REARMAR = 2_500;
     .panel {
       /*
         El lado máximo de la foto: el alto que queda después de la barra, los
-        márgenes, dos renglones de nombre, la etiqueta y el precio. Es lo que
-        hace que en una tablet la foto llene la pantalla y en un teléfono no
-        empuje el precio fuera de la vista.
+        márgenes, el nombre, la etiqueta y los tres precios. Es lo que hace
+        que en una tablet la foto llene la pantalla y en un teléfono no
+        empuje los precios fuera de la vista.
       */
+      --renglones-nombre: 2.4;
       --vitrina-max: max(
-        240px,
+        200px,
         calc(
-          100dvh - var(--kiosco-alto-barra) - var(--kiosco-moneda) - 4 * var(--sp-8)
-            - 2.4 * var(--fs-kiosco-nombre) - var(--fs-kiosco-precio)
-            - 2.6 * var(--fs-kiosco-etiqueta)
+          100dvh - var(--kiosco-alto-barra) - 5 * var(--sp-8)
+            - var(--renglones-nombre) * var(--fs-kiosco-nombre) - var(--fs-kiosco-precio)
+            - 1.3 * var(--fs-kiosco-real) - 1.3 * var(--fs-kiosco-dolar)
+            - 1.5 * var(--fs-kiosco-etiqueta) - 1.5 * var(--fs-kiosco-nota)
         )
       );
       flex: 1;
@@ -244,6 +241,8 @@ const MS_ANTES_DE_REARMAR = 2_500;
       justify-content: safe center;
       text-align: center;
     }
+
+    .panel.nombre-largo { --renglones-nombre: 3.6; }
 
     /*
       Teléfono en vertical: el nombre arriba, la tira de presentaciones al
@@ -277,13 +276,6 @@ const MS_ANTES_DE_REARMAR = 2_500;
       color: var(--text);
     }
 
-    /*
-      Con el selector de moneda debajo de la barra, el panel deja su alto
-      libre arriba: si la ficha no entra y arranca desde arriba, el botón
-      no le tapa el nombre.
-    */
-    .con-monedas .panel { padding-top: calc(var(--kiosco-moneda) + var(--sp-6)); }
-
     /* La tira toma la altura de la foto, no la suya: ver KioscoTiraComponent. */
     .tira { grid-area: tira; position: relative; }
 
@@ -307,38 +299,9 @@ const MS_ANTES_DE_REARMAR = 2_500;
       display: flex;
       flex-direction: column;
       gap: var(--sp-1);
-      /* El precio se mide contra este ancho: ver --largo más abajo. */
+      /* El precio se mide contra este ancho: ver KioscoPreciosComponent. */
       container-type: inline-size;
     }
-    .cantidad {
-      font-size: var(--fs-kiosco-etiqueta);
-      color: var(--text-soft);
-      animation: subir var(--kiosco-transicion) both;
-    }
-    .precio {
-      /*
-        Un precio largo en otra moneda («AR$ 45.000,00») no entra al tamaño
-        del guaraní: se achica hasta caber en una línea. --largo es la
-        cantidad de caracteres, que pone el template.
-      */
-      font-size: min(
-        var(--fs-kiosco-precio),
-        calc(100cqi / (var(--largo, 8) * var(--kiosco-ancho-cifra)))
-      );
-      font-weight: var(--fw-bold);
-      line-height: 1;
-      /* «₲» y la cifra van juntos: partidos, el número parece otro precio. */
-      white-space: nowrap;
-      color: var(--brand-text);
-    }
-
-    .referencia { font-size: var(--fs-kiosco-etiqueta); color: var(--text-soft); }
-    .precio, .referencia {
-      font-family: var(--font-num);
-      font-variant-numeric: tabular-nums;
-      animation: subir var(--kiosco-transicion) both;
-    }
-
     /* Tablet: más aire a los costados; la letra ya creció con los tokens. */
     @media (min-width: 720px) {
       .panel { padding-inline: var(--sp-8); }
@@ -358,7 +321,7 @@ const MS_ANTES_DE_REARMAR = 2_500;
       .panel {
         --vitrina-max: max(
           240px,
-          calc(100dvh - var(--kiosco-alto-barra) - var(--kiosco-moneda) - 2 * var(--sp-8))
+          calc(100dvh - var(--kiosco-alto-barra) - 3 * var(--sp-8))
         );
       }
       .ficha,
@@ -387,11 +350,8 @@ const MS_ANTES_DE_REARMAR = 2_500;
     @keyframes aparecer {
       from { opacity: 0; transform: scale(0.96); }
     }
-    @keyframes subir {
-      from { opacity: 0; transform: translateY(var(--sp-1)); }
-    }
     @media (prefers-reduced-motion: reduce) {
-      .foto, .sin-foto, .cantidad, .precio, .referencia { animation: none; }
+      .foto, .sin-foto { animation: none; }
     }
 
     .espera { display: flex; flex-direction: column; align-items: center; gap: var(--sp-4); }
@@ -414,10 +374,7 @@ export class KioscoPage implements AfterViewInit {
   readonly buscando = signal(false);
   readonly error = signal<string | null>(null);
 
-  /** Solo las que tienen precio: una sin precio no responde la pregunta. */
-  readonly presentaciones = computed(() =>
-    (this.producto()?.presentaciones ?? []).filter((p) => precioDe(p) != null),
-  );
+  readonly presentaciones = computed(() => conPrecio(this.producto()));
 
   /** La que el cliente tocó en la tira. `null` hasta que toque alguna. */
   private readonly elegidaId = signal<number | null>(null);
@@ -453,49 +410,31 @@ export class KioscoPage implements AfterViewInit {
   /** Cuenta los escaneos: uno que esperaba una respuesta no pisa a uno más nuevo. */
   private escaneo = 0;
 
-  /** Las monedas que el central sabe convertir. Vacía = sin selector. */
-  readonly monedas = signal<PreciosEnMoneda[]>([]);
-  /**
-   * La moneda elegida. `null` es guaraní.
-   *
-   * **Queda elegida entre escaneos**, como en `frc-mobile`: un cliente que
-   * pidió reales quiere ver reales en el producto siguiente.
-   */
-  private readonly monedaId = signal<number | null>(null);
+  /** Los precios del producto en pantalla en las demás monedas, por id de presentación. */
+  private readonly convertidos = signal<ReadonlyMap<number, PrecioConvertido[]>>(new Map());
+  /** Se está mostrando el guaraní y faltan llegar las otras monedas. */
+  readonly convirtiendo = signal(false);
 
-  /** Precios del producto en pantalla: moneda → presentación → importe. */
-  private readonly convertidos = signal<Map<number, Map<number, number>>>(new Map());
-
-  /** La moneda en uso, o la fila del guaraní si no se eligió otra. */
-  readonly monedaActual = computed(() => {
-    const lista = this.monedas();
-    const id = this.monedaId();
-    return (
-      lista.find((m) => id != null && Number(m.moneda.id) === id) ??
-      this.filaPropia(this.seleccionada()) ??
-      lista.find((m) => this.esMonedaBase(m)) ??
-      null
-    );
-  });
+  readonly nombreLargo = computed(() => (this.producto()?.descripcion?.length ?? 0) > NOMBRE_LARGO);
 
   /**
    * Lo que se muestra de la presentación en la vitrina, armado una vez por
-   * cambio de selección, moneda, conversión o foto en vez de en cada render.
+   * cambio de selección, conversión o foto en vez de en cada render.
    */
   readonly vitrina = computed(() => {
     const p = this.seleccionada();
     if (!p) {
       return null;
     }
-    const c = this.convertido(p);
     return {
       imagen: this.imagen(p),
       etiqueta: etiquetaPresentacion(p),
-      precio: c
-        ? `${c.fila.moneda.simbolo ?? ''} ${formatearCantidad(c.monto, c.fila.decimales)}`.trim()
-        : this.precioPropio(p),
-      // En otra moneda, el precio original queda abajo como referencia.
-      referencia: c ? this.precioPropio(p) : null,
+      lineas: lineasDePrecio({
+        monto: precioDe(p),
+        propia: this.monedaPropiaDe(p),
+        empresa: this.empresa(),
+        convertidos: this.convertidos().get(Number(p.id)) ?? [],
+      }),
     };
   });
 
@@ -511,6 +450,8 @@ export class KioscoPage implements AfterViewInit {
 
   private limpiezaId: ReturnType<typeof setTimeout> | null = null;
   private rearmeId: ReturnType<typeof setTimeout> | null = null;
+  /** Cambia al cancelar el rearme: el escaneo que venía en curso ya no reabre la cámara. */
+  private cadenaRearme = 0;
   /** Corta el rearme al salir: sin esto, la cámara se reabre sobre Inicio. */
   private saliendo = false;
 
@@ -549,16 +490,6 @@ export class KioscoPage implements AfterViewInit {
   }
 
   ngAfterViewInit(): void {
-    // Sin importes: solo para saber qué monedas ofrecer antes del primer
-    // escaneo. Si el central no tiene la query, la lista queda vacía.
-    this.conversion.convertir([]).subscribe((filas) => {
-      this.monedas.set(filas);
-      // Si el primer escaneo le ganó a esta consulta, convertirlo ahora.
-      if (this.producto() && this.convertidos().size === 0) {
-        this.cargarConversion();
-      }
-    });
-
     this.enfocar();
     if (this.modoCamara()) {
       void this.escanear();
@@ -590,6 +521,7 @@ export class KioscoPage implements AfterViewInit {
    * está abierto.
    */
   async escanear(): Promise<void> {
+    const cadena = this.cadenaRearme;
     const codigo = await this.escaner.escanear({
       titulo: 'Consultar precio',
       ayuda: 'Apuntá al código de barras',
@@ -599,12 +531,18 @@ export class KioscoPage implements AfterViewInit {
     this.enfocar();
     if (codigo) {
       this.texto.set(codigo);
-      this.buscar();
+      // El rearme cuenta desde que se ve el resultado: antes, el escáner
+      // taparía un precio que todavía se está convirtiendo. Con tope, para que
+      // una red colgada no deje la cámara sin volver a abrir.
+      await Promise.race([
+        this.buscar(),
+        new Promise((seguir) => setTimeout(seguir, MS_ANTES_DE_LIMPIAR)),
+      ]);
     }
 
     // Si la persona canceló, tampoco se insiste al instante: se le da tiempo
     // de leer el precio que quedó en pantalla o de tocar la configuración.
-    if (this.modoCamara() && !this.saliendo) {
+    if (this.modoCamara() && !this.saliendo && cadena === this.cadenaRearme) {
       this.rearmeId = setTimeout(() => void this.escanear(), MS_ANTES_DE_REARMAR);
     }
   }
@@ -621,13 +559,15 @@ export class KioscoPage implements AfterViewInit {
   }
 
   private cancelarRearme(): void {
+    this.cadenaRearme++;
     if (this.rearmeId) {
       clearTimeout(this.rearmeId);
       this.rearmeId = null;
     }
   }
 
-  buscar(): void {
+  /** Termina cuando el precio o el aviso ya están en pantalla. */
+  async buscar(): Promise<void> {
     const codigo = this.texto().trim();
     if (!codigo) {
       return;
@@ -637,16 +577,19 @@ export class KioscoPage implements AfterViewInit {
     this.error.set(null);
 
     const escaneo = ++this.escaneo;
-    this.busqueda.porEscaneo(codigo).subscribe({
-      next: (producto) => void this.confirmarYMostrar(producto, codigo, escaneo),
-      error: (err: Error) => {
-        if (this.escaneoViejo(escaneo)) return;
-        this.buscando.set(false);
-        this.texto.set('');
-        this.enfocar();
-        this.error.set(err.message);
-        this.programarLimpieza();
-      },
+    await new Promise<void>((listo) => {
+      this.busqueda.porEscaneo(codigo).subscribe({
+        next: (producto) => void this.confirmarYMostrar(producto, codigo, escaneo).finally(listo),
+        error: (err: Error) => {
+          listo();
+          if (this.escaneoViejo(escaneo)) return;
+          this.buscando.set(false);
+          this.texto.set('');
+          this.enfocar();
+          this.error.set(err.message);
+          this.programarLimpieza();
+        },
+      });
     });
   }
 
@@ -692,7 +635,32 @@ export class KioscoPage implements AfterViewInit {
       monedas = leidas;
     }
     this.monedasDelProducto.set(monedas);
+
+    const grupos = agruparPorOrigen(
+      conPrecio(producto).map((p) => ({ monto: precioDe(p), moneda: this.monedaPropiaDe(p) })),
+      this.empresa(),
+    );
+    const conversion = this.convertir(conPrecio(producto), grupos);
+    // Un precio en otra moneda espera su guaraní: mostrar los dólares y
+    // cambiarlos a la vista del cliente parece otro precio. El tope lo pone
+    // `ConversionPrecioService`; pasado, sale el precio en su moneda.
+    if (grupos.some((g) => g.monedaOrigenId != null)) {
+      const convertidos = await firstValueFrom(conversion);
+      if (this.escaneoViejo(escaneo)) return;
+      this.mostrar(producto, codigo);
+      this.convertidos.set(convertidos);
+      return;
+    }
+
+    // En guaraníes el precio no espera: las otras monedas llegan después.
     this.mostrar(producto, codigo);
+    if (grupos.length > 0) {
+      this.convirtiendo.set(true);
+      this.conversionSub = conversion.subscribe((convertidos) => {
+        this.convertidos.set(convertidos);
+        this.convirtiendo.set(false);
+      });
+    }
   }
 
   /** No se pudo saber en qué moneda están los precios: el aviso, sin importe (#139). */
@@ -726,7 +694,6 @@ export class KioscoPage implements AfterViewInit {
     this.producto.set(producto);
     this.elegidaId.set(null);
     this.cargarImagenes(producto);
-    this.cargarConversion();
     // Cuál de las presentaciones corresponde al código que se pasó: un
     // producto con unidad y caja tiene dos precios correctos a la vez.
     const referencias = codigosParaBuscar(codigo);
@@ -783,49 +750,43 @@ export class KioscoPage implements AfterViewInit {
     this.conversionSub?.unsubscribe();
     this.conversionSub = null;
     this.convertidos.set(new Map());
+    this.convirtiendo.set(false);
   }
 
   /**
-   * Pide al central los precios del producto en todas las monedas.
-   *
-   * Una sola consulta para todas: cambiar de bandera después es instantáneo
-   * y no vuelve a la red. Se descarta igual que las fotos si llega tarde.
+   * Los precios de las presentaciones en todas las monedas, por id de
+   * presentación. Una consulta por moneda de origen: un producto puede tener la
+   * unidad en guaraníes y la caja en dólares. Nunca falla: lo que el central no
+   * pudo convertir, falta.
    */
-  private cargarConversion(): void {
-    const lista = this.presentaciones();
-    if (lista.length === 0 || this.monedas().length <= 1) {
-      return;
+  private convertir(
+    lista: readonly Presentacion[],
+    grupos: readonly GrupoOrigen[],
+  ): Observable<ReadonlyMap<number, PrecioConvertido[]>> {
+    if (grupos.length === 0) {
+      return of(new Map());
     }
-    this.conversionSub?.unsubscribe();
-    // La moneda de cada precio ya se confirmó al escanear.
-    // Los importes en la moneda de la empresa van juntos a la consulta de
-    // siempre; los que tienen moneda propia, por grupo.
-    const grupos = agruparPorOrigen(
-      lista.map((p) => ({ monto: precioDe(p), moneda: this.monedaPropiaDe(p) })),
-      this.empresa(),
-    );
-    this.conversionSub = forkJoin(
+    return forkJoin(
       grupos.map((g) =>
         this.conversion.convertirDesde(g.montos, g.monedaOrigenId).pipe(map((filas) => ({ g, filas }))),
       ),
-    )
-      .subscribe((resultados) => {
-        const porMoneda = new Map<number, Map<number, number>>();
+    ).pipe(
+      map((resultados) => {
+        const porPresentacion = new Map<number, PrecioConvertido[]>();
         for (const { g, filas } of resultados) {
-          for (const fila of filas) {
-            const monedaId = Number(fila.moneda.id);
-            const porPresentacion = porMoneda.get(monedaId) ?? new Map<number, number>();
-            fila.montos.forEach((monto, j) => {
-              const id = lista[g.indices[j]]?.id;
-              if (monto != null && id != null) {
-                porPresentacion.set(Number(id), monto);
-              }
-            });
-            porMoneda.set(monedaId, porPresentacion);
-          }
+          g.indices.forEach((indice, j) => {
+            porPresentacion.set(
+              Number(lista[indice].id),
+              filas.flatMap(({ moneda, decimales, montos }) => {
+                const monto = montos[j];
+                return monto == null ? [] : [{ moneda, decimales, monto }];
+              }),
+            );
+          });
         }
-        this.convertidos.set(porMoneda);
-      });
+        return porPresentacion;
+      }),
+    );
   }
 
   /** La moneda propia del precio de la presentación; `null` = la de la empresa. */
@@ -833,52 +794,6 @@ export class KioscoPage implements AfterViewInit {
     const precioId = precioConIdEscogido(p)?.id;
     const leida = this.monedasDelProducto().get(String(precioId));
     return leida !== undefined ? leida : this.precioMoneda.monedaDe(precioId);
-  }
-
-  /** La fila del selector que corresponde a la moneda en que está el precio. */
-  private filaPropia(p: Presentacion | null): PreciosEnMoneda | null {
-    const propia = this.monedaPropiaDe(p);
-    if (!propia) {
-      return null;
-    }
-    return this.monedas().find((m) => mismaMoneda(m.moneda as Moneda, propia)) ?? null;
-  }
-
-  elegirMoneda(m: PreciosEnMoneda): void {
-    this.monedaId.set(Number(m.moneda.id));
-    // Igual que tocar una presentación: quien está mirando no pierde la ficha.
-    if (this.producto()) {
-      this.programarLimpieza();
-    }
-  }
-
-  /**
-   * La fila de la moneda de la empresa, que es en la que están los precios
-   * sin moneda propia. Sin la empresa resuelta, el guaraní por nombre.
-   */
-  private esMonedaBase(m: PreciosEnMoneda): boolean {
-    if (this.empresa() != null) {
-      return esMonedaEmpresa(m.moneda as Moneda, this.empresa());
-    }
-    return esGuarani(m.moneda.denominacion) || esGuarani(m.moneda.simbolo);
-  }
-
-  /**
-   * El importe en la moneda elegida, si el central lo convirtió. `null`
-   * cuando se está en guaraníes o la conversión todavía no llegó.
-   */
-  private convertido(p: Presentacion): { monto: number; fila: PreciosEnMoneda } | null {
-    const fila = this.monedaActual();
-    if (!fila || p.id == null) {
-      return null;
-    }
-    // La moneda en que ya está el precio se muestra tal cual, sin convertir.
-    const propia = this.monedaPropiaDe(p);
-    if (propia ? mismaMoneda(fila.moneda as Moneda, propia) : this.esMonedaBase(fila)) {
-      return null;
-    }
-    const monto = this.convertidos().get(Number(fila.moneda.id))?.get(Number(p.id));
-    return monto != null ? { monto, fila } : null;
   }
 
   /**
@@ -900,15 +815,14 @@ export class KioscoPage implements AfterViewInit {
     return medianas.get(Number(p.id)) ?? miniaturas.get(Number(p.id)) ?? null;
   }
 
-  /** El precio en la moneda en que está cargado. Sin moneda propia, guaraníes como siempre. */
-  private precioPropio(p: Presentacion): string {
-    const ref = referenciaDePrecio(this.monedaPropiaDe(p), this.empresa());
-    return formatearImporte(precioDe(p), ref.moneda, ref.simbolo);
-  }
-
   salir(): void {
     this.saliendo = true;
     this.cancelarRearme();
     void this.router.navigate(['/inicio']);
   }
+}
+
+/** Solo las que tienen precio: una sin precio no responde la pregunta. */
+function conPrecio(producto: Producto | null): Presentacion[] {
+  return (producto?.presentaciones ?? []).filter((p) => precioDe(p) != null);
 }

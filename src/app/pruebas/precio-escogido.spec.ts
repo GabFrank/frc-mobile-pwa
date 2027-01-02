@@ -92,7 +92,7 @@ describe('Precio escogido de una presentación (#142)', () => {
           useValue: { porEscaneo: vi.fn(), imagenesDePresentaciones: vi.fn(() => of(sinImagenes())) },
         },
         { provide: EscanerService, useValue: {} },
-        { provide: ConversionPrecioService, useValue: { convertir: vi.fn(() => of([])) } },
+        { provide: ConversionPrecioService, useValue: { convertirDesde: vi.fn(() => of([])) } },
         { provide: PrecioMonedaService, useValue: { listo: vi.fn(async () => undefined), monedaDe } },
         { provide: KioscoConfigService, useValue: { modo: signal('lector') } },
         { provide: DialogoService, useValue: {} },

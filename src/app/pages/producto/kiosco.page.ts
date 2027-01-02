@@ -45,8 +45,8 @@ const MS_ANTES_DE_LIMPIAR = 20_000;
  */
 const MS_ANTES_DE_REARMAR = 2_500;
 
-/** Desde cuántas letras se reserva otro renglón para el nombre del producto. */
-const NOMBRE_LARGO = 40;
+/** Letras del nombre que entran en un renglón: la letra crece con el ancho, así que vale en teléfono y tablet. */
+const LETRAS_POR_RENGLON = 20;
 
 /**
  * Consulta de precios para el salón.
@@ -104,7 +104,7 @@ const NOMBRE_LARGO = 40;
         </button>
       </header>
 
-      <main class="panel" [class.nombre-largo]="nombreLargo()">
+      <main class="panel" [style.--renglones]="renglonesNombre()">
         @if (buscando()) {
           <p class="mensaje">Buscando…</p>
         } @else if (error(); as e) {
@@ -219,12 +219,11 @@ const NOMBRE_LARGO = 40;
         que en una tablet la foto llene la pantalla y en un teléfono no
         empuje los precios fuera de la vista.
       */
-      --renglones-nombre: 2.4;
       --vitrina-max: max(
         200px,
         calc(
           100dvh - var(--kiosco-alto-barra) - 5 * var(--sp-8)
-            - var(--renglones-nombre) * var(--fs-kiosco-nombre) - var(--fs-kiosco-precio)
+            - 1.2 * var(--renglones) * var(--fs-kiosco-nombre) - var(--fs-kiosco-precio)
             - 1.3 * var(--fs-kiosco-real) - 1.3 * var(--fs-kiosco-dolar)
             - 1.5 * var(--fs-kiosco-etiqueta) - 1.5 * var(--fs-kiosco-nota)
         )
@@ -241,8 +240,6 @@ const NOMBRE_LARGO = 40;
       justify-content: safe center;
       text-align: center;
     }
-
-    .panel.nombre-largo { --renglones-nombre: 3.6; }
 
     /*
       Teléfono en vertical: el nombre arriba, la tira de presentaciones al
@@ -261,7 +258,7 @@ const NOMBRE_LARGO = 40;
       gap: var(--sp-6) var(--sp-3);
     }
     .ficha.unica {
-      max-width: var(--vitrina-max);
+      max-width: none;
       grid-template-columns: minmax(0, 1fr);
       grid-template-areas: 'nombre' 'vitrina' 'importe';
     }
@@ -281,6 +278,9 @@ const NOMBRE_LARGO = 40;
 
     .vitrina {
       grid-area: vitrina;
+      width: 100%;
+      max-width: var(--vitrina-max);
+      justify-self: center;
       aspect-ratio: 1;
       display: grid;
       place-items: center;
@@ -415,7 +415,10 @@ export class KioscoPage implements AfterViewInit {
   /** Se está mostrando el guaraní y faltan llegar las otras monedas. */
   readonly convirtiendo = signal(false);
 
-  readonly nombreLargo = computed(() => (this.producto()?.descripcion?.length ?? 0) > NOMBRE_LARGO);
+  /** Renglones que se le reservan al nombre: la foto cede ese alto para que los precios entren. */
+  readonly renglonesNombre = computed(() =>
+    Math.max(2, Math.ceil((this.producto()?.descripcion?.length ?? 0) / LETRAS_POR_RENGLON)),
+  );
 
   /**
    * Lo que se muestra de la presentación en la vitrina, armado una vez por
@@ -521,6 +524,8 @@ export class KioscoPage implements AfterViewInit {
    * está abierto.
    */
   async escanear(): Promise<void> {
+    // Tocar el botón mientras otro escaneo espera: aquel ya no reabre la cámara.
+    this.cancelarRearme();
     const cadena = this.cadenaRearme;
     const codigo = await this.escaner.escanear({
       titulo: 'Consultar precio',
@@ -566,13 +571,22 @@ export class KioscoPage implements AfterViewInit {
     }
   }
 
-  /** Termina cuando el precio o el aviso ya están en pantalla. */
+  /** Termina cuando los precios o el aviso ya están en pantalla. */
   async buscar(): Promise<void> {
     const codigo = this.texto().trim();
     if (!codigo) {
       return;
     }
 
+    // Se vacía al leerlo, no al mostrar: el lector escribe a continuación de lo
+    // que haya, y un segundo pase durante la espera juntaría los dos códigos.
+    this.texto.set('');
+    // El campo también a mano: si el Enter llega antes de que se redibuje, para
+    // Angular el valor no cambió y no lo toca.
+    const campo = this.campo()?.nativeElement;
+    if (campo) {
+      campo.value = '';
+    }
     this.buscando.set(true);
     this.error.set(null);
 
@@ -584,7 +598,6 @@ export class KioscoPage implements AfterViewInit {
           listo();
           if (this.escaneoViejo(escaneo)) return;
           this.buscando.set(false);
-          this.texto.set('');
           this.enfocar();
           this.error.set(err.message);
           this.programarLimpieza();
@@ -660,13 +673,14 @@ export class KioscoPage implements AfterViewInit {
         this.convertidos.set(convertidos);
         this.convirtiendo.set(false);
       });
+      // Termina al llegar o al cortarse: la cámara no tiene que taparlas.
+      await new Promise<void>((listo) => this.conversionSub?.add(listo));
     }
   }
 
   /** No se pudo saber en qué moneda están los precios: el aviso, sin importe (#139). */
   private sinMonedaConfirmada(): void {
     this.buscando.set(false);
-    this.texto.set('');
     this.enfocar();
     this.producto.set(null);
     this.escaneadaId.set(null);
@@ -677,9 +691,6 @@ export class KioscoPage implements AfterViewInit {
 
   private mostrar(producto: Producto | null, codigo: string): void {
     this.buscando.set(false);
-    // El campo se vacía siempre: el próximo producto llega solo, sin que
-    // nadie borre lo anterior.
-    this.texto.set('');
     this.enfocar();
 
     if (!producto) {

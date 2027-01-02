@@ -97,7 +97,8 @@ describe('Kiosco: los precios en las tres monedas', () => {
   };
 
   const escanear = async (c: KioscoPage, codigo: string) => {
-    c.texto.set(codigo);
+    // El lector escribe a continuación de lo que haya en el campo.
+    c.texto.set(c.texto() + codigo);
     void c.buscar();
     await pasar();
   };
@@ -238,5 +239,63 @@ describe('Kiosco: los precios en las tres monedas', () => {
     await pasar(10_000);
     expect(escanearCamara).toHaveBeenCalledTimes(2);
     c.salir();
+  });
+
+  it('pasar el mismo producto otra vez durante la espera no junta los dos códigos', async () => {
+    const c = montar();
+    respuestas[DESDE_US] = () => NEVER;
+    await escanear(c, 'perfume');
+    await escanear(c, 'perfume');
+    await pasar(4_000);
+    expect(enPantalla(c)).toEqual(['US$ 27,26']);
+  });
+
+  it('lo que el lector va escribiendo no se borra cuando sale el precio anterior', async () => {
+    const c = montar();
+    respuestas[DESDE_US] = () => NEVER;
+    await escanear(c, 'perfume');
+    c.texto.set('cerv');
+    await pasar(4_000);
+    expect(c.texto()).toBe('cerv');
+  });
+
+  it('tocar el botón de escanear durante la espera no deja dos cámaras en cadena', async () => {
+    const c = montar('camara');
+    codigos = ['perfume'];
+    respuestas[DESDE_US] = () => NEVER;
+    await pasar(1_000);
+    escanearCamara.mockImplementation(() => new Promise(() => undefined));
+    void c.escanear();
+    await pasar(10_000);
+    expect(escanearCamara).toHaveBeenCalledTimes(2);
+    c.salir();
+  });
+
+  it('en guaraníes, la cámara no tapa los reales y dólares que están llegando', async () => {
+    const c = montar('camara');
+    codigos = ['cerveza'];
+    const respuesta = new Subject<PreciosEnMoneda[]>();
+    respuestas[DESDE_GS] = () => respuesta;
+    await pasar(3_500);
+    expect(escanearCamara).toHaveBeenCalledTimes(1);
+    respuesta.next(filas([4500, 51000], [4.5, 51], [0.75, 8.5]));
+    respuesta.complete();
+    await pasar(2_400);
+    expect(escanearCamara).toHaveBeenCalledTimes(1);
+    await pasar(100);
+    expect(escanearCamara).toHaveBeenCalledTimes(2);
+    c.salir();
+  });
+
+  it('el campo queda vacío aunque el Enter llegue antes de que se redibuje', async () => {
+    montar();
+    await pasar(100);
+    const campo = document.querySelector<HTMLInputElement>('.campo')!;
+    respuestas[DESDE_US] = () => NEVER;
+    campo.value = 'perfume';
+    campo.dispatchEvent(new Event('input', { bubbles: true }));
+    campo.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await pasar(100);
+    expect(campo.value).toBe('');
   });
 });

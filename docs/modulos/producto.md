@@ -54,11 +54,12 @@ Consulta y edición de productos, y **el modo consulta de precios** — una pant
 
 > ⚠️ **Gotcha — el foco se re-fuerza con `setTimeout` en cuatro lugares.** Es frágil pero necesario: sin eso, cualquier interacción táctil roba el foco y el lector deja de funcionar. Si tocás este componente, verificá el foco en device real, no en navegador.
 
-**En la PWA (`kiosco.page.ts`) cada presentación muestra su foto.** Hay una tira de miniaturas al costado, la elegida se ve en grande y su precio va debajo; arranca en la presentación escaneada. Cuatro cosas que no se ven en el código a primera vista:
+**En la PWA (`kiosco.page.ts`) cada presentación muestra su foto.** Hay una tira de miniaturas al costado, la elegida se ve en grande y su precio va debajo; arranca en la presentación escaneada. Seis cosas que no se ven en el código a primera vista:
 
 - **Las fotos se piden aparte**, con `presentacionesPorProductoId { id imagenPrincipal imagenPrincipalMediana }`, después de mostrar el precio. No van en `productoPorCodigo` porque esa query la usan también recepción y transferencias, y cada foto es un data URI de varios KB.
 - **`Presentacion.imagenPrincipal` nunca es `null`.** Sin foto, el central devuelve un PNG genérico; las fotos reales vienen como `data:image/jpg`. `imagenDePresentacion()` descarta el PNG.
-- **El selector de moneda no convierte en el cliente.** `frc-mobile` multiplicaba por `1 / cambio`; acá `convertirPreciosMobile(montosGs)` devuelve cada precio ya convertido y redondeado con `Moneda.decimales`, en una sola consulta para todas las monedas. Una moneda inactiva o sin cotización no se ofrece. Contra un central sin la query, no hay selector.
+- **Guaraníes, reales y dólares a la vez, y ninguno se calcula en el cliente.** `convertirPreciosMobile` y, para un precio en otra moneda, `convertirPreciosDesdeMobile` devuelven los importes convertidos y redondeados con `Moneda.decimales`. `lineasDePrecio()` decide el orden: el guaraní va en grande aunque el precio esté en dólares (farmacia), y la moneda propia sale tal cual está cargada. Un precio que no está en guaraníes espera su conversión hasta 4 s; si no llega, sale solo en su moneda. Una moneda inactiva o sin cotización no aparece.
+- **Una conversión que falla no se reintenta como guaraníes.** Se hacía, para un central viejo, y un corte de red convertía US$ 27,26 como ₲ 27.
 - **La moneda de un precio se confirma al escanear** (#178). La lista de la sesión (`PrecioMonedaService`) se refresca cada 15 minutos y al volver al primer plano, pero un precio que no está en ella puede ser uno recién creado en dólares: el kiosco lee la moneda de ese producto (`monedasDeProducto()`) antes de mostrarlo. Sin respuesta, «No se pudo confirmar el precio», sin importe. Contra un central sin precios en moneda no pregunta.
 - **Dos tamaños, cada uno para lo suyo.** La tira usa `imagenPrincipal`, la miniatura de 250 px; la foto grande usa `imagenPrincipalMediana`, de hasta 800 px, para que no se vea blanda en una tablet. La mediana sí llega `null` sin foto. Si el central todavía no generó la mediana de una foto manda el original: se ve bien, pero pesa. Contra un central sin el campo, la consulta de fotos falla en silencio y el kiosco queda sin fotos.
 
@@ -285,10 +286,9 @@ Tres cosas definen el modo, y las tres se prueban en el bloque 26:
 3. **El precio se borra solo a los 20 segundos** — si no, el próximo cliente
    lee un precio que no es el suyo.
 
-> **El selector de moneda no se porta, y es una decisión.** `frc-mobile`
-> multiplicaba el precio por un tipo de cambio en el cliente. Acá el dinero lo
-> calcula el backend (regla 6): cuando las sucursales de frontera lo
-> necesiten, el precio convertido tiene que venir del central.
+> **El selector de moneda no existe, y es una decisión.** La pantalla muestra
+> las tres monedas a la vez: el cliente no toca nada. Las conversiones las hace
+> el central, no el cliente como en `frc-mobile`.
 
 ## Productos vencidos — `/producto/vencidos`
 

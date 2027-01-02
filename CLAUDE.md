@@ -294,7 +294,7 @@ Verificación: **115 archivos de test, 1.476 tests**, cero errores de tipos, AOT
 
 ⚠️ **Las notificaciones push necesitan las dos mitades.** El cliente acuña un token de FCM —no una suscripción cruda— y lo ata al `idDispositivo` de **su** sesión; sin esa fila, el central escribe el token en la primera sesión abierta del usuario, que puede ser la de otro aparato. Y el destino del aviso viaja **dentro** del `notification`, no en el `data` del mensaje, o tocarlo no abre nada. Ver [`docs/arquitectura/web-push.md`](docs/arquitectura/web-push.md).
 
-⚠️ **Las monedas del kiosco necesitan un central con `convertirPreciosMobile`** (rama `feat/kiosco-precios-en-moneda` del central, 2026-10-01). Es una query nueva y sin migración: contra un central viejo el selector de banderas **no aparece** y el kiosco sigue en guaraníes, así que publicar la PWA antes no rompe nada.
+⚠️ **Las monedas del kiosco necesitan un central con `convertirPreciosMobile`** (rama `feat/kiosco-precios-en-moneda` del central, 2026-10-01). Es una query nueva y sin migración: contra un central viejo el kiosco muestra **solo** el precio en su moneda, sin reales ni dólares, así que publicar la PWA antes no rompe nada.
 
 ⚠️ **«Verificar para transporte» necesita un central con `verificarParaTransporteMobile`** (rama `feature/chofer-verificacion-transporte` del central, 2026-10-02). Es una mutation nueva y sin migración, pero **reemplaza al avance de esa etapa**: contra un central viejo el diálogo del chofer muestra el error y la transferencia **no pasa a transporte**. Las dos mitades se publican juntas. Ver «Pasar a transporte: el chofer» en [`docs/modulos/transferencias.md`](docs/modulos/transferencias.md).
 

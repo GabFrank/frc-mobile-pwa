@@ -27,10 +27,6 @@ export function monedasPorPrecio(
   return mapa;
 }
 
-function mismaMoneda(a: Moneda | null | undefined, b: Moneda | null | undefined): boolean {
-  return a?.id != null && b?.id != null && String(a.id) === String(b.id);
-}
-
 /**
  * Qué `monedaId` mandar en `savePrecioPorSucursal`, o `undefined` para no
  * mandar la clave.
@@ -230,5 +226,3 @@ export function agruparPorOrigen(
   });
   return [...grupos.values()];
 }
-
-export { mismaMoneda };

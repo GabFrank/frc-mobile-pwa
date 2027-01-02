@@ -125,3 +125,16 @@ producto no tiene tope propio (ya era así).
 - **Eje B** (revisar; 4 mayores y 6 menores): aplicados los cuatro mayores —limpieza que corta la espera, cámara que tapa el
   precio, respuesta tardía, presentaciones en monedas distintas— y los menores del pie, el alto reservado, el umbral del
   nombre y la vuelta atrás. Sin aplicar: un tope para la búsqueda del producto, previo a este cambio.
+
+## Registro de la implementación
+
+- Las fases 1 y 2 van en un commit: sin el método `convertir()`, la pantalla vieja no compila.
+- `kiosco-precios.component.ts` no estaba en el plan: los estilos pasaban el presupuesto de 4 kB del componente.
+- No hizo falta cancelar la limpieza en `buscar()`: la espera no usa la suscripción que la limpieza corta. El test queda.
+- El umbral de 40 letras se reemplazó por renglones estimados (20 letras cada uno) y el nombre usa todo el ancho: con 64
+  letras ocupaba cinco renglones y empujaba los precios.
+- El rearme de la cámara tiene un tope de 20 s, para que una búsqueda colgada no la deje cerrada, y abrir la configuración
+  durante la espera lo cancela.
+- La auditoría del diff encontró, y se corrigió con pruebas: dos pases del mismo producto durante la espera juntaban los
+  códigos; el botón de escanear en medio de la espera dejaba dos cámaras en cadena; y la cámara podía tapar reales y
+  dólares todavía en camino.

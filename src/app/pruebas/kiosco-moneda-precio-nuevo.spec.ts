@@ -46,7 +46,7 @@ describe('Kiosco con un precio que no está en la lista de la sesión (#178)', (
         { provide: Router, useValue: { navigate: vi.fn() } },
         { provide: ProductoBusquedaService, useValue: { porEscaneo, imagenesDePresentaciones: vi.fn(() => of(sinImagenes())) } },
         { provide: EscanerService, useValue: {} },
-        { provide: ConversionPrecioService, useValue: { convertir: vi.fn(() => of([])) } },
+        { provide: ConversionPrecioService, useValue: { convertirDesde: vi.fn(() => of([])) } },
         {
           provide: PrecioMonedaService,
           useValue: {
@@ -71,7 +71,7 @@ describe('Kiosco con un precio que no está en la lista de la sesión (#178)', (
   const escanear = async (c: KioscoPage, codigo = '1') => {
     c.texto.set(codigo);
     c.buscar();
-    for (let i = 0; i < 5; i++) await Promise.resolve();
+    for (let i = 0; i < 15; i++) await Promise.resolve();
   };
 
   it('lo muestra en dólares, no en guaraníes', async () => {
@@ -79,14 +79,14 @@ describe('Kiosco con un precio que no está en la lista de la sesión (#178)', (
     await escanear(c);
 
     expect(consulta).toHaveBeenCalledWith(15733);
-    expect(c.vitrina()?.precio).toBe('US$ 27,26');
+    expect(c.vitrina()?.lineas[0].texto).toBe('US$ 27,26');
   });
 
   it('un precio en guaraníes sale como siempre', async () => {
     const { c } = montar(async () => new Map([['20', null]]));
     await escanear(c, '2');
 
-    expect(c.vitrina()?.precio).toBe('₲ 5.000');
+    expect(c.vitrina()?.lineas[0].texto).toBe('₲ 5.000');
   });
 
   it.each<[string, Monedas]>([
@@ -107,7 +107,7 @@ describe('Kiosco con un precio que no está en la lista de la sesión (#178)', (
     expect(consulta).not.toHaveBeenCalled();
 
     sesion.preciosOtraMoneda.set(new Map());
-    expect(c.vitrina()?.precio).toBe('US$ 27,26');
+    expect(c.vitrina()?.lineas[0].texto).toBe('US$ 27,26');
   });
 
   it('con un central viejo no consulta', async () => {
@@ -115,7 +115,7 @@ describe('Kiosco con un precio que no está en la lista de la sesión (#178)', (
     await escanear(c, '2');
 
     expect(consulta).not.toHaveBeenCalled();
-    expect(c.vitrina()?.precio).toBe('₲ 5.000');
+    expect(c.vitrina()?.lineas[0].texto).toBe('₲ 5.000');
   });
 
   it('un precio sin id no consulta ni deja al producto sin precio', async () => {
@@ -124,7 +124,7 @@ describe('Kiosco con un precio que no está en la lista de la sesión (#178)', (
     await escanear(c);
 
     expect(consulta).not.toHaveBeenCalled();
-    expect(c.vitrina()?.precio).toBe('₲ 9.000');
+    expect(c.vitrina()?.lineas[0].texto).toBe('₲ 9.000');
   });
 
   it('la respuesta de un escaneo viejo no pisa al nuevo', async () => {
@@ -139,6 +139,6 @@ describe('Kiosco con un precio que no está en la lista de la sesión (#178)', (
     await escanear(c, '');
 
     expect(c.producto()?.id).toBe(2);
-    expect(c.vitrina()?.precio).toBe('₲ 5.000');
+    expect(c.vitrina()?.lineas[0].texto).toBe('₲ 5.000');
   });
 });

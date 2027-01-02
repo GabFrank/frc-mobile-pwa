@@ -31,7 +31,7 @@ describe('Kiosco con la lista de monedas sin respuesta (#139)', () => {
           useValue: { porEscaneo: vi.fn(() => of(producto)), imagenesDePresentaciones: vi.fn(() => of(sinImagenes())) },
         },
         { provide: EscanerService, useValue: {} },
-        { provide: ConversionPrecioService, useValue: { convertir: vi.fn(() => of([])) } },
+        { provide: ConversionPrecioService, useValue: { convertirDesde: vi.fn(() => of([])) } },
         { provide: PrecioMonedaService, useValue: { listo, monedaDe: () => null } },
         { provide: KioscoConfigService, useValue: { modo: signal('lector') } },
         { provide: DialogoService, useValue: {} },

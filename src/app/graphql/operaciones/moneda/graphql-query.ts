@@ -22,10 +22,10 @@ export const monedasQuery = gql`
  *
  * **La conversión la hace el central**, con la última cotización y los
  * decimales de la moneda (regla 6). `montos` vuelve en el mismo orden que
- * `montosGs`. Con `montosGs: []` sirve para saber qué monedas hay.
+ * `montosGs`.
  *
  * ⚠️ Necesita un central con `convertirPreciosMobile`. Contra uno viejo la
- * query falla, y el kiosco se queda en guaraníes sin selector.
+ * query falla, y el kiosco muestra solo el guaraní.
  */
 export const convertirPreciosQuery = gql`
   query ($montosGs: [Float]!) {
@@ -46,7 +46,7 @@ export const convertirPreciosQuery = gql`
  * vez de guaraníes (`null` = la moneda de la empresa, como la de arriba).
  *
  * ⚠️ Solo existe en un central con precios en otra moneda. Contra uno viejo
- * falla, y `ConversionPrecioService` vuelve a `convertirPreciosMobile`.
+ * falla, y el kiosco muestra el precio en su moneda sin convertir.
  */
 export const convertirPreciosDesdeQuery = gql`
   query ($montos: [Float]!, $monedaOrigenId: ID) {

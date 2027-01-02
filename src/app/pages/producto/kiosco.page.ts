@@ -107,7 +107,7 @@ const LETRAS_POR_RENGLON = 20;
       <!-- El @for de un solo elemento vuelve a crear la línea en cada vuelta, y así arranca llena. -->
       <div class="tiempo" aria-hidden="true">
         @if (producto() && !buscando()) {
-          @for (vuelta of [vueltaLimpieza()]; track vuelta) {
+          @for (vuelta of [{ id: vueltaLimpieza() }]; track vuelta.id) {
             <div class="tiempo-resta" [style.--duracion]="duracionLimpieza"></div>
           }
         }

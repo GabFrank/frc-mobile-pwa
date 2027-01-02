@@ -3011,7 +3011,7 @@ Para que no se reporte como falla:
 | Transferencias: **elegir el lote en la preparación** | No portado. Elegir el lote al **cargar** el producto sí (bloque 52). El escritorio deja reasignarlo también mientras se prepara la mercadería (`etapaAsignacionLote: PREPARACION`); acá esa etapa sigue resolviéndose por FEFO o por lo que se eligió al cargar |
 | Transferencias: **repartir un renglón entre varios lotes** | No portado, y el escritorio tampoco lo hace. El central lo acepta; acá se carga el producto dos veces |
 | Producto: **alta** | No portada. Detalle, modo kiosco, vencidos y **edición** ya están (bloques 25 a 27 y 56) |
-| Kiosco: selector de moneda | No portado **a propósito**: `frc-mobile` convertía multiplicando en el cliente, y acá el dinero lo calcula el backend. Necesita que el central mande el precio convertido |
+| Kiosco: selector de moneda | **No hace falta**: se ven guaraníes, reales y dólares a la vez, convertidos por el central (bloque 125) |
 | Recibir push (FCM) | No portado — la bandeja sí |
 | Aprobar vales desde la bandeja | El mobile nunca tuvo la mutation |
 | Escáner de códigos | Implementado — falta probarlo en dispositivos de sucursal |
@@ -6978,71 +6978,12 @@ entra sin scroll: nombre, foto, etiqueta y precio.
 
 ---
 
-## Bloque 74 — Precios en otra moneda en el kiosco *(nuevo)*
+## Bloque 74 — Precios en otra moneda en el kiosco *(reemplazado por el 125)*
 
-**Por qué está acá:** el kiosco vuelve a tener el selector de banderas de
-`frc-mobile` (₲, R$, US$, AR$), pero **la conversión la hace el central**
-con la query nueva `convertirPreciosMobile`: última cotización y los
-decimales de cada moneda. `frc-mobile` multiplicaba en el teléfono.
+Probaba el selector de banderas, que ya no existe: el kiosco muestra guaraníes, reales y dólares a la vez. Los casos
+que seguían valiendo —central sin la consulta, moneda sin cotización, precio largo en una línea— están en el bloque 125.
 
-⚠️ **Necesita el central de la rama `feat/kiosco-precios-en-moneda`.**
-Contra un central sin esa query el selector no aparece (caso 74.6).
-
-### 74.1 · El botón aparece al entrar
-1. Abrir `/kiosco`, sin escanear nada.
-
-**Esperado:** justo debajo de la barra roja, a la izquierda, un botón rojo
-redondo con la bandera de Paraguay. No tapa el nombre del producto cuando se
-escanea uno.
-
-### 74.2 · Abrir y cerrar el selector
-1. Tocar el botón.
-2. Tocar la X.
-
-**Esperado:** al tocar, el botón pasa a ser una X y a su derecha aparecen
-las banderas de las monedas con cotización cargada, en orden de id, todas en
-una línea en un teléfono de 360 px o más (en uno más angosto bajan a una
-segunda línea, sin salirse de la pantalla). La de
-Paraguay tiene un anillo blanco. La X cierra la fila.
-
-### 74.3 · Ver un precio en reales
-1. Escanear `7840050006385` (PILSEN CLASICA, unidad).
-2. Abrir el selector y tocar Brasil.
-
-**Esperado:** el precio grande pasa a «R$ x,xx», con los decimales de la
-moneda; debajo aparece «₲ 3.500» chico como referencia. La fila de banderas
-se cierra sola. El botón muestra ahora la bandera de Brasil. El importe
-coincide con `3500 / cotización del real` redondeado a los decimales de la
-moneda.
-
-### 74.4 · La moneda queda elegida entre escaneos
-1. Con reales elegidos, escanear otro producto.
-2. Tocar la miniatura del pack.
-
-**Esperado:** el producto nuevo sale directamente en reales, y el pack
-también. Volver a guaraní (bandera de Paraguay) muestra «₲» sin la línea de
-referencia.
-
-### 74.5 · Un precio largo entra en una línea
-1. Elegir pesos argentinos o la moneda con el importe más largo y escanear
-   el pack más caro que tengas.
-
-**Esperado:** el precio se achica para entrar en **una** línea; no se corta
-ni se sale de la pantalla, en el teléfono en vertical.
-
-### 74.6 · Central sin la query
-1. Apuntar la PWA a un central que **no** tenga `convertirPreciosMobile`
-   (por ejemplo producción hoy).
-2. Abrir `/kiosco` y escanear.
-
-**Esperado:** **no aparece** el botón de monedas y los precios salen en
-guaraníes como antes. Ningún aviso de error en pantalla.
-
-### 74.7 · Moneda sin cotización
-1. En el desktop, una moneda activa sin ninguna cotización cargada.
-2. Abrir el selector.
-
-**Esperado:** esa moneda **no aparece** en la fila. Las demás sí.
+---
 
 ## Bloque 75 — El chofer en la verificación para transporte *(nuevo, sin probar)*
 
@@ -8930,10 +8871,8 @@ bien. Lo mismo con «Desactivar» y «Marcar principal». Estado: pendiente.
 
 ### 101.3 · Kiosco en guaraníes
 1. Entrar al kiosco de precios y escanear un producto
-2. Tocar otra bandera y volver a la del guaraní
 
-**Esperado:** el precio sale en guaraníes y, en otra moneda, el convertido con el
-guaraní abajo, igual que antes. En Network, la conversión usa
+**Esperado:** el precio sale en guaraníes, grande, y debajo reales y dólares. En Network, la conversión usa
 `convertirPreciosMobile` (no `convertirPreciosDesdeMobile`). Estado: pendiente.
 
 ### 101.4 · Precio nuevo en dólares *(central con precios en moneda)*
@@ -8959,9 +8898,9 @@ Guaraní. Elegir Guaraní con PRECIOS = USD y agregar: la mutation manda el
 ### 101.7 · Kiosco con un precio en dólares
 1. Escanear el producto del 101.4 en el kiosco
 
-**Esperado:** arranca en «US$ 4,50» (la bandera del dólar activa), **sin pasar antes por un importe en guaraníes**; en Network no hay consulta de moneda por producto. Tocar la bandera
-del guaraní: sale el convertido en guaraníes con el dólar abajo como referencia;
-en Network, `convertirPreciosDesdeMobile` con `monedaOrigenId` del dólar. Estado: pendiente.
+**Esperado:** «Buscando…» y después el guaraní convertido en grande, reales, y «US$ 4,50» **tal como está cargado**, sin
+pasar antes por otro importe; en Network, `convertirPreciosDesdeMobile` con `monedaOrigenId` del dólar y ninguna consulta
+de moneda por producto. Estado: ver el bloque 125.
 
 ### 101.8 · Contra el central de hoy
 1. Contra un central sin precios en moneda, repetir 101.1 a 101.3
@@ -9697,17 +9636,17 @@ Preparación: entrar al kiosco **antes** de cargar el precio y no recargar ni ce
 ### 120.1 · El precio nuevo sale en dólares *(el que importa)*
 1. Con el kiosco abierto, cargar desde otro equipo un producto con precio en US$ (por ejemplo 27,26) › escanearlo
 
-**Esperado:** «US$ 27,26» y la bandera del dólar. Nunca «₲ 27».
+**Esperado:** «US$ 27,26» en la línea del dólar y arriba su equivalente en guaraníes. Nunca «₲ 27».
 
 ### 120.2 · Los precios en guaraníes no cambian
 1. Escanear un producto en guaraníes
 
 **Esperado:** «₲ 3.500», como siempre, sin demora que se note.
 
-### 120.3 · Ver el precio nuevo en otra moneda
-1. Con el producto de 120.1, elegir reales y después guaraníes
+### 120.3 · El precio nuevo en las otras monedas
+1. Con el producto de 120.1 en pantalla, mirar guaraníes y reales
 
-**Esperado:** el importe convertido desde dólares, con «US$ 27,26» abajo. Nunca «R$ 0,03».
+**Esperado:** los importes convertidos desde dólares. Nunca «R$ 0,03».
 
 ### 120.4 · Sin respuesta, y reintentar
 1. DevTools › bloquear o colgar `MonedaDePreciosDeProducto` (la consulta `producto(id)` con `moneda`) › escanear
@@ -9869,6 +9808,73 @@ empresa. **Se publica primero la PWA**: contra una PWA sin el archivo nuevo, And
 
 ---
 
+## Bloque 125 — Kiosco: guaraníes, reales y dólares a la vez *(nuevo)*
+
+El cliente ve los tres precios sin tocar nada: el guaraní en grande y, debajo, reales y dólares con su bandera. Ya no hay
+botón de monedas. El peso argentino no se muestra. Tablet **parada**. Solo PWA.
+
+Datos en el alpha: ACTOCEF `7841134003016` (en guaraníes), COCA COLA 1.5 L `7840058000675` (en **dólares**, US$ 5,85),
+ACCORD 100 COMP `7840653006935` (dos presentaciones), LOREAL ELVIVE `7509552911411` (nombre de 64 letras).
+
+### 125.1 · Precio en guaraníes (bodega)
+1. Escanear `7841134003016`
+
+**Esperado:** «₲ 107.800» grande al instante; debajo «R$» y «US$» con su bandera, los dos del mismo tamaño. La foto **no
+se mueve** cuando llegan. Sin «AR$» ni botón de banderas.
+
+### 125.2 · Precio en dólares (farmacia) *(el que importa)*
+1. Escanear `7840058000675` › comparar los tres importes con lo que muestra la caja para ese producto
+
+**Esperado:** «Buscando…» un instante y después las tres líneas juntas: el guaraní arriba, reales, y «US$ 5,85» tal como
+está cargado. **Nunca «₲ 6»**, ni el dólar en grande que después cambia a guaraníes.
+
+### 125.3 · Otra presentación
+1. Escanear `7840653006935` › tocar **×1** › escanear otro producto sin tocar el campo
+2. Pasar el producto en dólares **dos veces seguidas**, sin esperar el precio
+
+**Esperado:** en 1, cambian los tres importes y el lector sigue escribiendo. En 2, el precio, nunca «Producto no
+encontrado».
+
+### 125.4 · Nombre e importe largos
+1. Escanear `7509552911411` › escanear el producto más caro que haya
+
+**Esperado:** nombre, foto y los tres precios entran **sin scroll**; cada importe, en una línea.
+
+### 125.5 · La conversión falla o no contesta
+1. DevTools › bloquear o colgar `convertirPreciosDesdeMobile` › escanear el producto en dólares
+2. Lo mismo con `convertirPreciosMobile` y un producto en guaraníes
+
+**Esperado:** en 1, «US$ 5,85» solo y en grande (a los 4 s si quedó colgada); no cambia después. En 2, el guaraní solo.
+Lo mismo contra un central que no tenga esas consultas. Ningún aviso de error.
+
+### 125.6 · Moneda apagada o sin cotización
+1. En el escritorio, desactivar el real › escanear de nuevo, **sin** salir del kiosco › volver a activarlo
+
+**Esperado:** la línea de reales no aparece; las otras dos sí. Al reactivarlo, vuelve en el próximo escaneo.
+
+### 125.7 · Modo cámara
+1. Con el kiosco en modo *Cámara*, leer el producto en dólares
+
+**Esperado:** la cámara se vuelve a abrir unos 2,5 s **después** de que se ve el precio, nunca encima de «Buscando…».
+
+### 125.8 · La tablet de la góndola
+1. En la tablet real, parada y con el lector, repetir 125.1 a 125.3 mirando desde donde se para el cliente
+
+**Esperado:** los tres importes se leen sin acercarse.
+
+### 125.9 · La línea de tiempo
+1. Escanear `7840653006935` y mirar la línea naranja bajo la barra roja
+2. Antes de que se termine, tocar **×1**
+
+**Esperado:** en 1, se va achicando y se termina a los 20 s, justo cuando se borra el producto. En 2, vuelve a empezar
+llena. Con «Buscando…» y en la pantalla de espera no hay línea.
+
+> Chrome, 2027-01-02 (central alpha local, 800×1280, 360×740 y 1280×800, claro y oscuro): 125.1 a 125.5 ✅. 125.6 con la
+> respuesta del central alterada, sin apagar la moneda: ⚠️. 125.7 ✅ escribiendo el código a mano en el escáner, sin cámara.
+> Falta 125.8, y comparar 125.2 con la caja.
+
+---
+
 ## Resumen para completar
 
 | Bloque | Casos | ✅ | ⚠️ | ❌ |
@@ -9947,7 +9953,7 @@ empresa. **Se publica primero la PWA**: contra una PWA sin el archivo nuevo, And
 | 71 · Margen de los diálogos | 3 | 3 | | |
 | 72 · Las horas de la tarjeta «Hoy» en Marcación | 2 | 1 | | |
 | 73 · Fotos de las presentaciones en el kiosco | 10 | | | |
-| 74 · Precios en otra moneda en el kiosco | 7 | | | |
+| 74 · Precios en otra moneda en el kiosco *(reemplazado por el 125)* | 0 | | | |
 | 75 · El chofer en la verificación para transporte | 10 | | | |
 | 76 · Abrir caja: elegir la sucursal | 7 | | | |
 | 77 · El balance impreso al cerrar caja | 4 | | | |
@@ -9997,7 +10003,8 @@ empresa. **Se publica primero la PWA**: contra una PWA sin el archivo nuevo, And
 | 122 · Compras: cargar solo los productos reconocidos | 8 | 7 | | |
 | 123 · El logo y el nombre siguen al servidor elegido | 4 | | | |
 | 124 · El ícono de las notificaciones, según la empresa | 3 | | | |
-| **Total** | **980** | | | |
+| 125 · Kiosco: guaraníes, reales y dólares a la vez | 9 | 7 | 1 | |
+| **Total** | **982** | | | |
 
 > El total se recalcula **sumando la columna «Casos»**, no arrastrando el
 > número anterior. Al 2026-09-04 la tabla venía diciendo **494** cuando las

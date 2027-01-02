@@ -14,7 +14,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { UsuarioLoginGQL } from 'src/app/graphql/personas/usuario/graphql/usuarioLogin';
 import { NotificacionService } from '../ui/notificacion.service';
-import { DatosService, esFalloDeTransporte } from './datos.service';
+import { DatosService, esCampoDesconocido, esFalloDeTransporte } from './datos.service';
 
 const URL = 'http://central.prueba/graphql';
 
@@ -98,5 +98,33 @@ describe('esFalloDeTransporte, con Apollo real', () => {
     );
 
     expect(esFalloDeTransporte(error)).toBe(false);
+  });
+
+  describe('esCampoDesconocido (#209)', () => {
+    const conError = (message: string) => (peticion: TestRequest) => peticion.flush({ data: null, errors: [{ message }] });
+
+    it.each([
+      // El primero, tal cual lo devuelve el central (graphql-java 18.5).
+      "Validation error of type FieldUndefined: Field 'preciosEnOtraMoneda' in type 'Query' is undefined @ 'preciosEnOtraMoneda'",
+      "Validation error (FieldUndefined@[data]) : Field 'preciosEnOtraMoneda' in type 'Query' is undefined",
+    ])('un rechazo por esquema lo es: %s', async (mensaje) => {
+      const error = await errorAnte(conError(mensaje));
+      expect(esCampoDesconocido(error)).toBe(true);
+      expect(esCampoDesconocido(error, /monedaEmpresa/)).toBe(false);
+    });
+
+    it('una excepción del resolver no lo es', async () => {
+      const error = await errorAnte(conError('Exception while fetching data (/data) : could not extract ResultSet'));
+      expect(esCampoDesconocido(error)).toBe(false);
+    });
+
+    it.each([401, 504])('un %s no lo es', async (status) => {
+      expect(esCampoDesconocido(await errorAnte(conStatus(status)))).toBe(false);
+    });
+
+    it('sin respuesta del servidor no lo es', async () => {
+      const error = await errorAnte((peticion) => peticion.error(new ProgressEvent('error')));
+      expect(esCampoDesconocido(error)).toBe(false);
+    });
   });
 });

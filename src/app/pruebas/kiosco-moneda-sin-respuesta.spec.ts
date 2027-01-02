@@ -19,7 +19,11 @@ import { KioscoPage } from 'src/app/pages/producto/kiosco.page';
  * un importe en una moneda que nadie confirmó (ante un cliente).
  */
 describe('Kiosco con la lista de monedas sin respuesta (#139)', () => {
-  const producto = { id: 5, descripcion: 'BANES FORTE', presentaciones: [] };
+  const producto = {
+    id: 5,
+    descripcion: 'BANES FORTE',
+    presentaciones: [{ id: 50, cantidad: 1, precios: [{ id: 500, precio: 27.26, principal: true, activo: true }] }],
+  };
 
   const montar = (alReintentar: (sesion: MonedasSesion) => void) => {
     const listo = vi.fn(async () => alReintentar(TestBed.inject(MonedasSesion)));
@@ -32,7 +36,7 @@ describe('Kiosco con la lista de monedas sin respuesta (#139)', () => {
         },
         { provide: EscanerService, useValue: {} },
         { provide: ConversionPrecioService, useValue: { convertirDesde: vi.fn(() => of([])) } },
-        { provide: PrecioMonedaService, useValue: { listo, monedaDe: () => null } },
+        { provide: PrecioMonedaService, useValue: { listo, monedaDe: () => null, monedasDeProducto: async () => null } },
         { provide: KioscoConfigService, useValue: { modo: signal('lector') } },
         { provide: DialogoService, useValue: {} },
       ],
@@ -49,8 +53,7 @@ describe('Kiosco con la lista de monedas sin respuesta (#139)', () => {
   const escanear = async (c: KioscoPage) => {
     c.texto.set('7840653007697');
     c.buscar();
-    await Promise.resolve();
-    await Promise.resolve();
+    for (let i = 0; i < 5; i++) await Promise.resolve();
   };
 
   it('reintenta la lista antes de mostrar y, si responde, muestra el producto', async () => {

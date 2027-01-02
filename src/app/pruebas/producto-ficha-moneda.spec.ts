@@ -103,12 +103,25 @@ describe('Ficha del producto: la moneda de cada precio (#148)', () => {
     const { fixture } = montar({
       sesion: { soportado: false, listos: true, sinRespuesta: true },
       monedas: () => throwError(
-          () => new CombinedGraphQLErrors({ data: null, errors: [{ message: 'campo desconocido' }] as never }),
+          () => new CombinedGraphQLErrors({ data: null, errors: [{ message: "Validation error of type FieldUndefined: Field 'moneda' in type 'PrecioPorSucursal' is undefined" }] as never }),
         ),
     });
     await fixture.whenStable();
 
     expect(lineas(fixture.nativeElement).every((l) => l.includes('₲'))).toBe(true);
+  });
+
+  it('si el central falla en las dos lecturas, «Moneda sin confirmar» y no ₲ (#209)', async () => {
+    const { fixture } = montar({
+      sesion: { soportado: false, listos: true, sinRespuesta: true },
+      monedas: () =>
+        throwError(() => new CombinedGraphQLErrors({ data: null, errors: [{ message: 'could not extract ResultSet' }] as never })),
+    });
+    await fixture.whenStable();
+
+    const [promo] = lineas(fixture.nativeElement);
+    expect(promo).toContain('Moneda sin confirmar');
+    expect(promo).not.toContain('₲');
   });
 
   it('sin respuesta de la sesión ni del producto: el número sin símbolo y «Moneda sin confirmar»', async () => {

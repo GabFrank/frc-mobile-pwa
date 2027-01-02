@@ -27,11 +27,15 @@ export class MonedasSesion {
    * `PrecioMonedaService`, que la refresca mientras la sesión siga abierta.
    */
   readonly preciosOtraMoneda = signal<ReadonlyMap<string, Moneda>>(new Map());
-  /** `false` si el central no contestó la lista: uno viejo, y nada se ofrece ni se manda en otra moneda. */
+  /**
+   * `false` si la lista nunca llegó: un central viejo o, con
+   * `preciosMonedaSinRespuesta`, una carga fallida. Nada se ofrece ni se manda
+   * en otra moneda.
+   */
   readonly preciosMonedaSoportado = signal(false);
   /**
    * `true` si la última lectura de la lista **no tuvo respuesta** (red,
-   * timeout, servidor caído), a diferencia de un central viejo que no la
+   * timeout, servidor caído o con un error), a diferencia de un central viejo que no la
    * tiene (#139). Mientras tanto la lista no se sabe: nadie debe leerla como
    * «todo en la moneda de la empresa».
    */

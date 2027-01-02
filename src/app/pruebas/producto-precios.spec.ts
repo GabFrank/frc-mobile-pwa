@@ -627,6 +627,13 @@ describe('Monedas de la sesión sin respuesta (#139)', () => {
     expect(c.monedaDesconocida(c.preciosEditables()[1])).toBe(false);
   });
 
+  it('si el central falla al leer el producto, no se sabe y no se edita (#209)', () => {
+    const c = montar({ lectura: () => throwError(() => new Error('could not extract ResultSet')) }).componentInstance;
+
+    expect(c.errorMonedasDelProducto()).toBe(true);
+    expect(c.preciosEditables().every((p) => c.monedaDesconocida(p))).toBe(true);
+  });
+
   it('Reintentar vuelve a pedir la lista de la sesión y la del producto', async () => {
     const c = montar({ lectura: sinRed }).componentInstance;
     const pedidos = datos.consultar.mock.calls.length;

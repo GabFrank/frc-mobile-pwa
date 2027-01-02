@@ -22,6 +22,11 @@ const FARMACIA = {
   resumen: { limite: 4_000_000, utilizado: 1_629_840, disponible: 2_370_160, porcentaje: 40.7 },
 };
 
+const SIN_LIMITE = {
+  empresa: 'FARMACIA FRANCO AREVALOS S.A.',
+  resumen: { limite: null, utilizado: 282_162, disponible: null, porcentaje: 0 },
+};
+
 describe('Mis finanzas · tarjetas por convenio (pwa #202)', () => {
   let servicio: {
     creditosRed: ReturnType<typeof vi.fn>;
@@ -75,6 +80,16 @@ describe('Mis finanzas · tarjetas por convenio (pwa #202)', () => {
       expect(texto(f)).toContain('2.370.160');
       expect(botones(f)).toHaveLength(3);
       expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('sin límite cargado lo dice, con lo utilizado y sin un cero como disponible', () => {
+      servicio.resumenCredito.mockReturnValue(of(null));
+      servicio.creditosRedEstado.mockReturnValue(of({ lista: [SIN_LIMITE], fallo: false }));
+      const f = TestBed.createComponent(MisFinanzasIndicePage);
+      f.detectChanges();
+
+      expect(texto(f)).toContain('Sin límite informado · Usado 282.162');
+      expect(f.nativeElement.querySelector('frc-importe')).toBeNull();
     });
 
     it('«Ver detalles» va a la propia o a la empresa de la red, por nombre', () => {
@@ -163,6 +178,15 @@ describe('Mis finanzas · tarjetas por convenio (pwa #202)', () => {
       expect(texto(f)).toContain('En reclamo');
       expect(texto(f)).toContain('Se muestran las 2 más recientes de 120');
       expect(texto(f)).not.toContain('Ver detalle');
+    });
+
+    it('sin límite cargado: lo dice, muestra lo utilizado y no muestra disponible', () => {
+      servicio.creditosRed.mockReturnValue(of([SIN_LIMITE]));
+      const f = crear(SIN_LIMITE.empresa);
+
+      expect(texto(f)).toContain('Sin límite informado');
+      expect(texto(f)).toContain('282.162');
+      expect(texto(f)).not.toContain('Disponible');
     });
 
     it('sin compras avisa; con detalle muestra «Ver detalle» y lo abre con formato', async () => {

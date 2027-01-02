@@ -73,10 +73,18 @@ export function resumenDeTotales(limite: number, utilizado: number): ResumenCred
   return { limite, utilizado, disponible: limite - utilizado, porcentaje };
 }
 
+/** La empresa no tiene el límite cargado: se sabe lo utilizado, no lo que queda. Nunca es un cero. */
+export interface ResumenSinLimite {
+  limite: null;
+  utilizado: number;
+  disponible: null;
+  porcentaje: 0;
+}
+
 /** Crédito de la persona en la otra empresa (bodega ↔ farmacia), listo para mostrar. */
 export interface CreditoOtraEmpresa {
   empresa: string;
-  resumen: ResumenCredito;
+  resumen: ResumenCredito | ResumenSinLimite;
 }
 
 /**
@@ -170,7 +178,10 @@ export class MisFinanzasService {
         map((lista) =>
           (lista ?? []).map((c) => ({
             empresa: c.empresa || 'la otra empresa',
-            resumen: resumenDeTotales(c.limite ?? 0, c.utilizado ?? 0),
+            resumen:
+              c.limite == null
+                ? { limite: null, utilizado: c.utilizado ?? 0, disponible: null, porcentaje: 0 as const }
+                : resumenDeTotales(c.limite, c.utilizado ?? 0),
           })),
         ),
         map((lista) => ({ lista, fallo: false })),

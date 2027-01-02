@@ -5,7 +5,8 @@ import { convenioRedMisComprasQuery, convenioRedMisCreditosQuery } from './graph
 /** Crédito en una empresa de la red, como lo devuelve el central. */
 export interface ConvenioRemoto {
   empresa?: string;
-  limite?: number;
+  /** `null` si la empresa no lo tiene cargado. */
+  limite?: number | null;
   utilizado?: number;
 }
 

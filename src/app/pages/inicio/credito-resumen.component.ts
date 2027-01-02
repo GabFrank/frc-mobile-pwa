@@ -89,7 +89,9 @@ const UMBRAL_WARN = 75;
         </div>
 
         <div class="monto">
-          @if (visible()) {
+          @if (r.disponible === null) {
+            <span class="sin-limite">Sin límite informado</span>
+          } @else if (visible()) {
             <frc-importe destacado [valor]="r.disponible" moneda="Guaraní" simbolo="₲" />
           } @else {
             <span class="oculto">₲ ••••••</span>
@@ -99,22 +101,25 @@ const UMBRAL_WARN = 75;
         <!--
           Con los valores ocultos la barra se vacía. Dejarla en su posición
           real filtraría de un vistazo lo mismo que el ojo acaba de tapar.
+          Sin límite no hay barra: una vacía diría que no gastó nada.
         -->
-        <div
-          class="pista"
-          role="progressbar"
-          aria-label="Crédito utilizado"
-          aria-valuemin="0"
-          aria-valuemax="100"
-          [attr.aria-valuenow]="visible() ? redondear(r.porcentaje) : null"
-        >
+        @if (r.limite !== null) {
           <div
-            class="indicador"
-            [class.warn]="visible() && tono(r) === 'warn'"
-            [class.danger]="visible() && tono(r) === 'danger'"
-            [style.width.%]="visible() ? r.porcentaje : 0"
-          ></div>
-        </div>
+            class="pista"
+            role="progressbar"
+            aria-label="Crédito utilizado"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            [attr.aria-valuenow]="visible() ? redondear(r.porcentaje) : null"
+          >
+            <div
+              class="indicador"
+              [class.warn]="visible() && tono(r) === 'warn'"
+              [class.danger]="visible() && tono(r) === 'danger'"
+              [style.width.%]="visible() ? r.porcentaje : 0"
+            ></div>
+          </div>
+        }
 
         <div class="detalles">
           <div class="detalle">
@@ -125,14 +130,16 @@ const UMBRAL_WARN = 75;
               <span class="oculto chico">₲ ••••••</span>
             }
           </div>
-          <div class="detalle">
-            <span class="detalle-etiqueta">Límite</span>
-            @if (visible()) {
-              <frc-importe [valor]="r.limite" moneda="Guaraní" simbolo="₲" />
-            } @else {
-              <span class="oculto chico">₲ ••••••</span>
-            }
-          </div>
+          @if (r.limite !== null) {
+            <div class="detalle">
+              <span class="detalle-etiqueta">Límite</span>
+              @if (visible()) {
+                <frc-importe [valor]="r.limite" moneda="Guaraní" simbolo="₲" />
+              } @else {
+                <span class="oculto chico">₲ ••••••</span>
+              }
+            </div>
+          }
           <!--
             Abajo a la derecha, en la línea de los montos y en la columna del
             ojo: lejos del ojo para no tocar uno por el otro, y a mano del
@@ -202,6 +209,7 @@ const UMBRAL_WARN = 75;
       letter-spacing: 0.06em;
       color: var(--text-soft);
     }
+    .sin-limite { font-size: var(--fs-body); font-weight: var(--fw-medium); color: var(--text-soft); }
     .oculto.chico { font-size: var(--fs-body); font-weight: var(--fw-medium); }
 
     .pista {
@@ -292,7 +300,7 @@ export class CreditoResumenComponent {
     return o.length ? o[this.eleccion() % o.length] : null;
   });
   readonly viendoOtra = computed(() => this.otraMostrada() !== null);
-  readonly mostrado = computed<ResumenCredito | null>(() =>
+  readonly mostrado = computed<CreditoOtraEmpresa['resumen'] | null>(() =>
     this.viendoOtra() ? this.otraMostrada()!.resumen : this.resumen(),
   );
   /** Lo que muestra el próximo toque del intercambio. */
@@ -386,8 +394,8 @@ export class CreditoResumenComponent {
   }
 
   /** Verde mientras sobra, naranja cerca del tope, rojo si se pasó. */
-  tono(r: ResumenCredito): 'ok' | 'warn' | 'danger' {
-    if (r.disponible < 0) {
+  tono(r: CreditoOtraEmpresa['resumen']): 'ok' | 'warn' | 'danger' {
+    if (r.disponible !== null && r.disponible < 0) {
       return 'danger';
     }
     return r.porcentaje >= UMBRAL_WARN ? 'warn' : 'ok';

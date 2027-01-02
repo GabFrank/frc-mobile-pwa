@@ -41,11 +41,14 @@ describe('MisFinanzasService · crédito en la red de convenios (pwa #191)', () 
     expect(await firstValueFrom(servicio().creditosRed())).toEqual([]);
   });
 
-  it('sin nombre usa «la otra empresa» y sin montos usa cero', async () => {
+  it('sin nombre usa «la otra empresa»; sin límite no inventa un cero', async () => {
     consultar.mockReturnValue(of([{ empresa: null, limite: null, utilizado: null }]));
     const [c] = await firstValueFrom(servicio().creditosRed());
     expect(c.empresa).toBe('la otra empresa');
-    expect(c.resumen).toEqual({ limite: 0, utilizado: 0, disponible: 0, porcentaje: 0 });
+    expect(c.resumen).toEqual({ limite: null, utilizado: 0, disponible: null, porcentaje: 0 });
+
+    consultar.mockReturnValue(of([{ empresa: 'X', limite: 0, utilizado: 0 }]));
+    expect((await firstValueFrom(servicio().creditosRed()))[0].resumen).toMatchObject({ limite: 0, disponible: 0 });
   });
 
   it('compras de la red por empresa; un error da vacío y no arrastra nada', async () => {

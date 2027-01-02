@@ -35,14 +35,20 @@ import { ComprasRed, CreditoOtraEmpresa, MisFinanzasService } from './mis-finanz
       } @else if (credito(); as o) {
         <frc-seccion [titulo]="'Crédito en ' + o.empresa" [panel]="true">
           <frc-dato etiqueta="Límite">
-            <frc-importe [valor]="o.resumen.limite" moneda="Guaraní" simbolo="₲" />
+            @if (o.resumen.limite !== null) {
+              <frc-importe [valor]="o.resumen.limite" moneda="Guaraní" simbolo="₲" />
+            } @else {
+              Sin límite informado
+            }
           </frc-dato>
           <frc-dato etiqueta="Utilizado">
             <frc-importe [valor]="o.resumen.utilizado" moneda="Guaraní" simbolo="₲" />
           </frc-dato>
-          <frc-dato etiqueta="Disponible">
-            <frc-importe [valor]="o.resumen.disponible" moneda="Guaraní" simbolo="₲" />
-          </frc-dato>
+          @if (o.resumen.disponible !== null) {
+            <frc-dato etiqueta="Disponible">
+              <frc-importe [valor]="o.resumen.disponible" moneda="Guaraní" simbolo="₲" />
+            </frc-dato>
+          }
         </frc-seccion>
 
         @if (compras(); as cr) {

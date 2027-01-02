@@ -52,7 +52,9 @@ export function nombreEmpresaPropia(): string {
 
         @for (o of creditosRed(); track o.empresa) {
           <frc-card [titulo]="o.empresa" [subtitulo]="detalleMontos('Red de convenios', o.resumen)" icono="dinero">
-            <frc-importe aparte [valor]="o.resumen.disponible" moneda="Guaraní" simbolo="₲" />
+            @if (o.resumen.disponible !== null) {
+              <frc-importe aparte [valor]="o.resumen.disponible" moneda="Guaraní" simbolo="₲" />
+            }
             <button pie matButton (click)="verRed(o.empresa)">Ver detalles</button>
           </frc-card>
         }
@@ -112,10 +114,11 @@ export class MisFinanzasIndicePage {
   }
 
   /** Utilizado y límite van en el subtítulo; el disponible, destacado a la derecha de la tarjeta. */
-  detalleMontos(origen: string, r: ResumenCredito | null): string {
+  detalleMontos(origen: string, r: CreditoOtraEmpresa['resumen'] | null): string {
     // Corto a propósito: la tarjeta corta el subtítulo en una línea.
     if (!r) return origen;
     const gs = (v: number) => v.toLocaleString('es-PY');
+    if (r.limite === null) return 'Sin límite informado · Usado ' + gs(r.utilizado);
     return 'Usado ' + gs(r.utilizado) + ' de ' + gs(r.limite);
   }
 

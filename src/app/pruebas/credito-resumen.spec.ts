@@ -84,6 +84,22 @@ describe('Inicio · crédito en otras empresas (solo red, pwa #197)', () => {
     expect(navegar).not.toHaveBeenCalled();
   });
 
+  it('la otra empresa sin límite cargado: lo dice, sin importe disponible ni barra', () => {
+    localStorage.setItem('frc.credito.visible', 'true');
+    servicio.creditosRed.mockReturnValue(
+      of([{ empresa: 'Farmacia', resumen: { limite: null, utilizado: 282_162, disponible: null, porcentaje: 0 } }]),
+    );
+    const f = crear();
+    boton(f, 'Ver crédito en Farmacia')!.click();
+    f.detectChanges();
+
+    expect(texto(f)).toContain('Sin límite informado');
+    expect(texto(f)).toContain('282.162');
+    const el = f.nativeElement as HTMLElement;
+    expect(el.querySelectorAll('frc-importe')).toHaveLength(1);
+    expect(el.querySelector('[role="progressbar"]')).toBeNull();
+  });
+
   it('con los valores ocultos, cambiar de empresa no los muestra', () => {
     servicio.creditosRed.mockReturnValue(of([otra]));
     const f = crear();

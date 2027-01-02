@@ -2234,6 +2234,14 @@ sin ningún error ni toast. Estado: pendiente.
 **Esperado:** en el paso 1 cada botón hace lo suyo y **no** se abre Mis
 finanzas. En el paso 2 se abre Mis finanzas. Estado: pendiente.
 
+### 22.12 · La otra empresa sin límite cargado
+1. Con un funcionario adherido que tenga compras en la otra empresa y **sin** límite cargado en *Crédito de
+   funcionarios* del desktop, entrar a la app y tocar el intercambio
+2. Abrir Mis finanzas y el detalle de esa empresa
+
+**Esperado:** «Sin límite informado» con lo gastado, sin importe disponible ni barra; nunca «₲ 0». Necesita un
+central que mande el límite vacío. Estado: pendiente.
+
 ---
 
 ## Bloque 23 — Escáner universal *(nuevo)*
@@ -9918,7 +9926,7 @@ llena. Con «Buscando…» y en la pantalla de espera no hay línea.
 | 19 · Inventario | 5 | 4 | | |
 | 20 · Recepción de mercadería | 29 | | | |
 | 21 · Solicitud de pago | 20 | 18 | | |
-| 22 · Crédito en Inicio | 11 | | | |
+| 22 · Crédito en Inicio | 12 | | | |
 | 23 · Escáner universal | 9 | 3 | | |
 | 24 · Configuración en Mi cuenta | 6 | | | |
 | 25 · Productos vencidos | 5 | 2 | | |
@@ -10022,7 +10030,7 @@ llena. Con «Buscando…» y en la pantalla de espera no hay línea.
 | 123 · El logo y el nombre siguen al servidor elegido | 4 | | | |
 | 124 · El ícono de las notificaciones, según la empresa | 3 | | | |
 | 125 · Kiosco: guaraníes, reales y dólares a la vez | 9 | 7 | 1 | |
-| **Total** | **984** | | | |
+| **Total** | **985** | | | |
 
 > El total se recalcula **sumando la columna «Casos»**, no arrastrando el
 > número anterior. Al 2026-09-04 la tabla venía diciendo **494** cuando las

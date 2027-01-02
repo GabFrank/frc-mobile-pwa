@@ -9893,6 +9893,58 @@ llena. Con «Buscando…» y en la pantalla de espera no hay línea.
 
 ---
 
+## Bloque 126 — Foto de las presentaciones: cámara, galería e internet *(nuevo)*
+
+Con un usuario con `EDITAR PRODUCTOS`. Solo PWA: el central ya tenía todo. Producto › ⋮ › Editar.
+
+### 126.1 · Sacar la foto a un producto que no tiene *(el que importa)*
+1. En el teléfono, abrir un producto sin foto › **Fotos** › **Sacar foto** › sacar una vertical
+2. Acercar, arrastrar para centrar › **Guardar foto**
+
+**Esperado:** «Fotos» dice «Sin foto»; con una sola presentación va derecho a ella. Se abre la cámara trasera, la foto no
+sale acostada y al arrastrar no se mueve la pantalla. Después se ve la foto nueva, y sigue al volver a entrar.
+
+### 126.2 · Galería
+1. **Galería** › elegir una foto
+
+**Esperado:** abre la galería, no la cámara. El resto, igual.
+
+### 126.3 · Buscar en internet
+1. En un producto con código de barras, **Buscar en internet** › tocar una foto › **Usar esta** › **Cancelar** ›
+   **Usar esta** › **Guardar foto**
+
+**Esperado:** busca sola, con las del código primero. Al cancelar, los resultados siguen ahí.
+
+### 126.4 · Cambiar la búsqueda y «Parecidas»
+1. Cambiar la descripción › **Buscar** › tocar una foto › **Parecidas** › **Volver a los resultados anteriores**
+
+**Esperado:** cada paso cambia la lista; volver no busca de nuevo.
+
+### 126.5 · Varias presentaciones
+1. En un producto con unidad y caja, **Fotos** › ponerle foto solo a la caja
+
+**Esperado:** la lista muestra la miniatura de cada una; la de la unidad no cambia. «Fotos» dice «1 de 2».
+
+### 126.6 · Presentación nueva
+1. **Presentaciones** › **Agregar** › guardar › cargarle la foto › volver
+
+**Esperado:** al guardar se abre la presentación creada, ya con los botones de foto. «Volver» va a la lista.
+
+### 126.7 · Sin conexión
+1. Con la foto encuadrada, cortar la red › **Guardar foto** › volver la red › **Guardar foto**
+
+**Esperado:** avisa que no se guardó y la foto sigue en pantalla; la segunda vez guarda.
+
+### 126.8 · Se ve en los demás
+1. Con la foto cargada, mirar el producto en Buscar, en el kiosco y en el escritorio
+
+**Esperado:** la foto nueva en los tres.
+
+> Chrome sin ventana, 2027-01-02 (central local, 370×755): 126.1 ⚠️ con un archivo de prueba en vez de la cámara; 126.3 ⚠️
+> hasta el encuadre, sin guardar; «Parecidas» de 126.4 ✅. Falta el teléfono.
+
+---
+
 ## Resumen para completar
 
 | Bloque | Casos | ✅ | ⚠️ | ❌ |
@@ -10022,7 +10074,8 @@ llena. Con «Buscando…» y en la pantalla de espera no hay línea.
 | 123 · El logo y el nombre siguen al servidor elegido | 4 | | | |
 | 124 · El ícono de las notificaciones, según la empresa | 3 | | | |
 | 125 · Kiosco: guaraníes, reales y dólares a la vez | 9 | 7 | 1 | |
-| **Total** | **984** | | | |
+| 126 · Foto de las presentaciones: cámara, galería e internet | 8 | | 2 | |
+| **Total** | **992** | | | |
 
 > El total se recalcula **sumando la columna «Casos»**, no arrastrando el
 > número anterior. Al 2026-09-04 la tabla venía diciendo **494** cuando las

@@ -410,8 +410,7 @@ Cuatro cosas cuestan caro no saberlas:
 - La descripción **vuelve en mayúsculas** porque la pone el central, no el
   cliente; la pantalla muestra el valor que volvió, no el que se tipeó.
 
-**Qué NO entra en esta entrega:** el alta de producto, la imagen del producto
-(merece su propia entrega con su camino en Safari) y vencimiento/lote como
+**Qué NO entra en esta entrega:** el alta de producto y vencimiento/lote como
 sección editable —se hidratan y se reenvían para no perderse, pero no hay
 pantalla para cambiarlos—.
 
@@ -424,6 +423,24 @@ el arreglo va en el central.
 existían en el schema (`productos.graphqls`, `presentacion.graphqls`,
 `codigo.graphqls`, `precio-por-sucursal.graphqls`). Es la primera entrega de
 este repo que no depende de promover el central.
+
+---
+
+## La foto de cada presentación
+
+La foto cuelga de la **presentación**: se guarda como `{presentacionId}.jpg`
+con `saveImagenPresentacion`. Se carga desde `presentacion-editar.page.ts`
+(cámara, galería o internet), exista ya una foto o no.
+
+- **Necesita el id.** Por eso una presentación nueva se guarda primero, y al
+  crearla se abre ahí mismo.
+- **Buscar y bajar lo hace el central**, con las operaciones del escritorio.
+  Solo baja direcciones que él mismo devolvió en una búsqueda reciente.
+- **Se guarda cuadrada, sobre blanco, hasta 1200 px**, como el escritorio. El
+  encuadre arranca con la foto entera (`core/dispositivo/encuadre.ts`).
+- **Las pantallas de edición piden solo la miniatura**
+  (`presentacionesMiniaturasQuery`). Si falla, dicen que no se pudo consultar,
+  nunca «Sin foto».
 
 ---
 

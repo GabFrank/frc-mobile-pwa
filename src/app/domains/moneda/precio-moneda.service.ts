@@ -2,7 +2,7 @@ import { DestroyRef, inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { timeout } from 'rxjs/operators';
 
-import { DatosService, esFalloDeTransporte } from 'src/app/core/graphql/datos.service';
+import { DatosService, esCampoDesconocido } from 'src/app/core/graphql/datos.service';
 import { MonedasSesion } from 'src/app/core/moneda/monedas-sesion';
 import type { Moneda } from 'src/app/domains/moneda/moneda.model';
 import {
@@ -24,10 +24,11 @@ import { monedasDePreciosDeProducto, monedasPorPrecio } from './precio-moneda';
  * moneda: quien no pueda equivocarse pregunta con `monedasDeProducto()`.
  *
  * Silencioso y sin lanzar. Dos fallos distintos (#139):
- * - **el central no la conoce** (uno viejo, error de GraphQL): `soportado`
+ * - **el central no la conoce** (uno viejo, rechazo por esquema): `soportado`
  *   en `false` y el mapa vacío, todo en la moneda de la empresa, como siempre;
- * - **no hubo respuesta** (red, timeout, 5xx): `sinRespuesta` en `true`. La
- *   lista no se sabe; `listo()` la vuelve a pedir.
+ * - **no hubo respuesta que sirva** (red, timeout, 5xx, 401 o una excepción del
+ *   central, #209): `sinRespuesta` en `true`. La lista no se sabe; `listo()` la
+ *   vuelve a pedir.
  *
  * El estado vive en `MonedasSesion`, que se limpia al salir.
  */
@@ -132,13 +133,13 @@ export class PrecioMonedaService {
             gql: { fetchPolicy: 'network-only', context: { queryDeduplication: false } },
           })
           // Una red colgada (portal cautivo) no responde nunca: sin tope, el
-          // kiosco esperaría para siempre. Un `TimeoutError` es transporte.
+          // kiosco esperaría para siempre.
           .pipe(timeout(TOPE_LISTA_MS)),
       );
       porPrecio = monedasPorPrecio(filas);
       resultado = 'ok';
     } catch (err) {
-      resultado = esFalloDeTransporte(err) ? 'sinRespuesta' : 'sinConsulta';
+      resultado = esCampoDesconocido(err) ? 'sinConsulta' : 'sinRespuesta';
     }
     if (generacion !== this.generacion) {
       return;

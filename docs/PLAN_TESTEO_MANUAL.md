@@ -9039,15 +9039,33 @@ deshabilitado; «Activar/Desactivar» siguen andando. Al desbloquear y tocar
 1. Con el bloqueo del 104.1, entrar al kiosco y escanear un producto en dólares
 2. Desbloquear y volver a escanear
 
-**Esperado:** en el paso 1 no se muestra ningún importe: aparece «No se pudo
-confirmar el precio. Probá de nuevo.». En el paso 2 se muestra en US$.
-Estado: pendiente.
+**Esperado:** en los dos pasos se muestra en US$: con la lista cortada, el kiosco
+pregunta por ese producto (#209). Un producto en guaraníes también sale bien.
 
 ### 104.4 · Contra un central sin precios en moneda
 1. Repetir 102.1 y el kiosco contra bodega o farmacia
 
 **Esperado:** igual que antes: todo en guaraníes, sin avisos nuevos.
 Estado: pendiente.
+
+### 104.5 · El central falla en vez de no responder *(#209, el que importa)*
+1. Hacer que `preciosEnOtraMoneda` responda 200 con `errors` desde que se entra
+   (por ejemplo «Exception while fetching data…»); repetir con un 401
+2. Mirar un producto en dólares en el kiosco, la ficha, el buscador y Precios
+
+**Esperado:** kiosco, ficha y Precios, en US$. El buscador, «Moneda sin
+confirmar». **Nunca «₲ 6»**. En Precios no se puede agregar uno hasta «Reintentar».
+
+### 104.6 · Fallan la lista y la consulta del producto
+1. Como 104.5, y que falle también la consulta del producto con `moneda`
+2. Dejar de hacerlas fallar y repetir, sin recargar
+
+**Esperado:** en 1, el kiosco dice «No se pudo confirmar el precio. Probá de
+nuevo.»; ficha y Precios, «Moneda sin confirmar», sin poder editar el importe. En
+2, todo vuelve a la normalidad.
+
+> Chrome, 2027-01-02 (central alpha local, con la respuesta alterada): 104.3, 104.5 y 104.6 ✅; el 104.3, con error del
+> central en vez de corte. También un central viejo simulado: todo en guaraníes, como siempre.
 
 ---
 
@@ -9983,7 +10001,7 @@ llena. Con «Buscando…» y en la pantalla de espera no hay línea.
 | 101 · Moneda por módulo: precios y kiosco | 9 | | | |
 | 102 · Precios: se editan los generales del central | 6 | | | |
 | 103 · Precios: la moneda de un precio inactivo | 4 | | | |
-| 104 · Precios y kiosco: la lista de monedas sin respuesta | 4 | | | |
+| 104 · Precios y kiosco: la lista de monedas sin respuesta | 6 | 3 | | |
 | 105 · Kiosco: un precio principal en otra moneda | 3 | | | |
 | 106 · Marcación facial: el motor en wasm y los umbrales del desktop | 6 | | | |
 | 108 · Mis finanzas: el chip «Abierto» en azul | 1 | 1 | | |
@@ -10004,7 +10022,7 @@ llena. Con «Buscando…» y en la pantalla de espera no hay línea.
 | 123 · El logo y el nombre siguen al servidor elegido | 4 | | | |
 | 124 · El ícono de las notificaciones, según la empresa | 3 | | | |
 | 125 · Kiosco: guaraníes, reales y dólares a la vez | 9 | 7 | 1 | |
-| **Total** | **982** | | | |
+| **Total** | **984** | | | |
 
 > El total se recalcula **sumando la columna «Casos»**, no arrastrando el
 > número anterior. Al 2026-09-04 la tabla venía diciendo **494** cuando las

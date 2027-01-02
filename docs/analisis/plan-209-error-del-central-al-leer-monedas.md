@@ -77,3 +77,14 @@ Dos auditores sin verse. Los dos encontraron el punto 3; el segundo, además, qu
 
 Comprobado contra el central alpha: el rechazo llega con **HTTP 200** y «Validation error of type FieldUndefined: Field '…'
 in type '…' is undefined», falte la consulta o un campo. `develop`, `release/beta` y `master` usan graphql-java 18.5.
+
+## Resultado
+
+- Las 8 pruebas que describen el error fallaban antes del arreglo. Por pantalla: bloque 104 de la guía, más el buscador y la
+  recuperación sin recargar.
+- La auditoría del diff no encontró defectos del cambio; se corrigieron comentarios y dos pruebas.
+- **Queda aparte, ya existía:** con la lista cargada, si después fallan sus refrescos **y** la lectura por producto, un
+  precio en dólares recién creado sale en guaraníes en la ficha y en Precios. El buscador no pregunta por producto, así que
+  lo muestra mal hasta el próximo refresco bueno. El kiosco no: avisa.
+- Al juntarse con `feature/kiosco-precios-tres-monedas` chocan dos specs del kiosco (`vitrina().precio` pasa a
+  `lineas[0].texto`, `convertir` a `convertirDesde`). Resueltos en una copia, pasan las 2075 pruebas.

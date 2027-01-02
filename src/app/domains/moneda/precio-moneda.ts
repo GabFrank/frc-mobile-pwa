@@ -35,7 +35,7 @@ export function monedasPorPrecio(
  * `monedaId` rechaza el input entero. Por eso, con todo en la moneda de la
  * empresa, el input sale idéntico al de siempre.
  *
- * - `soportado` false (la lectura de monedas falló: central viejo) → nunca.
+ * - `soportado` false (la lista de monedas nunca llegó) → nunca.
  * - Edición de un precio con moneda guardada → esa misma.
  * - Precio nuevo: la elegida si no es la de la empresa; y también si es la
  *   de la empresa pero el default del módulo es otra (omitirla la dejaría
@@ -126,7 +126,7 @@ export function monedaGuardadaDePrecio(datos: {
   activo?: boolean | null;
   /** `monedasDePreciosDeProducto`, o `null` si no llegó. */
   delProducto: ReadonlyMap<string, Moneda | null> | null;
-  /** La lectura por producto respondió con error de GraphQL: el central no la tiene. */
+  /** El central rechazó la lectura por producto por esquema: no la tiene. */
   productoSinConsulta: boolean;
   /** `MonedasSesion.preciosOtraMoneda`. */
   sesion: ReadonlyMap<string, Moneda>;

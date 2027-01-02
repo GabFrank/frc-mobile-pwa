@@ -16,7 +16,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
 
 import { AuthService } from 'src/app/core/auth/auth.service';
-import { DatosService, esFalloDeTransporte } from 'src/app/core/graphql/datos.service';
+import { DatosService, esCampoDesconocido } from 'src/app/core/graphql/datos.service';
 import { MonedaModuloService } from 'src/app/core/moneda/moneda-modulo.service';
 import { MonedasSesion } from 'src/app/core/moneda/monedas-sesion';
 import { DialogoService } from 'src/app/core/ui/dialogo.service';
@@ -513,7 +513,7 @@ export class PreciosPage {
   readonly sesionSinRespuesta = this.monedasSesion.preciosMonedaSinRespuesta;
   /** Se pide la lectura por producto si el central maneja monedas o si no se sabe. */
   private readonly puedeLeerMonedas = computed(() => this.soportaMonedaPrecio() || this.sesionSinRespuesta());
-  /** La lectura por producto falló con un error de GraphQL: el central no tiene `PrecioPorSucursal.moneda`. */
+  /** El central rechazó la lectura por producto por esquema: no tiene `PrecioPorSucursal.moneda`. */
   private readonly productoSinConsulta = signal(false);
   /**
    * La moneda de cada precio del producto, activos e inactivos, leída aparte
@@ -677,12 +677,12 @@ export class PreciosPage {
         },
         error: (err: unknown) => {
           if (lectura !== this.lecturaMonedas || producto !== this.id()) return;
-          // Error de GraphQL: el central no tiene la moneda de los precios (uno
-          // viejo). Transporte: no respondió, no se sabe.
-          if (esFalloDeTransporte(err)) {
-            this.errorMonedasDelProducto.set(true);
-          } else {
+          // Solo un central viejo no tiene la moneda de los precios; cualquier
+          // otro fallo, no se sabe (#209).
+          if (esCampoDesconocido(err)) {
             this.productoSinConsulta.set(true);
+          } else {
+            this.errorMonedasDelProducto.set(true);
           }
         },
       });

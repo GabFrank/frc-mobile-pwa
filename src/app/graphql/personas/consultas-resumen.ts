@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { gql } from 'apollo-angular';
 import { Query } from 'src/app/core/graphql/gql-base';
-import { ErrorDatos } from 'src/app/core/graphql/datos.service';
+import { esCampoDesconocido } from 'src/app/core/graphql/datos.service';
 import type { PageInfo } from 'src/app/domains/page-info.model';
 import type { Persona } from 'src/app/domains/personas/persona.model';
 import type { Usuario } from 'src/app/domains/personas/usuario.model';
@@ -85,19 +85,7 @@ export class UsuarioPorEmbeddingResumenGQL extends Query<{ data?: UsuarioSimilit
  * `true` si el central rechazó la consulta porque todavía no la tiene
  * («Validation error … FieldUndefined: Field 'usuariosResumen' …»). Solo eso
  * habilita la consulta de antes: un corte, un timeout o el tope de intentos no.
- *
- * Se mira el mensaje y la causa: `DatosService` arma el suyo y guarda el error
- * original del central en `causa`.
  */
 export function esCentralSinConsultasResumen(err: unknown): boolean {
-  const textos: string[] = [];
-  if (err instanceof Error) {
-    textos.push(err.message);
-  }
-  const causa = err instanceof ErrorDatos ? err.causa : undefined;
-  const mensajeCausa = (causa as { message?: unknown } | undefined)?.message;
-  if (typeof mensajeCausa === 'string') {
-    textos.push(mensajeCausa);
-  }
-  return textos.some((t) => /FieldUndefined|Cannot query field|UnknownType/.test(t) && /[Rr]esumen/.test(t));
+  return esCampoDesconocido(err, /[Rr]esumen/);
 }

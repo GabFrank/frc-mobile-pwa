@@ -388,6 +388,23 @@ export function esFalloDeTransporte(err: unknown): boolean {
 const SIN_RESPUESTA =
   /^Http failure response for .+: 0(?:\s|$)|failed to fetch|networkerror|err_connection/i;
 
+/**
+ * `true` si el central rechazó la consulta porque no conoce uno de sus campos:
+ * uno más viejo que la app. `campo` acota a cuál.
+ *
+ * Es lo único que dice «este central no lo tiene»: una excepción del resolver,
+ * un 401 o un corte no dicen nada de lo que el central soporta (#209).
+ *
+ * Se mira el mensaje y la causa: `DatosService` arma el suyo y guarda el error
+ * original del central en `causa`.
+ */
+export function esCampoDesconocido(err: unknown, campo = /./): boolean {
+  const causa = err instanceof ErrorDatos ? err.causa : undefined;
+  return [err instanceof Error ? err.message : undefined, (causa as { message?: unknown } | undefined)?.message].some(
+    (t) => typeof t === 'string' && /FieldUndefined|Cannot query field|UnknownType/.test(t) && campo.test(t),
+  );
+}
+
 /** Lo que graphql-java antepone a toda excepción de un resolver; la ruta varía. */
 const PREFIJO_GRAPHQL_JAVA = /^Exception while fetching data \([^)]*\) : /;
 
